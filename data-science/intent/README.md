@@ -1,7 +1,9 @@
 # Dataset Intent Chatbot Owner – SRC Alfiamart
 
-> **DATA SINTETIS – DRAF v0.1 (24 Nov 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
+> **DATA SINTETIS – DRAF v0.2 (24 Nov 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
 > (Fadhillah) untuk melatih model klasifikasi intent tim AE, dan masih menunggu persetujuan Rafiq.
+>
+> v0.2: `tanya_panduan` kini hanya penunjuk arah ke dokumen FAQ (tanpa RAG). Isi dataset tidak berubah.
 
 | File | Isi |
 |---|---|
@@ -30,12 +32,17 @@ Pengguna chatbot: **owner saja**. Ada 6 intent dengan 130 kalimat per intent, ja
 | `ubah_harga` | **Perintah** mengubah atau membatalkan harga produk tertentu | "ganti harga gula jd 18rb", "batalin perubahan harga telur" | API back-end |
 | `cek_penjualan` | Minta **angka/fakta** penjualan dan riwayat (transaksi, perubahan harga) | "omzet hari ini brp?", "kapan terakhir harga gula diubah?" | API back-end |
 | `analisis_bisnis` | Minta **penjelasan, saran, atau prediksi** | "kenapa omzet minggu ini turun?", "prediksi penjualan minggu depan" | LLM + hasil analisis DS |
-| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | RAG FAQ/panduan |
+| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | Balasan tetap berisi link dokumen FAQ (tanpa RAG/LLM) |
 | `di_luar_konteks` | Di luar urusan toko | "harga emas hari ini?", "bikinin pantun" | Ditolak dengan sopan |
 
 Perubahan dari project plan: intent `keluhan` dihapus. Karena bot hanya dipakai owner, alur "keluhan → diteruskan ke
 owner" tidak relevan lagi. Sebagai gantinya ada `analisis_bisnis` dan `tanya_panduan`. Checklist hanya mewajibkan
 minimal 4 intent.
+
+`tanya_panduan` hanya berfungsi sebagai **penunjuk arah** (keputusan tim). Bot tidak menjawab isi panduan dan tidak
+memakai RAG atau LLM. Bot cukup membalas dengan link ke dokumen FAQ, yang terpisah dari chatbot. Intent ini tetap
+dipertahankan supaya pertanyaan seperti "cara ubah harga gimana?" tidak salah masuk ke `ubah_harga`, atau ditolak
+sebagai `di_luar_konteks`.
 
 ## Aturan pelabelan untuk kalimat yang mirip
 

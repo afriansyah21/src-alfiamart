@@ -184,7 +184,7 @@ TEMPLATES = {
         "Kasih insight penjualan {periode}",
         "Performa toko {periode} gimana, ada masalah nggak?",
     ],
-    # Cara memakai aplikasi / fitur (dijawab RAG FAQ & panduan)
+    # Cara memakai aplikasi / fitur (bot hanya mengarahkan ke dokumen FAQ, tanpa RAG)
     "tanya_panduan": [
         "Gimana cara impor produk dari Excel?",
         "Cara upload file CSV produk gimana?",
