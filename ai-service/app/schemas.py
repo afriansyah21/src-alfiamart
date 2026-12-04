@@ -170,6 +170,9 @@ class SummaryResponse(BaseModel):
 class HealthData(BaseModel):
     status: Literal["ok"]
     model_intent: Literal["loaded", "stub"]
+    llm: Literal["aktif", "nonaktif"] = Field(
+        default="nonaktif", description="aktif = kunci LLM terpasang; nonaktif = teks ringkasan memakai template"
+    )
 
 
 class HealthResponse(BaseModel):
