@@ -779,3 +779,783 @@ INT-0777,Gmana cara maask rendang dong?,di_luar_konteks,,,,,di_luar_konteks-11,a
 INT-0778,Cara bikin website gimana ya,di_luar_konteks,,,,,di_luar_konteks-12,augmentasi,train
 INT-0779,ubah bahasa hp ke bahasa inggris gmn?,di_luar_konteks,,,,,di_luar_konteks-13,augmentasi,train
 INT-0780,"eh bot, tolong ubah fto ini jadi kartun",di_luar_konteks,,,,,di_luar_konteks-14,augmentasi,train
+INT-0781,brp hrg gula skrang?,tanya_produk,gula,,,,tanya_produk-01,augmentasi,test
+INT-0782,hrg mentega brp ya,tanya_produk,mentega,,,,tanya_produk-02,augmentasi,test
+INT-0783,beras dijual brp di toko?,tanya_produk,beras,,,,tanya_produk-03,augmentasi,train
+INT-0784,cek harga mentega dong ya,tanya_produk,mentega,,,,tanya_produk-04,augmentasi,train
+INT-0785,tlg infoin harga jual beras nih,tanya_produk,beras,,,,tanya_produk-05,augmentasi,train
+INT-0786,saat ini minyak goreng harganya brp donk?,tanya_produk,minyak goreng,,,,tanya_produk-06,augmentasi,test
+INT-0787,hrg kopi sachet di sistem udah brp?,tanya_produk,kopi sachet,,,,tanya_produk-07,augmentasi,train
+INT-0788,Telur ayam sekaang dijual berapaan,tanya_produk,telur ayam,,,,tanya_produk-08,augmentasi,train
+INT-0789,hrg eceran telur brp,tanya_produk,telur,,,,tanya_produk-09,augmentasi,train
+INT-0790,mau tau hrg teraru telur,tanya_produk,telur,,,,tanya_produk-10,augmentasi,train
+INT-0791,indomie goreng masih ada stokknya,tanya_produk,indomie goreng,,,,tanya_produk-11,augmentasi,train
+INT-0792,"eh bot, stok pasta gigi di alfiamart 1 tinggal berapa?",tanya_produk,pasta gigi,,,alfiamart1,tanya_produk-12,augmentasi,train
+INT-0793,Cek stok saos sambal di alfiamart 2 nih,tanya_produk,saos sambal,,,alfiamart2,tanya_produk-13,augmentasi,train
+INT-0794,di toko 1 susu bubuk masih ada ngga,tanya_produk,susu bubuk,,,alfiamart1,tanya_produk-14,augmentasi,train
+INT-0795,sisa kopi kapal api di tko 2 berapa?,tanya_produk,kopi kapal api,,,alfiamart2,tanya_produk-15,augmentasi,train
+INT-0796,Stok mie instan msaih banyak nggak nih,tanya_produk,mie instan,,,,tanya_produk-16,augmentasi,train
+INT-0797,beras udah habis blm?,tanya_produk,beras,,,,tanya_produk-17,augmentasi,test
+INT-0798,brp stok shampo sachet di semua cab?,tanya_produk,shampo sachet,,,,tanya_produk-18,augmentasi,train
+INT-0799,ada gula di daftar barang tiidak ya?,tanya_produk,gula,,,,tanya_produk-19,augmentasi,train
+INT-0800,kode produk tepung terigu apa,tanya_produk,tepung terigu,,,,tanya_produk-20,augmentasi,train
+INT-0801,halo bot shampo sachet masuk kategori apa,tanya_produk,shampo sachet,,,,tanya_produk-21,augmentasi,train
+INT-0802,bot satuan jaul minyak goreng apa,tanya_produk,minyak goreng,,,,tanya_produk-22,augmentasi,train
+INT-0803,info produk deterjen dnog,tanya_produk,deterjen,,,,tanya_produk-23,augmentasi,test
+INT-0804,Coba cek detail gas 3 kg,tanya_produk,gas 3 kg,,,,tanya_produk-24,augmentasi,train
+INT-0805,hrg shampo sachet sm di semua cabnag kan donk?,tanya_produk,shampo sachet,,,,tanya_produk-25,augmentasi,test
+INT-0806,"eh bot, barang apa aja yang stoknya mau habis di cabang satu?",tanya_produk,,,,alfiamart1,tanya_produk-26,augmentasi,train
+INT-0807,produk apa aja yg stoknya kosnog,tanya_produk,,,,,tanya_produk-27,augmentasi,train
+INT-0808,ada barang apa aja di kategori sembako,tanya_produk,,,,,tanya_produk-28,augmentasi,train
+INT-0809,brp hrg air galon sata ini?,tanya_produk,air galon,,,,tanya_produk-01,augmentasi,test
+INT-0810,Hrg kopi sachet berapa ya nih?,tanya_produk,kopi sachet,,,,tanya_produk-02,augmentasi,test
+INT-0811,garam dijual brp di toko nih?,tanya_produk,garam,,,,tanya_produk-03,augmentasi,train
+INT-0812,Cek hrg mie instan donk,tanya_produk,mie instan,,,,tanya_produk-04,augmentasi,train
+INT-0813,tlg infoin harga jual kopi sachet ya,tanya_produk,kopi sachet,,,,tanya_produk-05,augmentasi,train
+INT-0814,sekarang deterjen hrganya berapa,tanya_produk,deterjen,,,,tanya_produk-06,augmentasi,test
+INT-0815,Harga beras 5 kg di sistem udh brp?,tanya_produk,beras 5 kg,,,,tanya_produk-07,augmentasi,train
+INT-0816,hrg eceran sabun mandi brp?,tanya_produk,sabun mandi,,,,tanya_produk-09,augmentasi,train
+INT-0817,"eh bot, mau tau hrga terbaru kecap manis",tanya_produk,kecap manis,,,,tanya_produk-10,augmentasi,train
+INT-0818,"eh bot, pasta gigi masih ada stoknya?",tanya_produk,pasta gigi,,,,tanya_produk-11,augmentasi,train
+INT-0819,stok tepung terigu di toko 2 tinggal berapa dong,tanya_produk,tepung terigu,,,alfiamart2,tanya_produk-12,augmentasi,train
+INT-0820,periksa persediaan minyak goreng di cabang satu,tanya_produk,minyak goreng,,,alfiamart1,tanya_produk-13,augmentasi,train
+INT-0821,di cab 1 saos sambal masih ada ngga,tanya_produk,saos sambal,,,alfiamart1,tanya_produk-14,augmentasi,train
+INT-0822,sisa gula di cab 2 brp?,tanya_produk,gula,,,alfiamart2,tanya_produk-15,augmentasi,train
+INT-0823,stok sabun cuci piring massih banyak nggak?,tanya_produk,sabun cuci piring,,,,tanya_produk-16,augmentasi,train
+INT-0824,beras 5 kg udh kosong blm?,tanya_produk,beras 5 kg,,,,tanya_produk-17,augmentasi,test
+INT-0825,berapa persediaan minyak goreng di semua cab,tanya_produk,minyak goreng,,,,tanya_produk-18,augmentasi,train
+INT-0826,ada kopi kapal api di daftar barang nggak?,tanya_produk,kopi kapal api,,,,tanya_produk-19,augmentasi,train
+INT-0827,Kode barrang indomie goreng apa,tanya_produk,indomie goreng,,,,tanya_produk-20,augmentasi,train
+INT-0828,"eh bot, indomie goreng masuk kateggori apa?",tanya_produk,indomie goreng,,,,tanya_produk-21,augmentasi,train
+INT-0829,"halo bot, sataun jual kecap manis apa?",tanya_produk,kecap manis,,,,tanya_produk-22,augmentasi,train
+INT-0830,inffo produk biskuit dong,tanya_produk,biskuit,,,,tanya_produk-23,augmentasi,test
+INT-0831,Coba cek detail gula,tanya_produk,gula,,,,tanya_produk-24,augmentasi,train
+INT-0832,Hrga gula sm di semua cab kan,tanya_produk,gula,,,,tanya_produk-25,augmentasi,test
+INT-0833,baragn apa aja yang stoknya mau kosong di alfiamart 1 nih?,tanya_produk,,,,alfiamart1,tanya_produk-26,augmentasi,train
+INT-0834,barang apa aja yang stoknya kosong?,tanya_produk,,,,,tanya_produk-27,augmentasi,train
+INT-0835,Ada prouk apa aja di kategori sembako?,tanya_produk,,,,,tanya_produk-28,augmentasi,train
+INT-0836,Brp harga mentega saat ini ya,tanya_produk,mentega,,,,tanya_produk-01,augmentasi,test
+INT-0837,hraga pasta gigi berapa ya,tanya_produk,pasta gigi,,,,tanya_produk-02,augmentasi,test
+INT-0838,kecap manis dijula brp di toko,tanya_produk,kecap manis,,,,tanya_produk-03,augmentasi,train
+INT-0839,halo bot cek hrg deterjen doonk,tanya_produk,deterjen,,,,tanya_produk-04,augmentasi,train
+INT-0840,halo bot tolong infoin hrg jual pasta gigi,tanya_produk,pasta gigi,,,,tanya_produk-05,augmentasi,train
+INT-0841,Saat ini indomie goreng harganya brp,tanya_produk,indomie goreng,,,,tanya_produk-06,augmentasi,test
+INT-0842,hrg gula di sistem dah brp?,tanya_produk,gula,,,,tanya_produk-07,augmentasi,train
+INT-0843,gula skrg dijual berapaan?,tanya_produk,gula,,,,tanya_produk-08,augmentasi,train
+INT-0844,bot hrg eceran susu kental manis brp,tanya_produk,susu kental manis,,,,tanya_produk-09,augmentasi,train
+INT-0845,mau tau hrg terbbaru telur ayam,tanya_produk,telur ayam,,,,tanya_produk-10,augmentasi,train
+INT-0846,minyak goreng masih ada stoknnya,tanya_produk,minyak goreng,,,,tanya_produk-11,augmentasi,train
+INT-0847,sttok indomie goreng di alfiamart 2 tinggal berapa?,tanya_produk,indomie goreng,,,alfiamart2,tanya_produk-12,augmentasi,train
+INT-0848,periksa stok tepung terigu di cab satu ya,tanya_produk,tepung terigu,,,alfiamart1,tanya_produk-13,augmentasi,train
+INT-0849,di cab dua beras 5 kg masih ada gak,tanya_produk,beras 5 kg,,,alfiamart2,tanya_produk-14,augmentasi,train
+INT-0850,bot sisa sabun cuci piring di cab 2 berapa,tanya_produk,sabun cuci piring,,,alfiamart2,tanya_produk-15,augmentasi,train
+INT-0851,"halo bot, persediaan tepung terigu masih banyak enggak?",tanya_produk,tepung terigu,,,,tanya_produk-16,augmentasi,train
+INT-0852,"bot, gas 3 kg udah habis belum?",tanya_produk,gas 3 kg,,,,tanya_produk-17,augmentasi,test
+INT-0853,brp stok gula di semua cabang,tanya_produk,gula,,,,tanya_produk-18,augmentasi,train
+INT-0854,ada telur di daftar produk ngga?,tanya_produk,telur,,,,tanya_produk-19,augmentasi,train
+INT-0855,Koode produk tepung terigu apa dong?,tanya_produk,tepung terigu,,,,tanya_produk-20,augmentasi,train
+INT-0856,Telur masuk kateggori apa?,tanya_produk,telur,,,,tanya_produk-21,augmentasi,train
+INT-0857,satuan jual kecap manis apa donk?,tanya_produk,kecap manis,,,,tanya_produk-22,augmentasi,train
+INT-0858,Info produk tepung terigu dong ya,tanya_produk,tepung terigu,,,,tanya_produk-23,augmentasi,test
+INT-0859,cba cek detail sabun mandi,tanya_produk,sabun mandi,,,,tanya_produk-24,augmentasi,train
+INT-0860,harga kopi sachet sama di semua cab kan?,tanya_produk,kopi sachet,,,,tanya_produk-25,augmentasi,test
+INT-0861,produk apa aja yang stoknya mau habis di cab 1 nih,tanya_produk,,,,alfiamart1,tanya_produk-26,augmentasi,train
+INT-0862,"halo bot, berapa harga mentega sekarang?",tanya_produk,mentega,,,,tanya_produk-01,augmentasi,test
+INT-0863,hrg telur ayam brp ya?,tanya_produk,telur ayam,,,,tanya_produk-02,augmentasi,test
+INT-0864,Telur dijuual berapa di toko?,tanya_produk,telur,,,,tanya_produk-03,augmentasi,train
+INT-0865,cek hrg susu kental manis donk,tanya_produk,susu kental manis,,,,tanya_produk-04,augmentasi,train
+INT-0866,eh bot tolong infoin hrg jual tepung terigu,tanya_produk,tepung terigu,,,,tanya_produk-05,augmentasi,train
+INT-0867,seakrang mentega harganya berapa,tanya_produk,mentega,,,,tanya_produk-06,augmentasi,test
+INT-0868,hrg telur di sistem udah berapa,tanya_produk,telur,,,,tanya_produk-07,augmentasi,train
+INT-0869,beras 5 kg saat ini dijul berapaan?,tanya_produk,beras 5 kg,,,,tanya_produk-08,augmentasi,train
+INT-0870,hrg eceran kopi sachet brp nih,tanya_produk,kopi sachet,,,,tanya_produk-09,augmentasi,train
+INT-0871,mau tau hrg terbaru telur ya,tanya_produk,telur,,,,tanya_produk-10,augmentasi,train
+INT-0872,telur ayam masih ada stknya donk,tanya_produk,telur ayam,,,,tanya_produk-11,augmentasi,train
+INT-0873,"halo bot, persediaan kopi kapal api di toko 1 tinggal brp?",tanya_produk,kopi kapal api,,,alfiamart1,tanya_produk-12,augmentasi,train
+INT-0874,Lihat stok air galon di cabanng dua,tanya_produk,air galon,,,alfiamart2,tanya_produk-13,augmentasi,train
+INT-0875,di cab 1 susu kental manis masih ada enggak?,tanya_produk,susu kental manis,,,alfiamart1,tanya_produk-14,augmentasi,train
+INT-0876,Sisa roti tawar di toko 1 brp?,tanya_produk,roti tawar,,,alfiamart1,tanya_produk-15,augmentasi,train
+INT-0877,Stok kecap manis msaih banyak ga?,tanya_produk,kecap manis,,,,tanya_produk-16,augmentasi,train
+INT-0878,"bot, roti tawar dah kosong belum?",tanya_produk,roti tawar,,,,tanya_produk-17,augmentasi,test
+INT-0879,Brp stok minyak goreng di semua cab?,tanya_produk,minyak goreng,,,,tanya_produk-18,augmentasi,train
+INT-0880,Ada shampo sachet di daftar produk nggak ya?,tanya_produk,shampo sachet,,,,tanya_produk-19,augmentasi,train
+INT-0881,Kode prodku gula pasir apa?,tanya_produk,gula pasir,,,,tanya_produk-20,augmentasi,train
+INT-0882,tepung terigu masuk kateegori apa?,tanya_produk,tepung terigu,,,,tanya_produk-21,augmentasi,train
+INT-0883,satuan jual biskuit apa,tanya_produk,biskuit,,,,tanya_produk-22,augmentasi,train
+INT-0884,info produk sabun cuci piring donk,tanya_produk,sabun cuci piring,,,,tanya_produk-23,augmentasi,test
+INT-0885,cooba lihat detail beras 5 kg donk,tanya_produk,beras 5 kg,,,,tanya_produk-24,augmentasi,train
+INT-0886,hargga shampo sachet sama di semua cabang kan,tanya_produk,shampo sachet,,,,tanya_produk-25,augmentasi,test
+INT-0887,eh bot produk apa aja yg stoknya mau habs di alfiamart 2,tanya_produk,,,,alfiamart2,tanya_produk-26,augmentasi,train
+INT-0888,bot berapa hrg telur saaat ini,tanya_produk,telur,,,,tanya_produk-01,augmentasi,test
+INT-0889,harga susu kental manis bearpa ya,tanya_produk,susu kental manis,,,,tanya_produk-02,augmentasi,test
+INT-0890,Tepung terigu dijual brp di toko,tanya_produk,tepung terigu,,,,tanya_produk-03,augmentasi,train
+INT-0891,cek hrg aqua 600ml donk,tanya_produk,aqua 600ml,,,,tanya_produk-04,augmentasi,train
+INT-0892,tolong infoin harga jul sabun mandi,tanya_produk,sabun mandi,,,,tanya_produk-05,augmentasi,train
+INT-0893,sekarang beras harganya brp?,tanya_produk,beras,,,,tanya_produk-06,augmentasi,test
+INT-0894,harga tepung terigu di sistem udha berapa,tanya_produk,tepung terigu,,,,tanya_produk-07,augmentasi,train
+INT-0895,gas 3 kg skarang dijual berapaan?,tanya_produk,gas 3 kg,,,,tanya_produk-08,augmentasi,train
+INT-0896,harga ecrean minyak goreng 2 liter berapa dong?,tanya_produk,minyak goreng 2 liter,,,,tanya_produk-09,augmentasi,train
+INT-0897,mau tau hrg terbaru kecap manis,tanya_produk,kecap manis,,,,tanya_produk-10,augmentasi,train
+INT-0898,teh pucuk msaih ada stoknya?,tanya_produk,teh pucuk,,,,tanya_produk-11,augmentasi,train
+INT-0899,persediaan saos sambal di cabang satu tinggal brp,tanya_produk,saos sambal,,,alfiamart1,tanya_produk-12,augmentasi,train
+INT-0900,lihat persediaan kopi sachet di alfiamart 1,tanya_produk,kopi sachet,,,alfiamart1,tanya_produk-13,augmentasi,train
+INT-0901,di cab 1 garam masih ada gak nih,tanya_produk,garam,,,alfiamart1,tanya_produk-14,augmentasi,train
+INT-0902,ssia gula di cab 2 brp?,tanya_produk,gula,,,alfiamart2,tanya_produk-15,augmentasi,train
+INT-0903,Stok garam masih banyak ngga donk?,tanya_produk,garam,,,,tanya_produk-16,augmentasi,train
+INT-0904,gula udaah kosong belum dong?,tanya_produk,gula,,,,tanya_produk-17,augmentasi,test
+INT-0905,"bot, brp stok gas 3 kg di semua cab?",tanya_produk,gas 3 kg,,,,tanya_produk-18,augmentasi,train
+INT-0906,ada indomie goreng di daftar produk gak?,tanya_produk,indomie goreng,,,,tanya_produk-19,augmentasi,train
+INT-0907,kode produk beras 5 kg apa nih?,tanya_produk,beras 5 kg,,,,tanya_produk-20,augmentasi,train
+INT-0908,Indomie goreng masuk kategoi apa,tanya_produk,indomie goreng,,,,tanya_produk-21,augmentasi,train
+INT-0909,"haalo bot, satuan jual mie instan apa?",tanya_produk,mie instan,,,,tanya_produk-22,augmentasi,train
+INT-0910,Info produk mie instan dnog dong,tanya_produk,mie instan,,,,tanya_produk-23,augmentasi,test
+INT-0911,Ubah hrg kopi kapal api jadi 500,ubah_harga,kopi kapal api,500,,,ubah_harga-01,augmentasi,train
+INT-0912,bot ubah harga telur ke 27 ribu,ubah_harga,telur,27000,,,ubah_harga-02,augmentasi,train
+INT-0913,coba naikkan harga kopi kapal api jd 1.500,ubah_harga,kopi kapal api,1500,,,ubah_harga-03,augmentasi,train
+INT-0914,turunin harga shampo sachet ke rp500 dong,ubah_harga,shampo sachet,500,,,ubah_harga-04,augmentasi,train
+INT-0915,"hrg teh pucuk sekarang 4,5rb ya, tolong diupdate",ubah_harga,teh pucuk,4500,,,ubah_harga-05,augmentasi,train
+INT-0916,eh bot upadte hrg tepung terigu jd dua belas ribu,ubah_harga,tepung terigu,12000,,,ubah_harga-06,augmentasi,train
+INT-0917,set harga jual gas 3 kg 19k nih,ubah_harga,gas 3 kg,19000,,,ubah_harga-07,augmentasi,train
+INT-0918,Mulaai saat ini telur dijual tiga puluh tiga ribu,ubah_harga,telur,33000,,,ubah_harga-08,augmentasi,train
+INT-0919,saos sambal naaik jd 8rb tolong update ya,ubah_harga,saos sambal,8000,,,ubah_harga-09,augmentasi,train
+INT-0920,"Harga gula pasir dair pusat jadi 21rb, update ya dong",ubah_harga,gula pasir,21000,,,ubah_harga-10,augmentasi,train
+INT-0921,Pebraiki hrg biskuit harusnya Rp7.500,ubah_harga,biskuit,7500,,,ubah_harga-11,augmentasi,train
+INT-0922,"eh bot, koreksi harga indomie goreng jadi 4k",ubah_harga,indomie goreng,4000,,,ubah_harga-12,augmentasi,train
+INT-0923,Tepung terigu jd rp15.000 nih,ubah_harga,tepung terigu,15000,,,ubah_harga-13,augmentasi,test
+INT-0924,perbarui hrg saos sambal menjadi rp8.000 ya,ubah_harga,saos sambal,8000,,,ubah_harga-14,augmentasi,train
+INT-0925,harga baur susu bubuk: rp 43.000,ubah_harga,susu bubuk,43000,,,ubah_harga-15,augmentasi,test
+INT-0926,bisa tolong update harga aqua 600ml jadi rp3.500,ubah_harga,aqua 600ml,3500,,,ubah_harga-16,augmentasi,train
+INT-0927,naikkan harga kopi sachet ke tiga ribu lima ratus di semua cabang dong,ubah_harga,kopi sachet,3500,,,ubah_harga-17,augmentasi,test
+INT-0928,truunkan hrg kecap manis jd 8000 buat promo,ubah_harga,kecap manis,8000,,,ubah_harga-18,augmentasi,train
+INT-0929,"Harga pasta gigi salah input, kembalikan ke 13rb",ubah_harga,pasta gigi,13000,,,ubah_harga-19,augmentasi,train
+INT-0930,ganti harga biskuit donk jd sembilan ribu,ubah_harga,biskuit,9000,,,ubah_harga-20,augmentasi,train
+INT-0931,Tlg ganti harga mie instan donk,ubah_harga,mie instan,,,,ubah_harga-21,augmentasi,train
+INT-0932,mau update hrg beras 5 kg donk,ubah_harga,beras 5 kg,,,,ubah_harga-22,augmentasi,train
+INT-0933,hrg gas 3 kg perlu diganti nih,ubah_harga,gas 3 kg,,,,ubah_harga-23,augmentasi,train
+INT-0934,Batalkan perubahan hrg telur ayam yang terakhir,ubah_harga,telur ayam,,,,ubah_harga-24,augmentasi,test
+INT-0935,kembalikan hrg kopi kapal api ke hrg sebelunya,ubah_harga,kopi kapal api,,,,ubah_harga-25,augmentasi,test
+INT-0936,Undo perubahan harga pasta gigi tdai,ubah_harga,pasta gigi,,,,ubah_harga-26,augmentasi,train
+INT-0937,"Update hrg saos sambal jd 8,5rb ya",ubah_harga,saos sambal,8500,,,ubah_harga-01,augmentasi,train
+INT-0938,ubh harga minyak goreng ke rp23.000,ubah_harga,minyak goreng,23000,,,ubah_harga-02,augmentasi,train
+INT-0939,"tlg naikan harga garam jadi 4,5rb",ubah_harga,garam,4500,,,ubah_harga-03,augmentasi,train
+INT-0940,turunin harga kopi kapal api ke rp 1.000 nih,ubah_harga,kopi kapal api,1000,,,ubah_harga-04,augmentasi,train
+INT-0941,"Harga telur ayam skrg 32000 ya, tolong diupdate",ubah_harga,telur ayam,32000,,,ubah_harga-05,augmentasi,train
+INT-0942,bot update hrg minyak goreng jd rp 21.000,ubah_harga,minyak goreng,21000,,,ubah_harga-06,augmentasi,train
+INT-0943,Set harrga jual gula Rp20.000 nih,ubah_harga,gula,20000,,,ubah_harga-07,augmentasi,train
+INT-0944,Mulai skrang kopi kapal api dijul tiga ribu,ubah_harga,kopi kapal api,3000,,,ubah_harga-08,augmentasi,train
+INT-0945,"Gas 3 kg naik jd Rp 19.000, tlg ubah",ubah_harga,gas 3 kg,19000,,,ubah_harga-09,augmentasi,train
+INT-0946,"harga deterjen dari puusat jadi 4000, update ya",ubah_harga,deterjen,4000,,,ubah_harga-10,augmentasi,train
+INT-0947,Benerin hrg sabun mandi harusnya Rp5.500,ubah_harga,sabun mandi,5500,,,ubah_harga-11,augmentasi,train
+INT-0948,koreksi harga aqua 600ml jd rp 3.500 donk,ubah_harga,aqua 600ml,3500,,,ubah_harga-12,augmentasi,train
+INT-0949,shampo sachet jd 1.500,ubah_harga,shampo sachet,1500,,,ubah_harga-13,augmentasi,test
+INT-0950,perbarui harga gula pasir mejnadi 15k,ubah_harga,gula pasir,15000,,,ubah_harga-14,augmentasi,train
+INT-0951,hrg baru mie instan 3.000 donk,ubah_harga,mie instan,3000,,,ubah_harga-15,augmentasi,test
+INT-0952,"eh bot, bisa mohon update harga gula pasir jadi rp21.000?",ubah_harga,gula pasir,21000,,,ubah_harga-16,augmentasi,train
+INT-0953,naikin harga mie instan ke rp4.500 di semua cabang,ubah_harga,mie instan,4500,,,ubah_harga-17,augmentasi,test
+INT-0954,turunkan harga sabun mandi jadi rp 5.500 buat promo ya,ubah_harga,sabun mandi,5500,,,ubah_harga-18,augmentasi,train
+INT-0955,"hrg gula salah input, balikin ke rp 21.000",ubah_harga,gula,21000,,,ubah_harga-19,augmentasi,train
+INT-0956,"ganti harga gula dong, jadi rp20.000 nih",ubah_harga,gula,20000,,,ubah_harga-20,augmentasi,train
+INT-0957,bot tolong ganti hrg minyak goreng 2 liter,ubah_harga,minyak goreng 2 liter,,,,ubah_harga-21,augmentasi,train
+INT-0958,mau update harga tepung terigu,ubah_harga,tepung terigu,,,,ubah_harga-22,augmentasi,train
+INT-0959,hrg kopi kapal api perlu diganti nih,ubah_harga,kopi kapal api,,,,ubah_harga-23,augmentasi,train
+INT-0960,"halo bot, cancel perubahan harga gula yang terakhir",ubah_harga,gula,,,,ubah_harga-24,augmentasi,test
+INT-0961,"bot, kembalikan harga biskuit ke harga sebelumnya",ubah_harga,biskuit,,,,ubah_harga-25,augmentasi,test
+INT-0962,undo perubahan hrg tepung terigu tadi,ubah_harga,tepung terigu,,,,ubah_harga-26,augmentasi,train
+INT-0963,Update harga gula jai Rp20.000,ubah_harga,gula,20000,,,ubah_harga-01,augmentasi,train
+INT-0964,eh bot ubah hrg kopi sachet ke rp 500,ubah_harga,kopi sachet,500,,,ubah_harga-02,augmentasi,train
+INT-0965,mohon niakin harga teh pucuk jadi 4500,ubah_harga,teh pucuk,4500,,,ubah_harga-03,augmentasi,train
+INT-0966,Tuurunin harga saos sambal ke 10 ribu,ubah_harga,saos sambal,10000,,,ubah_harga-04,augmentasi,train
+INT-0967,bot hrg mie instan skrg dua ribu ya tlg diupdate,ubah_harga,mie instan,2000,,,ubah_harga-05,augmentasi,train
+INT-0968,eh bot update harga shampo sachet jadi 1.5rb,ubah_harga,shampo sachet,1500,,,ubah_harga-06,augmentasi,train
+INT-0969,set hrg jual kopi kapal api 2.500 donk,ubah_harga,kopi kapal api,2500,,,ubah_harga-07,augmentasi,train
+INT-0970,muli skrg kopi kapal api dijual 3 ribu nih,ubah_harga,kopi kapal api,3000,,,ubah_harga-08,augmentasi,train
+INT-0971,kopi sachet naik jdi tiga ribu mohon ganti,ubah_harga,kopi sachet,3000,,,ubah_harga-09,augmentasi,train
+INT-0972,"harga garam dari pusat jd rp5.500, update ya",ubah_harga,garam,5500,,,ubah_harga-10,augmentasi,train
+INT-0973,"benerin harga roti tawar, harusnya 15 ribu ya",ubah_harga,roti tawar,15000,,,ubah_harga-11,augmentasi,train
+INT-0974,eh bot koreksi harga kecap manis jaddi 11 ribu,ubah_harga,kecap manis,11000,,,ubah_harga-12,augmentasi,train
+INT-0975,"eh bot, beras 5 kg jd rp73.000",ubah_harga,beras 5 kg,73000,,,ubah_harga-13,augmentasi,test
+INT-0976,perbarui hrg garam menjadi 5rb,ubah_harga,garam,5000,,,ubah_harga-14,augmentasi,train
+INT-0977,harga bru biskuit: 9.000,ubah_harga,biskuit,9000,,,ubah_harga-15,augmentasi,test
+INT-0978,bsia coba update harga teh pucuk jadi rp2.500?,ubah_harga,teh pucuk,2500,,,ubah_harga-16,augmentasi,train
+INT-0979,Naikin hrga biskuit ke Rp7.000 di semua cabang,ubah_harga,biskuit,7000,,,ubah_harga-17,augmentasi,test
+INT-0980,"eh bot, turunkan hrg deterjen jd 6rb buat prommo",ubah_harga,deterjen,6000,,,ubah_harga-18,augmentasi,train
+INT-0981,harga gula salah input balikin ke 20000 ya,ubah_harga,gula,20000,,,ubah_harga-19,augmentasi,train
+INT-0982,"ganti harga mie instan donk, jd 2.500",ubah_harga,mie instan,2500,,,ubah_harga-20,augmentasi,train
+INT-0983,mohon ganti harga susu bubuk,ubah_harga,susu bubuk,,,,ubah_harga-21,augmentasi,train
+INT-0984,eh bot mau update harga air galon,ubah_harga,air galon,,,,ubah_harga-22,augmentasi,train
+INT-0985,hrg indomie goreng perlu diganti nih ya,ubah_harga,indomie goreng,,,,ubah_harga-23,augmentasi,train
+INT-0986,cancel perubahan hrg indomie goreng yg terakhir,ubah_harga,indomie goreng,,,,ubah_harga-24,augmentasi,test
+INT-0987,balikin hrg gula ke hrg sebelumnya nih,ubah_harga,gula,,,,ubah_harga-25,augmentasi,test
+INT-0988,eh bot undo perubahan hrg deterjen tadi,ubah_harga,deterjen,,,,ubah_harga-26,augmentasi,train
+INT-0989,ubah harga shampo sachet jdi 2.500,ubah_harga,shampo sachet,2500,,,ubah_harga-01,augmentasi,train
+INT-0990,ubah harga telur ayam ke 28rb nih,ubah_harga,telur ayam,28000,,,ubah_harga-02,augmentasi,train
+INT-0991,Coba naikin hrg saos sambal jd 10.500,ubah_harga,saos sambal,10500,,,ubah_harga-03,augmentasi,train
+INT-0992,turunin hrg mie instan ke rp2.000,ubah_harga,mie instan,2000,,,ubah_harga-04,augmentasi,train
+INT-0993,halo bot harga kopi sachet sekarang 500 ya tolong diupdate,ubah_harga,kopi sachet,500,,,ubah_harga-05,augmentasi,train
+INT-0994,update hrg pasta gigi jd rp 15.000,ubah_harga,pasta gigi,15000,,,ubah_harga-06,augmentasi,train
+INT-0995,Set hrg jual shampo sachet 2.500,ubah_harga,shampo sachet,2500,,,ubah_harga-07,augmentasi,train
+INT-0996,mulai saat ini indomie goreng dijual rp4.000,ubah_harga,indomie goreng,4000,,,ubah_harga-08,augmentasi,train
+INT-0997,halo bot indomie goreng naik jd empat ribu tlg ubah,ubah_harga,indomie goreng,4000,,,ubah_harga-09,augmentasi,train
+INT-0998,"hara shampo sachet dari pusat jadi 0.5rb, update ya",ubah_harga,shampo sachet,500,,,ubah_harga-10,augmentasi,train
+INT-0999,hao bot benerin harga aqua 600ml harusnya 4.500,ubah_harga,aqua 600ml,4500,,,ubah_harga-11,augmentasi,train
+INT-1000,koreksi hrg sabun mandi jadi rp3.500,ubah_harga,sabun mandi,3500,,,ubah_harga-12,augmentasi,train
+INT-1001,"shampo sachet jd 0,5rb donk",ubah_harga,shampo sachet,500,,,ubah_harga-13,augmentasi,test
+INT-1002,perbarui harga susu kental manis menjadi rp 15.000 dong,ubah_harga,susu kental manis,15000,,,ubah_harga-14,augmentasi,train
+INT-1003,"hrg baru aqua 600ml: 5,5rb nih",ubah_harga,aqua 600ml,5500,,,ubah_harga-15,augmentasi,test
+INT-1004,bs coba ubbah hrg tepung terigu jadi 11rb,ubah_harga,tepung terigu,11000,,,ubah_harga-16,augmentasi,train
+INT-1005,naikkan harga teh pucuk ke rp3.500 di semua cabanng,ubah_harga,teh pucuk,3500,,,ubah_harga-17,augmentasi,test
+INT-1006,turunkan harga saos sambal jadi sembilan ribu lima ratus buat proomo,ubah_harga,saos sambal,9500,,,ubah_harga-18,augmentasi,train
+INT-1007,hrg deterjen salah input kembalikan ke 6.000,ubah_harga,deterjen,6000,,,ubah_harga-19,augmentasi,train
+INT-1008,ganti harga gula pasir dong jadi rp17.000 ya,ubah_harga,gula pasir,17000,,,ubah_harga-20,augmentasi,train
+INT-1009,tolong ubah harga gas 3 kg,ubah_harga,gas 3 kg,,,,ubah_harga-21,augmentasi,train
+INT-1010,mau uppdate harga gula,ubah_harga,gula,,,,ubah_harga-22,augmentasi,train
+INT-1011,Hrg beras perlu diganti nih,ubah_harga,beras,,,,ubah_harga-23,augmentasi,train
+INT-1012,halo bot batalin perubahan harga indomie goreng yg terakhir,ubah_harga,indomie goreng,,,,ubah_harga-24,augmentasi,test
+INT-1013,kembalikan harag sabun cuci piring ke hrg sebelumnya,ubah_harga,sabun cuci piring,,,,ubah_harga-25,augmentasi,test
+INT-1014,uno perubahan harga shampo sachet tadi,ubah_harga,shampo sachet,,,,ubah_harga-26,augmentasi,train
+INT-1015,"bot, ganti harga beras 5 kg jadi 72rb",ubah_harga,beras 5 kg,72000,,,ubah_harga-01,augmentasi,train
+INT-1016,ubah hrga susu bubuk ke rp47.000,ubah_harga,susu bubuk,47000,,,ubah_harga-02,augmentasi,train
+INT-1017,coba naikin harga beras jadi empat belas ribu,ubah_harga,beras,14000,,,ubah_harga-03,augmentasi,train
+INT-1018,Turunin hrg saos sambal ke rp8.500,ubah_harga,saos sambal,8500,,,ubah_harga-04,augmentasi,train
+INT-1019,"harga telur saat ini 27 ribu ya, coba diupdate",ubah_harga,telur,27000,,,ubah_harga-05,augmentasi,train
+INT-1020,Update hrg sabun mandi jdi 5500,ubah_harga,sabun mandi,5500,,,ubah_harga-06,augmentasi,train
+INT-1021,bot set harga jul beras delapan belas ribu,ubah_harga,beras,18000,,,ubah_harga-07,augmentasi,train
+INT-1022,mulai saat ini kecap manis dijual 9rb,ubah_harga,kecap manis,9000,,,ubah_harga-08,augmentasi,train
+INT-1023,biskuit naik jadi 8.5rb tollong ubah,ubah_harga,biskuit,8500,,,ubah_harga-09,augmentasi,train
+INT-1024,Harga gula dari pusat jadi 20rb update ya ya,ubah_harga,gula,20000,,,ubah_harga-10,augmentasi,train
+INT-1025,"benerin hrg roti tawar, harusna rp14.000",ubah_harga,roti tawar,14000,,,ubah_harga-11,augmentasi,train
+INT-1026,koreksi harga roti tawar jd rp 15.000,ubah_harga,roti tawar,15000,,,ubah_harga-12,augmentasi,train
+INT-1027,kecap manis jaddi 11k,ubah_harga,kecap manis,11000,,,ubah_harga-13,augmentasi,test
+INT-1028,eh bot perbarui harga gas 3 kg menjadi Rp24.000,ubah_harga,gas 3 kg,24000,,,ubah_harga-14,augmentasi,train
+INT-1029,"eh bot, harga baru roti tawar: 18rb",ubah_harga,roti tawar,18000,,,ubah_harga-15,augmentasi,test
+INT-1030,bisa toloong ubah harga gas 3 kg jadi 20rb,ubah_harga,gas 3 kg,20000,,,ubah_harga-16,augmentasi,train
+INT-1031,naikin harga teh pucuk ke 5rb di semua cab,ubah_harga,teh pucuk,5000,,,ubah_harga-17,augmentasi,test
+INT-1032,turunkan harga gas 3 kg jadi 21 ribu buat pormo nih,ubah_harga,gas 3 kg,21000,,,ubah_harga-18,augmentasi,train
+INT-1033,"Harga pasta gigi salah input, kembalikan ke 9k",ubah_harga,pasta gigi,9000,,,ubah_harga-19,augmentasi,train
+INT-1034,gannti hrg gas 3 kg dong jd rp 20.000 donk,ubah_harga,gas 3 kg,20000,,,ubah_harga-20,augmentasi,train
+INT-1035,Mohon ganti harga indomie goreng,ubah_harga,indomie goreng,,,,ubah_harga-21,augmentasi,train
+INT-1036,mau uah harga shampo sachet,ubah_harga,shampo sachet,,,,ubah_harga-22,augmentasi,train
+INT-1037,eh bot hrg susu kental manis perlu diganti nih,ubah_harga,susu kental manis,,,,ubah_harga-23,augmentasi,train
+INT-1038,Batalkan perubahan harga sabun mandi yg terakhir,ubah_harga,sabun mandi,,,,ubah_harga-24,augmentasi,test
+INT-1039,Balikin hrg air galon ke harga sebelumnya nih,ubah_harga,air galon,,,,ubah_harga-25,augmentasi,test
+INT-1040,udno perubahan harga kecap manis tadi,ubah_harga,kecap manis,,,,ubah_harga-26,augmentasi,train
+INT-1041,"bot, brp osmet bln lalu?",cek_penjualan,,,bulan_lalu,,cek_penjualan-01,augmentasi,train
+INT-1042,Total jualan bln lalu berapa?,cek_penjualan,,,bulan_lalu,,cek_penjualan-02,augmentasi,train
+INT-1043,Jualan pekan ini dapet brp,cek_penjualan,,,minggu_ini,,cek_penjualan-03,augmentasi,test
+INT-1044,bot ada berapa transaksi minggu ini,cek_penjualan,,,minggu_ini,,cek_penjualan-04,augmentasi,test
+INT-1045,Produk apa yang paling lars minggu kemarin,cek_penjualan,,,minggu_lalu,,cek_penjualan-05,augmentasi,test
+INT-1046,Produk paling laku hr ini apa aja?,cek_penjualan,,,hari_ini,,cek_penjualan-06,augmentasi,train
+INT-1047,eh bot 5 produk terlaris pekan ini apa aja,cek_penjualan,,,minggu_ini,,cek_penjualan-07,augmentasi,train
+INT-1048,minyak goreng kejual brp bulaan ini,cek_penjualan,minyak goreng,,bulan_ini,,cek_penjualan-08,augmentasi,train
+INT-1049,brp banyak beras yang terjual hr ini dong?,cek_penjualan,beras,,hari_ini,,cek_penjualan-09,augmentasi,train
+INT-1050,Omset toko 1 minggu kemaren brp donk?,cek_penjualan,,,minggu_lalu,alfiamart1,cek_penjualan-10,augmentasi,train
+INT-1051,jualan di cabang 2 hr ini totalnya berapa?,cek_penjualan,,,hari_ini,alfiamart2,cek_penjualan-11,augmentasi,train
+INT-1052,eh bot rata-rata belanja per trransaksi bln ini brp,cek_penjualan,,,bulan_ini,,cek_penjualan-12,augmentasi,train
+INT-1053,tampilkan riwayat trx hari ini nih,cek_penjualan,,,hari_ini,,cek_penjualan-13,augmentasi,train
+INT-1054,lihat riwayat trx cab dua hr ini,cek_penjualan,,,hari_ini,alfiamart2,cek_penjualan-14,augmentasi,train
+INT-1055,transaksi tebesar minggu ini brp?,cek_penjualan,,,minggu_ini,,cek_penjualan-15,augmentasi,train
+INT-1056,total pemasukan pekan ini brp,cek_penjualan,,,minggu_ini,,cek_penjualan-16,augmentasi,train
+INT-1057,rekap penjualan kmmrn dong,cek_penjualan,,,kemarin,,cek_penjualan-17,augmentasi,train
+INT-1058,"halo bot, minta laporna penjualan kmrn",cek_penjualan,,,kemarin,,cek_penjualan-18,augmentasi,train
+INT-1059,Cab mana yg omzetnya paling gede bln lalu?,cek_penjualan,,,bulan_lalu,,cek_penjualan-19,augmentasi,train
+INT-1060,"eh bot, jam brp toko paling rame 7 hr terakhir?",cek_penjualan,,,7_hari_terakhir,,cek_penjualan-20,augmentasi,train
+INT-1061,brp transaksi yg dibayar pakai qris minggu ini,cek_penjualan,,,minggu_ini,,cek_penjualan-21,augmentasi,test
+INT-1062,bot metode bayar paling banyak dipakai mgg kemarin apa,cek_penjualan,,,minggu_lalu,,cek_penjualan-22,augmentasi,train
+INT-1063,Riwayat perubahan hrg gas 3 kg,cek_penjualan,gas 3 kg,,,,cek_penjualan-23,augmentasi,train
+INT-1064,eh bot kapan terakhir harga susu kental manis diubah,cek_penjualan,susu kental manis,,,,cek_penjualan-24,augmentasi,train
+INT-1065,siapa yg terakhir ganti hrg kopi kapal api?,cek_penjualan,kopi kapal api,,,,cek_penjualan-25,augmentasi,test
+INT-1066,Ada perubahan hrg apa aja seminggu terakhir,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-26,augmentasi,train
+INT-1067,Pemasukan bln lalu sudah tembus sejuta belum ya?,cek_penjualan,,,bulan_lalu,,cek_penjualan-27,augmentasi,train
+INT-1068,Brp pmeasukan mgg ini,cek_penjualan,,,minggu_ini,,cek_penjualan-01,augmentasi,train
+INT-1069,total penjualan 7 hair terakhir berapa nih,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-02,augmentasi,train
+INT-1070,penjualan hr ini dapet beerapa,cek_penjualan,,,hari_ini,,cek_penjualan-03,augmentasi,test
+INT-1071,ada berapa transaksi minggu ini ya,cek_penjualan,,,minggu_ini,,cek_penjualan-04,augmentasi,test
+INT-1072,"eh bot, produk apa yg paling laku bln ini?",cek_penjualan,,,bulan_ini,,cek_penjualan-05,augmentasi,test
+INT-1073,eh bot barang paling laku tujuh hr terakhir apa aja,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-06,augmentasi,train
+INT-1074,5 produk terlarris bln ini apa aja,cek_penjualan,,,bulan_ini,,cek_penjualan-07,augmentasi,train
+INT-1075,beras kejuual berapa bln kemarin?,cek_penjualan,beras,,bulan_lalu,,cek_penjualan-08,augmentasi,train
+INT-1076,Brp banyak indomie goreng yg terjual bln ini,cek_penjualan,indomie goreng,,bulan_ini,,cek_penjualan-09,augmentasi,train
+INT-1077,pemasukan toko 2 7 hari terakhir berapa,cek_penjualan,,,7_hari_terakhir,alfiamart2,cek_penjualan-10,augmentasi,train
+INT-1078,Jualan di toko 2 kemaren totalnya brp,cek_penjualan,,,kemarin,alfiamart2,cek_penjualan-11,augmentasi,train
+INT-1079,rata-rata bleanja per trx bln lalu brp donk,cek_penjualan,,,bulan_lalu,,cek_penjualan-12,augmentasi,train
+INT-1080,tunjukin riwayat trx hr ini ya,cek_penjualan,,,hari_ini,,cek_penjualan-13,augmentasi,train
+INT-1081,cek riwayat transaksi toko 2 kemarin,cek_penjualan,,,kemarin,alfiamart2,cek_penjualan-14,augmentasi,train
+INT-1082,"eh bot, transaksi terbesar hr ini berapa?",cek_penjualan,,,hari_ini,,cek_penjualan-15,augmentasi,train
+INT-1083,Total pemasukan mgg lalu brp?,cek_penjualan,,,minggu_lalu,,cek_penjualan-16,augmentasi,train
+INT-1084,rekap penjualan kemarin donk ya,cek_penjualan,,,kemarin,,cek_penjualan-17,augmentasi,train
+INT-1085,Minta laporan penjualan 7 hr terakhir,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-18,augmentasi,train
+INT-1086,"bot, cab mana yg omzetnya paling gede bln ini?",cek_penjualan,,,bulan_ini,,cek_penjualan-19,augmentasi,train
+INT-1087,jam brp toko paling rame hari ini?,cek_penjualan,,,hari_ini,,cek_penjualan-20,augmentasi,train
+INT-1088,Brp trx yg dibayar pakai QRIS kemaren nih?,cek_penjualan,,,kemarin,,cek_penjualan-21,augmentasi,test
+INT-1089,metode bayar paling banyak dipakai kmrn apa,cek_penjualan,,,kemarin,,cek_penjualan-22,augmentasi,train
+INT-1090,riwayat perubahan hrg beras 5 kg nih,cek_penjualan,beras 5 kg,,,,cek_penjualan-23,augmentasi,train
+INT-1091,kapan terakhir hrg minyak goreng diubah?,cek_penjualan,minyak goreng,,,,cek_penjualan-24,augmentasi,train
+INT-1092,Siapa yg terakhir ganti hrg teh pucuk,cek_penjualan,teh pucuk,,,,cek_penjualan-25,augmentasi,test
+INT-1093,ada perubahan hrg apa saja kemaren nih,cek_penjualan,,,kemarin,,cek_penjualan-26,augmentasi,train
+INT-1094,omzet mgg kemaren udah tembus sejuta belum?,cek_penjualan,,,minggu_lalu,,cek_penjualan-27,augmentasi,train
+INT-1095,"eh bot, brp omset minggu kemaren?",cek_penjualan,,,minggu_lalu,,cek_penjualan-01,augmentasi,train
+INT-1096,total penjuaaln pekan ini brp,cek_penjualan,,,minggu_ini,,cek_penjualan-02,augmentasi,train
+INT-1097,Penjualan tujuh hr terakhir dapet berapa donk,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-03,augmentasi,test
+INT-1098,ada brp trx miinggu ini?,cek_penjualan,,,minggu_ini,,cek_penjualan-04,augmentasi,test
+INT-1099,produk apa yg paling laku smeinggu terakhir?,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-05,augmentasi,test
+INT-1100,eh bot barang paling laaris bln ini apa aja,cek_penjualan,,,bulan_ini,,cek_penjualan-06,augmentasi,train
+INT-1101,5 produk terlaaris kemaren apa aja nih?,cek_penjualan,,,kemarin,,cek_penjualan-07,augmentasi,train
+INT-1102,minyak goreng 2 liter kejul brp bln ini?,cek_penjualan,minyak goreng 2 liter,,bulan_ini,,cek_penjualan-08,augmentasi,train
+INT-1103,Berapa banyak garam yg terjual bln lalu nih?,cek_penjualan,garam,,bulan_lalu,,cek_penjualan-09,augmentasi,train
+INT-1104,Omset cabang 2 mgg ini brp?,cek_penjualan,,,minggu_ini,alfiamart2,cek_penjualan-10,augmentasi,train
+INT-1105,penjulan di alfiamart 2 hr ini totalnya berapa?,cek_penjualan,,,hari_ini,alfiamart2,cek_penjualan-11,augmentasi,train
+INT-1106,rata-rata belanja per transaksi bln ini brp,cek_penjualan,,,bulan_ini,,cek_penjualan-12,augmentasi,train
+INT-1107,Tunjukin riwayat trx hr ini,cek_penjualan,,,hari_ini,,cek_penjualan-13,augmentasi,train
+INT-1108,Lihat riwayat trx cab satu pekan ini,cek_penjualan,,,minggu_ini,alfiamart1,cek_penjualan-14,augmentasi,train
+INT-1109,transaksi terbesar pekan ini brp?,cek_penjualan,,,minggu_ini,,cek_penjualan-15,augmentasi,train
+INT-1110,Ttal pemasukan hr ini brp,cek_penjualan,,,hari_ini,,cek_penjualan-16,augmentasi,train
+INT-1111,"haol bot, rekap penjualan bulan ini dong",cek_penjualan,,,bulan_ini,,cek_penjualan-17,augmentasi,train
+INT-1112,"eh bot, minta laporan penjualan kemaren",cek_penjualan,,,kemarin,,cek_penjualan-18,augmentasi,train
+INT-1113,Cab mana yang omzetnya paling gede bln lalu?,cek_penjualan,,,bulan_lalu,,cek_penjualan-19,augmentasi,train
+INT-1114,jam brp toko paling ramai minggu ini?,cek_penjualan,,,minggu_ini,,cek_penjualan-20,augmentasi,train
+INT-1115,berapa transaksi yang dibayar pakai qris minggu kemarin nih,cek_penjualan,,,minggu_lalu,,cek_penjualan-21,augmentasi,test
+INT-1116,"halo bot, metode bayar paling banyak dipakai tujuh hr terakhir apa?",cek_penjualan,,,7_hari_terakhir,,cek_penjualan-22,augmentasi,train
+INT-1117,riwayat perubahhan harga gula pasir,cek_penjualan,gula pasir,,,,cek_penjualan-23,augmentasi,train
+INT-1118,kaapn terakhir hrg teh pucuk diubah?,cek_penjualan,teh pucuk,,,,cek_penjualan-24,augmentasi,train
+INT-1119,eh bot siapa yagn terakhir update hrg sabun cuci piring,cek_penjualan,sabun cuci piring,,,,cek_penjualan-25,augmentasi,test
+INT-1120,ada perubahan harga apa aja bln ini dong?,cek_penjualan,,,bulan_ini,,cek_penjualan-26,augmentasi,train
+INT-1121,omset bln lalu sudah tembus sejuta blm?,cek_penjualan,,,bulan_lalu,,cek_penjualan-27,augmentasi,train
+INT-1122,berapa omset seminggu terakhir,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-01,augmentasi,train
+INT-1123,total penjualan bulan kemarin brp nih,cek_penjualan,,,bulan_lalu,,cek_penjualan-02,augmentasi,train
+INT-1124,penualan seminggu terakhir dapet brp,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-03,augmentasi,test
+INT-1125,ada brp trx mgg ini?,cek_penjualan,,,minggu_ini,,cek_penjualan-04,augmentasi,test
+INT-1126,barag apa yg paling laris hr ini,cek_penjualan,,,hari_ini,,cek_penjualan-05,augmentasi,test
+INT-1127,Produk paling laku tujuh hari terakhir apa aja,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-06,augmentasi,train
+INT-1128,5 barang terlaris bulan ini apa saja nih,cek_penjualan,,,bulan_ini,,cek_penjualan-07,augmentasi,train
+INT-1129,pasta gigi kejual brp kmrn?,cek_penjualan,pasta gigi,,kemarin,,cek_penjualan-08,augmentasi,train
+INT-1130,"bot, brp banyak beras 5 kg yg terjual mgg ini?",cek_penjualan,beras 5 kg,,minggu_ini,,cek_penjualan-09,augmentasi,train
+INT-1131,Ommzet cabang 1 minggu kemarin berapa,cek_penjualan,,,minggu_lalu,alfiamart1,cek_penjualan-10,augmentasi,train
+INT-1132,Penjuualan di cab 1 bln ini totalnya brp?,cek_penjualan,,,bulan_ini,alfiamart1,cek_penjualan-11,augmentasi,train
+INT-1133,haalo bot rata-rata belanja per transaksi tujuh hari terakhir berapa,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-12,augmentasi,train
+INT-1134,Tunjukin riwayat trx minggu kemaren dong,cek_penjualan,,,minggu_lalu,,cek_penjualan-13,augmentasi,train
+INT-1135,Lihat riwayat tansaksi toko 1 bln ini,cek_penjualan,,,bulan_ini,alfiamart1,cek_penjualan-14,augmentasi,train
+INT-1136,trx trbesar pekan ini brp?,cek_penjualan,,,minggu_ini,,cek_penjualan-15,augmentasi,train
+INT-1137,bot total pemasukan 7 hr terakhir brp,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-16,augmentasi,train
+INT-1138,rekap penjualan kemaren dong donk,cek_penjualan,,,kemarin,,cek_penjualan-17,augmentasi,train
+INT-1139,Minta lapran jualan pekan ini,cek_penjualan,,,minggu_ini,,cek_penjualan-18,augmentasi,train
+INT-1140,"halo bot, cab mana yang omzetnya paling gede bln ini?",cek_penjualan,,,bulan_ini,,cek_penjualan-19,augmentasi,train
+INT-1141,Jam brp toko paling rame bln ini?,cek_penjualan,,,bulan_ini,,cek_penjualan-20,augmentasi,train
+INT-1142,brp trx yang dibayar pakai qris bln ini?,cek_penjualan,,,bulan_ini,,cek_penjualan-21,augmentasi,test
+INT-1143,riwayat perubahan hrg garam,cek_penjualan,garam,,,,cek_penjualan-23,augmentasi,train
+INT-1144,kapan terakhir harga gas 3 kg diubah ya?,cek_penjualan,gas 3 kg,,,,cek_penjualan-24,augmentasi,train
+INT-1145,siapa yang terakhir ganti harga beras 5 kg?,cek_penjualan,beras 5 kg,,,,cek_penjualan-25,augmentasi,test
+INT-1146,eh bot ada perubahan hara apa saja tujuh hari terakhir,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-26,augmentasi,train
+INT-1147,bot pendapatan 7 hr terakhir sudah tembus sejuta blm,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-27,augmentasi,train
+INT-1148,Brp omzeet bln ini?,cek_penjualan,,,bulan_ini,,cek_penjualan-01,augmentasi,train
+INT-1149,totl penjualan mgg ini brp,cek_penjualan,,,minggu_ini,,cek_penjualan-02,augmentasi,train
+INT-1150,jualan tujuh hari terakhir dapet berapa dong,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-03,augmentasi,test
+INT-1151,ada berapa transaksi kemarin nih,cek_penjualan,,,kemarin,,cek_penjualan-04,augmentasi,test
+INT-1152,Barang apa yg palling laris bulan kmrn?,cek_penjualan,,,bulan_lalu,,cek_penjualan-05,augmentasi,test
+INT-1153,Barang paling lrais bln lalu apa saja?,cek_penjualan,,,bulan_lalu,,cek_penjualan-06,augmentasi,train
+INT-1154,5 produk terlaris mgg ini apa aja donk,cek_penjualan,,,minggu_ini,,cek_penjualan-07,augmentasi,train
+INT-1155,"bot, minyak goreng kejual berapa minggu lalu?",cek_penjualan,minyak goreng,,minggu_lalu,,cek_penjualan-08,augmentasi,train
+INT-1156,halo bot berapa banyak beras yang terjual 7 hr terakhir,cek_penjualan,beras,,7_hari_terakhir,,cek_penjualan-09,augmentasi,train
+INT-1157,pendapatan cab satu kemaren berapa,cek_penjualan,,,kemarin,alfiamart1,cek_penjualan-10,augmentasi,train
+INT-1158,eh bot jualan di alfiamart 2 bulan kemaren totalnya brp,cek_penjualan,,,bulan_lalu,alfiamart2,cek_penjualan-11,augmentasi,train
+INT-1159,Rata-rata belanja per trx mgg lalu brp?,cek_penjualan,,,minggu_lalu,,cek_penjualan-12,augmentasi,train
+INT-1160,tnujukin riwayat trx mgg ini,cek_penjualan,,,minggu_ini,,cek_penjualan-13,augmentasi,train
+INT-1161,lihat riwayat trx cabang dua mgg kemaren ya,cek_penjualan,,,minggu_lalu,alfiamart2,cek_penjualan-14,augmentasi,train
+INT-1162,trx terbesar tjuuh hr terakhir brp,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-15,augmentasi,train
+INT-1163,total pemasukan kemaren brp?,cek_penjualan,,,kemarin,,cek_penjualan-16,augmentasi,train
+INT-1164,rekap jualan mgg ini donk,cek_penjualan,,,minggu_ini,,cek_penjualan-17,augmentasi,train
+INT-1165,Minta laporan jualan bln llau,cek_penjualan,,,bulan_lalu,,cek_penjualan-18,augmentasi,train
+INT-1166,Cab mana yang omzetnya paling gede mgg ini?,cek_penjualan,,,minggu_ini,,cek_penjualan-19,augmentasi,train
+INT-1167,jam brp toko paling ramai tujuh hari terakhir?,cek_penjualan,,,7_hari_terakhir,,cek_penjualan-20,augmentasi,train
+INT-1168,Brp transaksi yg dibayar pakai QRIS hr ini?,cek_penjualan,,,hari_ini,,cek_penjualan-21,augmentasi,test
+INT-1169,Metode bayar paling banyak dipakaai hr ini apa?,cek_penjualan,,,hari_ini,,cek_penjualan-22,augmentasi,train
+INT-1170,Riwayat perubahan haarga roti tawar,cek_penjualan,roti tawar,,,,cek_penjualan-23,augmentasi,train
+INT-1171,"halo bot, kenapa omzet kmrn turun?",analisis_bisnis,,,kemarin,,analisis_bisnis-01,augmentasi,train
+INT-1172,Knp penjualan bln lalu lebih sepi,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-02,augmentasi,test
+INT-1173,napa untung pekan ini menurun?,analisis_bisnis,,,minggu_ini,,analisis_bisnis-03,augmentasi,train
+INT-1174,Apa penyebab jualan air galon tuun bln ini ya,analisis_bisnis,air galon,,bulan_ini,,analisis_bisnis-04,augmentasi,train
+INT-1175,kok gula jarang lariis saat ini?,analisis_bisnis,gula,,,,analisis_bisnis-05,augmentasi,train
+INT-1176,knp cab 2 lebih seepi dari cab lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-06,augmentasi,test
+INT-1177,knp omzet toko 1 beda jah sm cab lain,analisis_bisnis,,,,alfiamart1,analisis_bisnis-07,augmentasi,train
+INT-1178,Kok transaksi kmrn lebih sedikit dari biasanya,analisis_bisnis,,,kemarin,,analisis_bisnis-08,augmentasi,train
+INT-1179,apa yang bikin kopi kapal api laku pekan lalu,analisis_bisnis,kopi kapal api,,minggu_lalu,,analisis_bisnis-09,augmentasi,train
+INT-1180,"halo bot, jelasin mengapa tujuh hr terakhir rme bgt",analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-10,augmentasi,train
+INT-1181,baang apa yang sebaiknya dinaikin harganya?,analisis_bisnis,,,,,analisis_bisnis-11,augmentasi,test
+INT-1182,"eh bot, harga aqua 600ml perlu diturunin nggak biar laku?",analisis_bisnis,aqua 600ml,,,,analisis_bisnis-12,augmentasi,train
+INT-1183,rekomendasi harga yg pas buat biskuit brp?,analisis_bisnis,biskuit,,,,analisis_bisnis-13,augmentasi,train
+INT-1184,halo bot apakah naikin hrg telur bakal bikin penjualan turun,analisis_bisnis,telur,,,,analisis_bisnis-14,augmentasi,train
+INT-1185,saran donk bair penjualan naik,analisis_bisnis,,,,,analisis_bisnis-15,augmentasi,train
+INT-1186,gimana caranya biar ozet alfiamart 1 naik,analisis_bisnis,,,,alfiamart1,analisis_bisnis-16,augmentasi,train
+INT-1187,Strategi apa biar kecap manis lebih laris?,analisis_bisnis,kecap manis,,,,analisis_bisnis-17,augmentasi,train
+INT-1188,perlu buat promo apa bln depan donk?,analisis_bisnis,,,bulan_depan,,analisis_bisnis-18,augmentasi,train
+INT-1189,prediksi penjulaan mgg depan brp,analisis_bisnis,,,minggu_depan,,analisis_bisnis-19,augmentasi,train
+INT-1190,prediiksi pemasukan mgg depan kira-kira berapa?,analisis_bisnis,,,minggu_depan,,analisis_bisnis-20,augmentasi,train
+INT-1191,kecap manis perlu restock brp buat bln depan?,analisis_bisnis,kecap manis,,bulan_depan,,analisis_bisnis-21,augmentasi,test
+INT-1192,barang apa yang perlu distok lebih banyak pekan depan?,analisis_bisnis,,,minggu_depan,,analisis_bisnis-22,augmentasi,train
+INT-1193,produk mana yg kurang laku dan sebaiknya diikurangi stoknya?,analisis_bisnis,,,,,analisis_bisnis-23,augmentasi,train
+INT-1194,"haalo bot, analisis penjualan kmrn donk",analisis_bisnis,,,kemarin,,analisis_bisnis-24,augmentasi,test
+INT-1195,Tren jualan pasta gigi mgg ini bagiamana,analisis_bisnis,pasta gigi,,minggu_ini,,analisis_bisnis-25,augmentasi,test
+INT-1196,rangkum kondisi toko hari ini,analisis_bisnis,,,hari_ini,,analisis_bisnis-26,augmentasi,train
+INT-1197,"bot, beri insight penjualan minggu lalu",analisis_bisnis,,,minggu_lalu,,analisis_bisnis-27,augmentasi,train
+INT-1198,"Performa toko hr ini gmn, ada masalah gak?",analisis_bisnis,,,hari_ini,,analisis_bisnis-28,augmentasi,train
+INT-1199,bot knp pemasukna kemaren turun,analisis_bisnis,,,kemarin,,analisis_bisnis-01,augmentasi,train
+INT-1200,kok jualan bln kemaren lebih sepi ya,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-02,augmentasi,test
+INT-1201,Kok untung mgg ini menurun dong,analisis_bisnis,,,minggu_ini,,analisis_bisnis-03,augmentasi,train
+INT-1202,halo bot apa penyebab jualan indomie goreng turun krn,analisis_bisnis,indomie goreng,,kemarin,,analisis_bisnis-04,augmentasi,train
+INT-1203,kok pasta gigi jarang laku skrang?,analisis_bisnis,pasta gigi,,,,analisis_bisnis-05,augmentasi,train
+INT-1204,kenapa toko 2 lebih sepi dr cab lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-06,augmentasi,test
+INT-1205,kenapa omzet cab 2 beda jauh sama cabbang lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-07,augmentasi,train
+INT-1206,mengapa trx bln lalu lebih sedikit dari biasanya,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-08,augmentasi,train
+INT-1207,"eh bot, apa yg buat roti tawar laku bln ini?",analisis_bisnis,roti tawar,,bulan_ini,,analisis_bisnis-09,augmentasi,train
+INT-1208,Jelasin keanpa bln ini rame banget dong,analisis_bisnis,,,bulan_ini,,analisis_bisnis-10,augmentasi,train
+INT-1209,barang apa yang sebaiknya dinaikin harganya?,analisis_bisnis,,,,,analisis_bisnis-11,augmentasi,test
+INT-1210,hrg sabun cuci piring perlu diturunin ngga biar laku dong,analisis_bisnis,sabun cuci piring,,,,analisis_bisnis-12,augmentasi,train
+INT-1211,rekomendasi hrg yg pas buat saos sambal berapa nih,analisis_bisnis,saos sambal,,,,analisis_bisnis-13,augmentasi,train
+INT-1212,apakah naikkan harga shampo sachet bakal bikin jualan turun?,analisis_bisnis,shampo sachet,,,,analisis_bisnis-14,augmentasi,train
+INT-1213,gmana caranya biar pendapatan cabag 2 naik,analisis_bisnis,,,,alfiamart2,analisis_bisnis-16,augmentasi,train
+INT-1214,strategi apa biar tepung terigu lbeih laku?,analisis_bisnis,tepung terigu,,,,analisis_bisnis-17,augmentasi,train
+INT-1215,Perlu bikiin promo apa bln depan nih,analisis_bisnis,,,bulan_depan,,analisis_bisnis-18,augmentasi,train
+INT-1216,proyeksi jualan pekan depan brp?,analisis_bisnis,,,minggu_depan,,analisis_bisnis-19,augmentasi,train
+INT-1217,perkiaran omzet besok kira-kira brp?,analisis_bisnis,,,besok,,analisis_bisnis-20,augmentasi,train
+INT-1218,Indomie goreng perlu restock brp buat mgg depan,analisis_bisnis,indomie goreng,,minggu_depan,,analisis_bisnis-21,augmentasi,test
+INT-1219,barang apa yang perlu distok lebih banyak bulan depan?,analisis_bisnis,,,bulan_depan,,analisis_bisnis-22,augmentasi,train
+INT-1220,barang mana yang kuang laku dan sebaiknya dikurangi stoknya donk?,analisis_bisnis,,,,,analisis_bisnis-23,augmentasi,train
+INT-1221,analisis jualan hr ini dong,analisis_bisnis,,,hari_ini,,analisis_bisnis-24,augmentasi,test
+INT-1222,halo bot tren penjualan saos sambal hr ini gimana,analisis_bisnis,saos sambal,,hari_ini,,analisis_bisnis-25,augmentasi,test
+INT-1223,Rangkum kondisi toko buln ini,analisis_bisnis,,,bulan_ini,,analisis_bisnis-26,augmentasi,train
+INT-1224,kasih insight jualan bulan lalu,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-27,augmentasi,train
+INT-1225,performa toko kmrn gmana ada masalah tidak,analisis_bisnis,,,kemarin,,analisis_bisnis-28,augmentasi,train
+INT-1226,kenapa pendapatan 7 hari terakhir turnu,analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-01,augmentasi,train
+INT-1227,kenapa penjualan pekan lalu lebih lesu?,analisis_bisnis,,,minggu_lalu,,analisis_bisnis-02,augmentasi,test
+INT-1228,Knp utnung bln lalu menurun,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-03,augmentasi,train
+INT-1229,"halo bot, apa penyeab jualan telur ayam turun bln ini?",analisis_bisnis,telur ayam,,bulan_ini,,analisis_bisnis-04,augmentasi,train
+INT-1230,bot kok shampo sachet jarang laku skrg,analisis_bisnis,shampo sachet,,,,analisis_bisnis-05,augmentasi,train
+INT-1231,kenapa alfiamart 2 lebih lesu dr cab lain,analisis_bisnis,,,,alfiamart2,analisis_bisnis-06,augmentasi,test
+INT-1232,bot kenapa omset alfiamart 2 beda jauh sm cabang lain,analisis_bisnis,,,,alfiamart2,analisis_bisnis-07,augmentasi,train
+INT-1233,eh bot kenapa transaksi minggu kemarin lebih sedikit dari biasanya,analisis_bisnis,,,minggu_lalu,,analisis_bisnis-08,augmentasi,train
+INT-1234,Apa yang bkin mentega laris pekan ini,analisis_bisnis,mentega,,minggu_ini,,analisis_bisnis-09,augmentasi,train
+INT-1235,jelasin npa hr ini rame bgt,analisis_bisnis,,,hari_ini,,analisis_bisnis-10,augmentasi,train
+INT-1236,produk apa yang sebaiknya dinaikin harganya donk?,analisis_bisnis,,,,,analisis_bisnis-11,augmentasi,test
+INT-1237,hrg susu kental manis perlu diturunin nggak biar laku nih?,analisis_bisnis,susu kental manis,,,,analisis_bisnis-12,augmentasi,train
+INT-1238,rekomendasi hrg yg pas buat biskuit brp?,analisis_bisnis,biskuit,,,,analisis_bisnis-13,augmentasi,train
+INT-1239,apakah naikin hrg kopi kapal api bakal bikin penjualan turun?,analisis_bisnis,kopi kapal api,,,,analisis_bisnis-14,augmentasi,train
+INT-1240,eh bot gmana caranya biar pemasukan alfiamart 1 naik,analisis_bisnis,,,,alfiamart1,analisis_bisnis-16,augmentasi,train
+INT-1241,Strategi apa bira beras 5 kg lebih laris?,analisis_bisnis,beras 5 kg,,,,analisis_bisnis-17,augmentasi,train
+INT-1242,eh bot prediksi penjualan mgg depan brp,analisis_bisnis,,,minggu_depan,,analisis_bisnis-19,augmentasi,train
+INT-1243,prediksi pemasukan bulan depan kira-kira berapa?,analisis_bisnis,,,bulan_depan,,analisis_bisnis-20,augmentasi,train
+INT-1244,garam perlu restock berapa buat bulan depan dong?,analisis_bisnis,garam,,bulan_depan,,analisis_bisnis-21,augmentasi,test
+INT-1245,proudk apa yg perlu distok lebih banyak bsk?,analisis_bisnis,,,besok,,analisis_bisnis-22,augmentasi,train
+INT-1246,barang mana yang kurang laku dan sebaiknya dikurangi stoknya?,analisis_bisnis,,,,,analisis_bisnis-23,augmentasi,train
+INT-1247,Analisis penjualan bln llu dong,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-24,augmentasi,test
+INT-1248,tren jualan sabun cuci piring mgg ini bagaimana,analisis_bisnis,sabun cuci piring,,minggu_ini,,analisis_bisnis-25,augmentasi,test
+INT-1249,ringkasin kondisi toko tujuh hr terakhir,analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-26,augmentasi,train
+INT-1250,"eh bot, kasih insight penjualan minggu ini",analisis_bisnis,,,minggu_ini,,analisis_bisnis-27,augmentasi,train
+INT-1251,"performa took hr ini gimana, ada masalah gak ya?",analisis_bisnis,,,hari_ini,,analisis_bisnis-28,augmentasi,train
+INT-1252,kenpaa pendapatan bulan ini turun,analisis_bisnis,,,bulan_ini,,analisis_bisnis-01,augmentasi,train
+INT-1253,kok penjualan seminggu terakhir lebih sepi?,analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-02,augmentasi,test
+INT-1254,mengapa laba bln lalu menurun,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-03,augmentasi,train
+INT-1255,apa penyebab penjualan sabun cuci piring turun hr ini ya,analisis_bisnis,sabun cuci piring,,hari_ini,,analisis_bisnis-04,augmentasi,train
+INT-1256,Kok tepung terigu jarang laku saat ini,analisis_bisnis,tepung terigu,,,,analisis_bisnis-05,augmentasi,train
+INT-1257,Kenapa toko 2 lebih lesu dr cab lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-06,augmentasi,test
+INT-1258,knp omset toko 2 bead jauh sm cab lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-07,augmentasi,train
+INT-1259,Mengapa trx hair ini lebih sedikit dari biasanya,analisis_bisnis,,,hari_ini,,analisis_bisnis-08,augmentasi,train
+INT-1260,apa yg buat beras 5 kg laku mgg ini nih?,analisis_bisnis,beras 5 kg,,minggu_ini,,analisis_bisnis-09,augmentasi,train
+INT-1261,eh bot jelasin mengapa bulan kemaren ramai bgt,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-10,augmentasi,train
+INT-1262,Produk apa yang sebaiknya diaikin harganya?,analisis_bisnis,,,,,analisis_bisnis-11,augmentasi,test
+INT-1263,harga telur perlu diturunin nggak biar laku nih,analisis_bisnis,telur,,,,analisis_bisnis-12,augmentasi,train
+INT-1264,rekomenndasi harga yg pas buat biskuit brp donk,analisis_bisnis,biskuit,,,,analisis_bisnis-13,augmentasi,train
+INT-1265,apakah nakin harga mie instan bakal bikin penjualan turun?,analisis_bisnis,mie instan,,,,analisis_bisnis-14,augmentasi,train
+INT-1266,gmn caranya biar pendapatan toko 2 naik?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-16,augmentasi,train
+INT-1267,"halo bot, strategi apa biar mie instan lebih laku?",analisis_bisnis,mie instan,,,,analisis_bisnis-17,augmentasi,train
+INT-1268,peru bikin promo apa besok,analisis_bisnis,,,besok,,analisis_bisnis-18,augmentasi,train
+INT-1269,predkisi penjualan bln depan brp,analisis_bisnis,,,bulan_depan,,analisis_bisnis-19,augmentasi,train
+INT-1270,kecap manis peru restock brp buat besok?,analisis_bisnis,kecap manis,,besok,,analisis_bisnis-21,augmentasi,test
+INT-1271,bot produk apa yaang perlu distok lebih banyak pekan depan,analisis_bisnis,,,minggu_depan,,analisis_bisnis-22,augmentasi,train
+INT-1272,barang mana yg kurang laris dan sebaiknya dikurangi stoknya,analisis_bisnis,,,,,analisis_bisnis-23,augmentasi,train
+INT-1273,analisis jualan bln lalu donk,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-24,augmentasi,test
+INT-1274,tren juallan air galon hr ini gimana ya,analisis_bisnis,air galon,,hari_ini,,analisis_bisnis-25,augmentasi,test
+INT-1275,ringkasni kondisi toko bln ini ya,analisis_bisnis,,,bulan_ini,,analisis_bisnis-26,augmentasi,train
+INT-1276,Kasih insigght penjualan minggu kemarin,analisis_bisnis,,,minggu_lalu,,analisis_bisnis-27,augmentasi,train
+INT-1277,performa toko seminggu tearkhir gmn ada masalah nggak,analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-28,augmentasi,train
+INT-1278,halo bot kenapa omset bulan kemaren turun,analisis_bisnis,,,bulan_lalu,,analisis_bisnis-01,augmentasi,train
+INT-1279,mengapa jualan bln ini lebih lesu donk?,analisis_bisnis,,,bulan_ini,,analisis_bisnis-02,augmentasi,test
+INT-1280,mengapa keuntungan minggu lalu menurun,analisis_bisnis,,,minggu_lalu,,analisis_bisnis-03,augmentasi,train
+INT-1281,apa penyebab jualan roti tawar truun mgg lalu,analisis_bisnis,roti tawar,,minggu_lalu,,analisis_bisnis-04,augmentasi,train
+INT-1282,kok kecap manis jarang laris sat ini,analisis_bisnis,kecap manis,,,,analisis_bisnis-05,augmentasi,train
+INT-1283,napa toko 2 leih lesu dari cab lain?,analisis_bisnis,,,,alfiamart2,analisis_bisnis-06,augmentasi,test
+INT-1284,Kok omzet cabang 1 beda jauh sama cabang lain nih,analisis_bisnis,,,,alfiamart1,analisis_bisnis-07,augmentasi,train
+INT-1285,mengapa transaksi 7 hari terakhir lebih sedikit dari biasanya ya?,analisis_bisnis,,,7_hari_terakhir,,analisis_bisnis-08,augmentasi,train
+INT-1286,halo bot apa yg buat air galon laris pekan ini,analisis_bisnis,air galon,,minggu_ini,,analisis_bisnis-09,augmentasi,train
+INT-1287,"eh bot, jelaskan kok bln kmrn ramai bgt",analisis_bisnis,,,bulan_lalu,,analisis_bisnis-10,augmentasi,train
+INT-1288,bot produk apa yang sebaiknya dinaikin harganya,analisis_bisnis,,,,,analisis_bisnis-11,augmentasi,test
+INT-1289,Harga kopi sachet perlu diturunin enggak biar laku dong,analisis_bisnis,kopi sachet,,,,analisis_bisnis-12,augmentasi,train
+INT-1290,bot rekomendasi harga yang pas buat kopi sachet berapa,analisis_bisnis,kopi sachet,,,,analisis_bisnis-13,augmentasi,train
+INT-1291,apakah naikkan harga gula bakal bikin jualan turun,analisis_bisnis,gula,,,,analisis_bisnis-14,augmentasi,train
+INT-1292,gmana caranya biar omzet cabang satu naik?,analisis_bisnis,,,,alfiamart1,analisis_bisnis-16,augmentasi,train
+INT-1293,strategi apa biar gula lebih laris donk?,analisis_bisnis,gula,,,,analisis_bisnis-17,augmentasi,train
+INT-1294,"eh bot, perlu bikin promo apa bulan depan?",analisis_bisnis,,,bulan_depan,,analisis_bisnis-18,augmentasi,train
+INT-1295,Predikssi pendapatan mgg depan kira-kira berapa,analisis_bisnis,,,minggu_depan,,analisis_bisnis-20,augmentasi,train
+INT-1296,roti tawar perlu restock brp buat besok,analisis_bisnis,roti tawar,,besok,,analisis_bisnis-21,augmentasi,test
+INT-1297,produk apa yg perlu distok lebih baynak besok ya?,analisis_bisnis,,,besok,,analisis_bisnis-22,augmentasi,train
+INT-1298,produk mana yang kurang laris dan sebaiknya dikurangi stoknya?,analisis_bisnis,,,,,analisis_bisnis-23,augmentasi,train
+INT-1299,analisis jualan bln ini donk,analisis_bisnis,,,bulan_ini,,analisis_bisnis-24,augmentasi,test
+INT-1300,tren jualan gas 3 kg hr ini gimana?,analisis_bisnis,gas 3 kg,,hari_ini,,analisis_bisnis-25,augmentasi,test
+INT-1301,gmn caa impor produk dr excel,tanya_panduan,,,,,tanya_panduan-01,augmentasi,train
+INT-1302,cara upload file csv produk gmn,tanya_panduan,,,,,tanya_panduan-02,augmentasi,train
+INT-1303,halo bot format CSV buat impr kolomnya apa saja,tanya_panduan,,,,,tanya_panduan-03,augmentasi,train
+INT-1304,halo bot kalau impor ada baris yang ditolak kenapa ya,tanya_panduan,,,,,tanya_panduan-04,augmentasi,train
+INT-1305,Cara batalin perubahan hrg gmn,tanya_panduan,,,,,tanya_panduan-05,augmentasi,test
+INT-1306,Gimana caa ubah hrg lewat aplikasi?,tanya_panduan,,,,,tanya_panduan-06,augmentasi,train
+INT-1307,Apa itu pratinjau sebellum simpan hrg?,tanya_panduan,,,,,tanya_panduan-07,augmentasi,test
+INT-1308,halo bot cara nambah barang baru gmn,tanya_panduan,,,,,tanya_panduan-08,augmentasi,train
+INT-1309,bot bagaimana cara delete barang,tanya_panduan,,,,,tanya_panduan-09,augmentasi,train
+INT-1310,bot cara nonaktifin produk biar tidak muncul di kasir,tanya_panduan,,,,,tanya_panduan-10,augmentasi,train
+INT-1311,Bisa tambah kategori produk baru gak?,tanya_panduan,,,,,tanya_panduan-11,augmentasi,test
+INT-1312,cara ngatur persediaan per cabang gimana,tanya_panduan,,,,,tanya_panduan-12,augmentasi,train
+INT-1313,"Kalo itnernet mati, trx kasir aman ga?",tanya_panduan,,,,,tanya_panduan-13,augmentasi,train
+INT-1314,status sinkronisasi gagal itu artinya apa donk,tanya_panduan,,,,,tanya_panduan-15,augmentasi,test
+INT-1315,bot kalau sinkron gagal harus ngapain,tanya_panduan,,,,,tanya_panduan-16,augmentasi,test
+INT-1316,"halo bot, bagaimana cara cek status sinkronisasi?",tanya_panduan,,,,,tanya_panduan-18,augmentasi,train
+INT-1317,Napa transaksi tadi statusnya tertunda,tanya_panduan,,,,,tanya_panduan-19,augmentasi,train
+INT-1318,harga yg diubah langsung muncul di kasir enggak?,tanya_panduan,,,,,tanya_panduan-20,augmentasi,test
+INT-1319,mengapa harga di katalog belum berubah,tanya_panduan,,,,,tanya_panduan-21,augmentasi,train
+INT-1320,Cara lhat riwayat perubahan hrg di menu mana?,tanya_panduan,,,,,tanya_panduan-23,augmentasi,train
+INT-1321,halo bot menu dabor penjualan ada di mana,tanya_panduan,,,,,tanya_panduan-24,augmentasi,train
+INT-1322,Cara baca grafik di dasbor gmn?,tanya_panduan,,,,,tanya_panduan-25,augmentasi,train
+INT-1323,Filter di dasbor fungsinya baut apa?,tanya_panduan,,,,,tanya_panduan-26,augmentasi,train
+INT-1324,gmana cara upload data jualan ke dasbor?,tanya_panduan,,,,,tanya_panduan-27,augmentasi,train
+INT-1325,Fitur perkiraan penjualan itu dihiung dr mana?,tanya_panduan,,,,,tanya_panduan-28,augmentasi,train
+INT-1326,Gmana cara bikin akun kasir baru nih?,tanya_panduan,,,,,tanya_panduan-29,augmentasi,train
+INT-1327,Login kasir pakai apa donk?,tanya_panduan,,,,,tanya_panduan-30,augmentasi,test
+INT-1328,cara ganti passwrd gimana?,tanya_panduan,,,,,tanya_panduan-31,augmentasi,test
+INT-1329,Kenapa kassir tdk bisa buka halaman update hrg?,tanya_panduan,,,,,tanya_panduan-32,augmentasi,train
+INT-1330,Cara install aplikasi kasir di HP bagaimana,tanya_panduan,,,,,tanya_panduan-33,augmentasi,train
+INT-1331,"eh bot, data transaksi aman nggak kalau hp kasir mati?",tanya_panduan,,,,,tanya_panduan-34,augmentasi,train
+INT-1332,"eh bot, kok aplikasinya lemot?",tanya_panduan,,,,,tanya_panduan-35,augmentasi,train
+INT-1333,Cara pakai chatbot ini gmn donk?,tanya_panduan,,,,,tanya_panduan-36,augmentasi,train
+INT-1334,bot ini bs bantu apa aja donk?,tanya_panduan,,,,,tanya_panduan-37,augmentasi,train
+INT-1335,"halo bot, gimana cara pakai bot lewat telegram?",tanya_panduan,,,,,tanya_panduan-38,augmentasi,train
+INT-1336,perintah apa aja yg bs aku kirim ke bot ya,tanya_panduan,,,,,tanya_panduan-39,augmentasi,train
+INT-1337,Cara exprt laporan jualan bagaimana,tanya_panduan,,,,,tanya_panduan-40,augmentasi,train
+INT-1338,Gimana cara impor produk dari Excel dong,tanya_panduan,,,,,tanya_panduan-01,augmentasi,train
+INT-1339,bot cara upload file CSV produk gimana,tanya_panduan,,,,,tanya_panduan-02,augmentasi,train
+INT-1340,Format CSV buat impor kolomnya apa aja ya?,tanya_panduan,,,,,tanya_panduan-03,augmentasi,train
+INT-1341,kalau impor ada baris yg ditolak kok ya,tanya_panduan,,,,,tanya_panduan-04,augmentasi,train
+INT-1342,cara cancel perubahan hrg gmn,tanya_panduan,,,,,tanya_panduan-05,augmentasi,test
+INT-1343,halo bot gmana cara ubah hrg lewat aplikasi,tanya_panduan,,,,,tanya_panduan-06,augmentasi,train
+INT-1344,cara mennambah produk baru gimana dong,tanya_panduan,,,,,tanya_panduan-08,augmentasi,train
+INT-1345,eh bot gimana cara hapus produk,tanya_panduan,,,,,tanya_panduan-09,augmentasi,train
+INT-1346,Cara nonaktifin prodduk biar ga muncul di kasir,tanya_panduan,,,,,tanya_panduan-10,augmentasi,train
+INT-1347,"eh bot, bisa tambah kategori barang baru nggak?",tanya_panduan,,,,,tanya_panduan-11,augmentasi,test
+INT-1348,Cara ngatur stok per cabang gimana nih?,tanya_panduan,,,,,tanya_panduan-12,augmentasi,train
+INT-1349,"Kalau internet mati, transaksi kasir aman nggak ya?",tanya_panduan,,,,,tanya_panduan-13,augmentasi,train
+INT-1350,Transaksi offline nanti kesinkron sendiri nih?,tanya_panduan,,,,,tanya_panduan-14,augmentasi,train
+INT-1351,eh bot status sinkronisasi gagal itu artinya apa,tanya_panduan,,,,,tanya_panduan-15,augmentasi,test
+INT-1352,"bot, kalu sinkron gagal harus ngapain?",tanya_panduan,,,,,tanya_panduan-16,augmentasi,test
+INT-1353,Bagaimana cara cek status sinkronisasi,tanya_panduan,,,,,tanya_panduan-18,augmentasi,train
+INT-1354,kok transaksi taid statusnya tertunda donk,tanya_panduan,,,,,tanya_panduan-19,augmentasi,train
+INT-1355,harga yg diubah langsung muncul di kasir gak?,tanya_panduan,,,,,tanya_panduan-20,augmentasi,test
+INT-1356,kenapa harga di katalog belum berubah ya?,tanya_panduan,,,,,tanya_panduan-21,augmentasi,train
+INT-1357,katalog pelanggan biisa dibuka lewat hp dong?,tanya_panduan,,,,,tanya_panduan-22,augmentasi,train
+INT-1358,"bot, cara cek riwayat perubahan hrg di menu mana?",tanya_panduan,,,,,tanya_panduan-23,augmentasi,train
+INT-1359,menu dasbor jualan ada di mana,tanya_panduan,,,,,tanya_panduan-24,augmentasi,train
+INT-1360,filter di dasbor fungsinya buta apa donk,tanya_panduan,,,,,tanya_panduan-26,augmentasi,train
+INT-1361,"eh bot, bagaimana cara upload data jualan ke dasbor?",tanya_panduan,,,,,tanya_panduan-27,augmentasi,train
+INT-1362,fitur proyeki jualan itu dihitung dari mana,tanya_panduan,,,,,tanya_panduan-28,augmentasi,train
+INT-1363,"halo bot, gimana cara bikin akun kasir baru?",tanya_panduan,,,,,tanya_panduan-29,augmentasi,train
+INT-1364,login kasri pakai apa nih,tanya_panduan,,,,,tanya_panduan-30,augmentasi,test
+INT-1365,"eh bot, cara ganti password gimana?",tanya_panduan,,,,,tanya_panduan-31,augmentasi,test
+INT-1366,mengapa kasir tdk bs buka halaman update harga ya?,tanya_panduan,,,,,tanya_panduan-32,augmentasi,train
+INT-1367,cara install aplikasi kasir di hp gmn,tanya_panduan,,,,,tanya_panduan-33,augmentasi,train
+INT-1368,data transaksi aman nggak kallau hp kasir mati?,tanya_panduan,,,,,tanya_panduan-34,augmentasi,train
+INT-1369,Kok aplikassinya lemot,tanya_panduan,,,,,tanya_panduan-35,augmentasi,train
+INT-1370,cara pakai chatbot ini baagaimana,tanya_panduan,,,,,tanya_panduan-36,augmentasi,train
+INT-1371,bot ini bs bantu apa aja?,tanya_panduan,,,,,tanya_panduan-37,augmentasi,train
+INT-1372,gimana cara pakai bot lewat telegram dong,tanya_panduan,,,,,tanya_panduan-38,augmentasi,train
+INT-1373,"halo bot, perintah apa saja yang bisa aku kirim ke bot?",tanya_panduan,,,,,tanya_panduan-39,augmentasi,train
+INT-1374,cara export laporan jualan bagaimana?,tanya_panduan,,,,,tanya_panduan-40,augmentasi,train
+INT-1375,gmn cara impor produk dr excel?,tanya_panduan,,,,,tanya_panduan-01,augmentasi,train
+INT-1376,cara upload file csv produk giamna,tanya_panduan,,,,,tanya_panduan-02,augmentasi,train
+INT-1377,formta csv buat impor kolomnya apa aja,tanya_panduan,,,,,tanya_panduan-03,augmentasi,train
+INT-1378,"kalau impor ada baris yang ditolak, mengapa ya?",tanya_panduan,,,,,tanya_panduan-04,augmentasi,train
+INT-1379,cara batalkan perubahan harga gmana?,tanya_panduan,,,,,tanya_panduan-05,augmentasi,test
+INT-1380,gmn cara update hrg lewaat aplikasi?,tanya_panduan,,,,,tanya_panduan-06,augmentasi,train
+INT-1381,halo bot apa itu pratinjau sebeulm simpan hrg,tanya_panduan,,,,,tanya_panduan-07,augmentasi,test
+INT-1382,craa nambah produk baru gimana nih,tanya_panduan,,,,,tanya_panduan-08,augmentasi,train
+INT-1383,"eh bot, gimana cara delete barang?",tanya_panduan,,,,,tanya_panduan-09,augmentasi,train
+INT-1384,"halo bot, cara nonaktifin barang biar tidak muncul di kasir?",tanya_panduan,,,,,tanya_panduan-10,augmentasi,train
+INT-1385,Bs tambah kategori barang baru enggak,tanya_panduan,,,,,tanya_panduan-11,augmentasi,test
+INT-1386,cara ngatur stok per cabang giamna,tanya_panduan,,,,,tanya_panduan-12,augmentasi,train
+INT-1387,kalau internet mtai transaksi kasir aman nggak,tanya_panduan,,,,,tanya_panduan-13,augmentasi,train
+INT-1388,Sttus sinkronisasi gagal itu artinya apa ya,tanya_panduan,,,,,tanya_panduan-15,augmentasi,test
+INT-1389,Kalo sinkron gagal harus ngapain,tanya_panduan,,,,,tanya_panduan-16,augmentasi,test
+INT-1390,Bedanya status tertunda sama gagal apa dong,tanya_panduan,,,,,tanya_panduan-17,augmentasi,train
+INT-1391,gmana cara cek status sinkronisasi,tanya_panduan,,,,,tanya_panduan-18,augmentasi,train
+INT-1392,mengapa transaksi tadi statusnya tertunda dong?,tanya_panduan,,,,,tanya_panduan-19,augmentasi,train
+INT-1393,"halo bot, harga yg diubah langsung muncul di kasir gak?",tanya_panduan,,,,,tanya_panduan-20,augmentasi,test
+INT-1394,Napa hrg di katalog blm berubah?,tanya_panduan,,,,,tanya_panduan-21,augmentasi,train
+INT-1395,Katalog pelanggan bisa diibuka lewat HP?,tanya_panduan,,,,,tanya_panduan-22,augmentasi,train
+INT-1396,cara lihat riwayat peurbahan hrg di menu mana?,tanya_panduan,,,,,tanya_panduan-23,augmentasi,train
+INT-1397,menu dasbor penjualan ada di mana dong?,tanya_panduan,,,,,tanya_panduan-24,augmentasi,train
+INT-1398,cara baca grafik di dasbor gmna,tanya_panduan,,,,,tanya_panduan-25,augmentasi,train
+INT-1399,Filter di dasbor fungsinya buat apa dong,tanya_panduan,,,,,tanya_panduan-26,augmentasi,train
+INT-1400,gimana cara upload data penjualan ke dasbor nih,tanya_panduan,,,,,tanya_panduan-27,augmentasi,train
+INT-1401,fitur prediksi jualan itu dihitung dr mana?,tanya_panduan,,,,,tanya_panduan-28,augmentasi,train
+INT-1402,gimana caar bikin akun kasir baru,tanya_panduan,,,,,tanya_panduan-29,augmentasi,train
+INT-1403,"bot, login kasir pakai apa?",tanya_panduan,,,,,tanya_panduan-30,augmentasi,test
+INT-1404,caara ubah password gmn?,tanya_panduan,,,,,tanya_panduan-31,augmentasi,test
+INT-1405,kok kasir nggak bisa buka halaman ubah harga,tanya_panduan,,,,,tanya_panduan-32,augmentasi,train
+INT-1406,Cara install aplikasi kasri di HP gmn?,tanya_panduan,,,,,tanya_panduan-33,augmentasi,train
+INT-1407,data trx aman nggak kalo hp ksair mati ya?,tanya_panduan,,,,,tanya_panduan-34,augmentasi,train
+INT-1408,kok aplikasinya leomt,tanya_panduan,,,,,tanya_panduan-35,augmentasi,train
+INT-1409,"eh bot, cara pakai chatbot ini bagaimana?",tanya_panduan,,,,,tanya_panduan-36,augmentasi,train
+INT-1410,Bot ini bs banntu apa aja,tanya_panduan,,,,,tanya_panduan-37,augmentasi,train
+INT-1411,eh bot gimana cara pakai bot lewat telegram,tanya_panduan,,,,,tanya_panduan-38,augmentasi,train
+INT-1412,perintah apa saja yg bisa aku kirim ke bot,tanya_panduan,,,,,tanya_panduan-39,augmentasi,train
+INT-1413,cara export laporan penjualan bagaimana,tanya_panduan,,,,,tanya_panduan-40,augmentasi,train
+INT-1414,gimana cara impor barang dr excel dong,tanya_panduan,,,,,tanya_panduan-01,augmentasi,train
+INT-1415,cra upload file csv produk gimana?,tanya_panduan,,,,,tanya_panduan-02,augmentasi,train
+INT-1416,Format CSV buat impor kolomnya apa aja nih?,tanya_panduan,,,,,tanya_panduan-03,augmentasi,train
+INT-1417,eh bot kalau impor ada baris yang ditolak kenapa ya,tanya_panduan,,,,,tanya_panduan-04,augmentasi,train
+INT-1418,Bagaimana cara update harga lewat aplikasi,tanya_panduan,,,,,tanya_panduan-06,augmentasi,train
+INT-1419,apa itu pratinjau sebelm simpan harga,tanya_panduan,,,,,tanya_panduan-07,augmentasi,test
+INT-1420,"halo bot, cara tambah barang baru gmn?",tanya_panduan,,,,,tanya_panduan-08,augmentasi,train
+INT-1421,Gmn cara delee barang,tanya_panduan,,,,,tanya_panduan-09,augmentasi,train
+INT-1422,bisa tambah kategori barang baru tidak nih,tanya_panduan,,,,,tanya_panduan-11,augmentasi,test
+INT-1423,cara ngatur persediaan per cabag bagaimana,tanya_panduan,,,,,tanya_panduan-12,augmentasi,train
+INT-1424,"kalau internet mati, transaksi ksair aman nggak?",tanya_panduan,,,,,tanya_panduan-13,augmentasi,train
+INT-1425,trx ofline nanti kesinkron sendiri nih?,tanya_panduan,,,,,tanya_panduan-14,augmentasi,train
+INT-1426,status sinkronisasi gagal itu artina apa?,tanya_panduan,,,,,tanya_panduan-15,augmentasi,test
+INT-1427,"bot, bedanya status tertunda sm gagal apa?",tanya_panduan,,,,,tanya_panduan-17,augmentasi,train
+INT-1428,bot gmn cara cek status sinkronisai,tanya_panduan,,,,,tanya_panduan-18,augmentasi,train
+INT-1429,"bot, knp trx tadi statusnya tertunda?",tanya_panduan,,,,,tanya_panduan-19,augmentasi,train
+INT-1430,hrg yg diubah langsung muncul di kasir nggak,tanya_panduan,,,,,tanya_panduan-20,augmentasi,test
+INT-1431,cuaca besok gimana nih?,di_luar_konteks,,,,,di_luar_konteks-01,augmentasi,test
+INT-1432,bikinin pantun dok,di_luar_konteks,,,,,di_luar_konteks-02,augmentasi,train
+INT-1433,Siapa presideen Indonesia saat ini?,di_luar_konteks,,,,,di_luar_konteks-03,augmentasi,test
+INT-1434,"eh bot, hrg emas hr ini brp?",di_luar_konteks,,,,,di_luar_konteks-04,augmentasi,train
+INT-1435,kurs dollar sekarang brp,di_luar_konteks,,,,,di_luar_konteks-05,augmentasi,train
+INT-1436,harga bitcoin naik tidak?,di_luar_konteks,,,,,di_luar_konteks-06,augmentasi,train
+INT-1437,Saham BBA hr ini naik gak nih,di_luar_konteks,,,,,di_luar_konteks-09,augmentasi,train
+INT-1438,"bot, resep nasi goreng yang enak gimana?",di_luar_konteks,,,,,di_luar_konteks-10,augmentasi,train
+INT-1439,"eh bot, bagaimana cara masak rendang?",di_luar_konteks,,,,,di_luar_konteks-11,augmentasi,train
+INT-1440,"halo bot, cara buat website bagaimana?",di_luar_konteks,,,,,di_luar_konteks-12,augmentasi,train
+INT-1441,ubah bahasa hp ke bahasa inggris gimanna nih,di_luar_konteks,,,,,di_luar_konteks-13,augmentasi,train
+INT-1442,mohon update fotto ini jadi kartun,di_luar_konteks,,,,,di_luar_konteks-14,augmentasi,train
+INT-1443,kok bensin naik terus?,di_luar_konteks,,,,,di_luar_konteks-16,augmentasi,train
+INT-1444,"bot, kenapa kucingku tidak mau makan?",di_luar_konteks,,,,,di_luar_konteks-17,augmentasi,train
+INT-1445,Rekomendasi film buat noonton malam ini,di_luar_konteks,,,,,di_luar_konteks-18,augmentasi,train
+INT-1446,Skor bola tadi malam brp,di_luar_konteks,,,,,di_luar_konteks-19,augmentasi,test
+INT-1447,Siapa yang menang piala duniia terakhir,di_luar_konteks,,,,,di_luar_konteks-20,augmentasi,train
+INT-1448,tlg kerjain pr matematika anakku,di_luar_konteks,,,,,di_luar_konteks-21,augmentasi,train
+INT-1449,ceritain lelucon donng,di_luar_konteks,,,,,di_luar_konteks-22,augmentasi,train
+INT-1450,jadwal sholat hri ini jam berapa?,di_luar_konteks,,,,,di_luar_konteks-24,augmentasi,test
+INT-1451,brp ongkir kirim paket ke surabaya,di_luar_konteks,,,,,di_luar_konteks-25,augmentasi,train
+INT-1452,tips diet seht apa aja,di_luar_konteks,,,,,di_luar_konteks-26,augmentasi,train
+INT-1453,tolong tulisin surat lamarran kerja,di_luar_konteks,,,,,di_luar_konteks-27,augmentasi,train
+INT-1454,Lagu yang lg viral apa?,di_luar_konteks,,,,,di_luar_konteks-28,augmentasi,train
+INT-1455,kapna lebaran tahun depan?,di_luar_konteks,,,,,di_luar_konteks-29,augmentasi,train
+INT-1456,rekomendasi tempat liburan di bai,di_luar_konteks,,,,,di_luar_konteks-30,augmentasi,train
+INT-1457,"bot, apa ibu kota australia?",di_luar_konteks,,,,,di_luar_konteks-31,augmentasi,train
+INT-1458,"halo bot, berita terbaru hr ini apa?",di_luar_konteks,,,,,di_luar_konteks-33,augmentasi,train
+INT-1459,gmana cara daftar bpjs nih?,di_luar_konteks,,,,,di_luar_konteks-35,augmentasi,test
+INT-1460,eh bot hitunin 125 kali 48,di_luar_konteks,,,,,di_luar_konteks-36,augmentasi,train
+INT-1461,cara perbaiki motor mogok gmana,di_luar_konteks,,,,,di_luar_konteks-37,augmentasi,train
+INT-1462,bikinin puiisi tentang hujan,di_luar_konteks,,,,,di_luar_konteks-38,augmentasi,train
+INT-1463,Kamu manusia atau robot nih?,di_luar_konteks,,,,,di_luar_konteks-39,augmentasi,train
+INT-1464,napa hp aku cepet panas,di_luar_konteks,,,,,di_luar_konteks-40,augmentasi,train
+INT-1465,cuaca besko gmn,di_luar_konteks,,,,,di_luar_konteks-01,augmentasi,test
+INT-1466,"halo bot, siapa presiden Indonesia sekarang?",di_luar_konteks,,,,,di_luar_konteks-03,augmentasi,test
+INT-1467,hrg ems hr ini brp,di_luar_konteks,,,,,di_luar_konteks-04,augmentasi,train
+INT-1468,Kurs dollar saat ini brp,di_luar_konteks,,,,,di_luar_konteks-05,augmentasi,train
+INT-1469,Hrg bitcoin naik enggak?,di_luar_konteks,,,,,di_luar_konteks-06,augmentasi,train
+INT-1470,harga ipone terbaru berapa,di_luar_konteks,,,,,di_luar_konteks-07,augmentasi,train
+INT-1471,"bot, hrg tkiet pesawat ke jakarta brp?",di_luar_konteks,,,,,di_luar_konteks-08,augmentasi,test
+INT-1472,saham bca hari ini naik nggak?,di_luar_konteks,,,,,di_luar_konteks-09,augmentasi,train
+INT-1473,resep nasi goreng yg enak gmn?,di_luar_konteks,,,,,di_luar_konteks-10,augmentasi,train
+INT-1474,bagaimana craa masak rendang,di_luar_konteks,,,,,di_luar_konteks-11,augmentasi,train
+INT-1475,bot cara buat website gimana,di_luar_konteks,,,,,di_luar_konteks-12,augmentasi,train
+INT-1476,ubah bahasa hp ke bahasa inggris gmana?,di_luar_konteks,,,,,di_luar_konteks-13,augmentasi,train
+INT-1477,mohon ubah foto ini jadi kartun nih,di_luar_konteks,,,,,di_luar_konteks-14,augmentasi,train
+INT-1478,bot kenapa langit warnanya biru,di_luar_konteks,,,,,di_luar_konteks-15,augmentasi,test
+INT-1479,halo bot menagpa bensin naik terus,di_luar_konteks,,,,,di_luar_konteks-16,augmentasi,train
+INT-1480,kok kucingku nggak mau makan,di_luar_konteks,,,,,di_luar_konteks-17,augmentasi,train
+INT-1481,Rekomendasi fim buat nonton malam ini,di_luar_konteks,,,,,di_luar_konteks-18,augmentasi,train
+INT-1482,Skor boa tadi malam berapa?,di_luar_konteks,,,,,di_luar_konteks-19,augmentasi,test
+INT-1483,"hlao bot, siapa yg menang piala dunia terakhir?",di_luar_konteks,,,,,di_luar_konteks-20,augmentasi,train
+INT-1484,mohon kerjain pr matematika anakku,di_luar_konteks,,,,,di_luar_konteks-21,augmentasi,train
+INT-1485,ceritain lelucon donnk dong,di_luar_konteks,,,,,di_luar_konteks-22,augmentasi,train
+INT-1486,"eh bot, terjmahin selamat pagi ke bahasa inggris",di_luar_konteks,,,,,di_luar_konteks-23,augmentasi,train
+INT-1487,jadwal sholat hr ini jam berapa?,di_luar_konteks,,,,,di_luar_konteks-24,augmentasi,test
+INT-1488,Tips diet sehhat apa aja donk?,di_luar_konteks,,,,,di_luar_konteks-26,augmentasi,train
+INT-1489,mohon tulisin surat lamaran kerja,di_luar_konteks,,,,,di_luar_konteks-27,augmentasi,train
+INT-1490,"halo bot, lagu yang lg viral apa?",di_luar_konteks,,,,,di_luar_konteks-28,augmentasi,train
+INT-1491,kapan lebaarn tahun depan,di_luar_konteks,,,,,di_luar_konteks-29,augmentasi,train
+INT-1492,"eh bot, rekomendasi tempat liburan di balli",di_luar_konteks,,,,,di_luar_konteks-30,augmentasi,train
+INT-1493,apa ibu kota australia donk,di_luar_konteks,,,,,di_luar_konteks-31,augmentasi,train
+INT-1494,bot rmalan zodiak hr ini apa,di_luar_konteks,,,,,di_luar_konteks-32,augmentasi,train
+INT-1495,berita terbaru hr ini apa dong,di_luar_konteks,,,,,di_luar_konteks-33,augmentasi,train
+INT-1496,kamu suka kopi enggak,di_luar_konteks,,,,,di_luar_konteks-34,augmentasi,test
+INT-1497,gmn cara daftar bpjjs,di_luar_konteks,,,,,di_luar_konteks-35,augmentasi,test
+INT-1498,hitungiin 125 kali 48,di_luar_konteks,,,,,di_luar_konteks-36,augmentasi,train
+INT-1499,cara benerin motor mogok gmn ya,di_luar_konteks,,,,,di_luar_konteks-37,augmentasi,train
+INT-1500,bikinin puisi tentang hujan dong,di_luar_konteks,,,,,di_luar_konteks-38,augmentasi,train
+INT-1501,kamu manusia atau robot dong,di_luar_konteks,,,,,di_luar_konteks-39,augmentasi,train
+INT-1502,kok hp aku ceppet panas?,di_luar_konteks,,,,,di_luar_konteks-40,augmentasi,train
+INT-1503,cuaca besok bagaimana?,di_luar_konteks,,,,,di_luar_konteks-01,augmentasi,test
+INT-1504,bikinin patnun donk,di_luar_konteks,,,,,di_luar_konteks-02,augmentasi,train
+INT-1505,siiapa presiden indonesia sekarang?,di_luar_konteks,,,,,di_luar_konteks-03,augmentasi,test
+INT-1506,Hraga emas hari ini berapa nih,di_luar_konteks,,,,,di_luar_konteks-04,augmentasi,train
+INT-1507,kurs dlolar sekarang berapa?,di_luar_konteks,,,,,di_luar_konteks-05,augmentasi,train
+INT-1508,harga bitconi naik nggak?,di_luar_konteks,,,,,di_luar_konteks-06,augmentasi,train
+INT-1509,harga iphone terbaur berapa,di_luar_konteks,,,,,di_luar_konteks-07,augmentasi,train
+INT-1510,"halo bot, harga tiket pesawat ke jakarta berapa?",di_luar_konteks,,,,,di_luar_konteks-08,augmentasi,test
+INT-1511,respe nasi goreng yang enak gmana ya?,di_luar_konteks,,,,,di_luar_konteks-10,augmentasi,train
+INT-1512,gmana cara masak rendang?,di_luar_konteks,,,,,di_luar_konteks-11,augmentasi,train
+INT-1513,cara bikin website gmana,di_luar_konteks,,,,,di_luar_konteks-12,augmentasi,train
+INT-1514,Coba gnti foto ini jadi kartun,di_luar_konteks,,,,,di_luar_konteks-14,augmentasi,train
+INT-1515,Mengapa langit warnanya biru ya?,di_luar_konteks,,,,,di_luar_konteks-15,augmentasi,test
+INT-1516,"eh bot, napa bensin naik terus?",di_luar_konteks,,,,,di_luar_konteks-16,augmentasi,train
+INT-1517,halo bot kok kucingku gak mau makn,di_luar_konteks,,,,,di_luar_konteks-17,augmentasi,train
+INT-1518,Rekomendasi film buat nonton malaam ini,di_luar_konteks,,,,,di_luar_konteks-18,augmentasi,train
+INT-1519,Skr bola tadi malam brp?,di_luar_konteks,,,,,di_luar_konteks-19,augmentasi,test
+INT-1520,siapa yang menang piaa dunia terakhir?,di_luar_konteks,,,,,di_luar_konteks-20,augmentasi,train
+INT-1521,coba kerjain pr matematika anakku ya,di_luar_konteks,,,,,di_luar_konteks-21,augmentasi,train
+INT-1522,"halo bot, ceritain lelucon donk",di_luar_konteks,,,,,di_luar_konteks-22,augmentasi,train
+INT-1523,terjemahin selaat pagi ke bahasa inggris,di_luar_konteks,,,,,di_luar_konteks-23,augmentasi,train
+INT-1524,jadwal sholat hr ini jam brp?,di_luar_konteks,,,,,di_luar_konteks-24,augmentasi,test
+INT-1525,Tips diet sehat apa aja dong,di_luar_konteks,,,,,di_luar_konteks-26,augmentasi,train
+INT-1526,halo bot tolong tulisin surat lamaran kerja,di_luar_konteks,,,,,di_luar_konteks-27,augmentasi,train
+INT-1527,lgau yg lagi viral apa?,di_luar_konteks,,,,,di_luar_konteks-28,augmentasi,train
+INT-1528,kapan lebaran tahhun depan?,di_luar_konteks,,,,,di_luar_konteks-29,augmentasi,train
+INT-1529,Rekomendasi tempat liubran di Bali,di_luar_konteks,,,,,di_luar_konteks-30,augmentasi,train
+INT-1530,apa ibu ktoa australia?,di_luar_konteks,,,,,di_luar_konteks-31,augmentasi,train
+INT-1531,berita terbaru hari ini apa dong?,di_luar_konteks,,,,,di_luar_konteks-33,augmentasi,train
+INT-1532,kamu suka kopi tdk,di_luar_konteks,,,,,di_luar_konteks-34,augmentasi,test
+INT-1533,bagaimana cara daftar bpjs,di_luar_konteks,,,,,di_luar_konteks-35,augmentasi,test
+INT-1534,hitungin 125 kali 48 dong,di_luar_konteks,,,,,di_luar_konteks-36,augmentasi,train
+INT-1535,cara benerin motor mogok gmn,di_luar_konteks,,,,,di_luar_konteks-37,augmentasi,train
+INT-1536,Kamu manusia atau robot ya,di_luar_konteks,,,,,di_luar_konteks-39,augmentasi,train
+INT-1537,bot kok HP aku cepet panas,di_luar_konteks,,,,,di_luar_konteks-40,augmentasi,train
+INT-1538,siapa presiden indonesia skrang,di_luar_konteks,,,,,di_luar_konteks-03,augmentasi,test
+INT-1539,"bot, harga emas hr ini brp?",di_luar_konteks,,,,,di_luar_konteks-04,augmentasi,train
+INT-1540,hrg iphone terbaru berapa,di_luar_konteks,,,,,di_luar_konteks-07,augmentasi,train
+INT-1541,"halo bot, saham BBCA hari ini naik ga?",di_luar_konteks,,,,,di_luar_konteks-09,augmentasi,train
+INT-1542,resep nasi gorenng yg enak gmana?,di_luar_konteks,,,,,di_luar_konteks-10,augmentasi,train
+INT-1543,halo bot baagaimana cara masak rendang,di_luar_konteks,,,,,di_luar_konteks-11,augmentasi,train
+INT-1544,caar buat website gimana,di_luar_konteks,,,,,di_luar_konteks-12,augmentasi,train
+INT-1545,Update bahasa HP ke bahasa Inggris gmn?,di_luar_konteks,,,,,di_luar_konteks-13,augmentasi,train
+INT-1546,tolong ubah foto ini jadi kartun ya,di_luar_konteks,,,,,di_luar_konteks-14,augmentasi,train
+INT-1547,mengapa langit warnanya biru donk,di_luar_konteks,,,,,di_luar_konteks-15,augmentasi,test
+INT-1548,kenapa bensin naiik terus ya?,di_luar_konteks,,,,,di_luar_konteks-16,augmentasi,train
+INT-1549,halo bot rekomendasi film buat nonton malam ini,di_luar_konteks,,,,,di_luar_konteks-18,augmentasi,train
+INT-1550,skor bola tadi malam berapa dong,di_luar_konteks,,,,,di_luar_konteks-19,augmentasi,test
+INT-1551,"bot, siapa yg menang piala dunia terakhir?",di_luar_konteks,,,,,di_luar_konteks-20,augmentasi,train
+INT-1552,tlong kerjain pr matematika anakku ya,di_luar_konteks,,,,,di_luar_konteks-21,augmentasi,train
+INT-1553,ceritain lelucon dong nih,di_luar_konteks,,,,,di_luar_konteks-22,augmentasi,train
+INT-1554,terjemahin selamat pai ke bahasa inggris,di_luar_konteks,,,,,di_luar_konteks-23,augmentasi,train
+INT-1555,Berapa onngkir kirim paket ke Surabaya?,di_luar_konteks,,,,,di_luar_konteks-25,augmentasi,train
+INT-1556,eh bot tips diet sehat apa saja,di_luar_konteks,,,,,di_luar_konteks-26,augmentasi,train
+INT-1557,cobba tulisin surat lamaran kerja,di_luar_konteks,,,,,di_luar_konteks-27,augmentasi,train
+INT-1558,Laggu yg lg viral apa?,di_luar_konteks,,,,,di_luar_konteks-28,augmentasi,train
+INT-1559,kapan lebaran tahun depan nih,di_luar_konteks,,,,,di_luar_konteks-29,augmentasi,train
+INT-1560,bot rekomendasi tempat libuuran di bali,di_luar_konteks,,,,,di_luar_konteks-30,augmentasi,train

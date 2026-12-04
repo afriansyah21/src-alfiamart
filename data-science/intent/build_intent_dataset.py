@@ -11,8 +11,12 @@ Cara kerja:
 5. Pembagian train/test dilakukan PER group_id, bukan per baris, supaya variasi
    dari kalimat dasar yang sama tidak bocor ke train dan test sekaligus.
 
+6. Tahap 2 (--kali 2, default): variasi augmentasi ditambah sampai 2x per intent, termasuk
+   penggantian sinonim. Variasi baru mengikuti split pola asalnya.
+
 Jalankan dari folder ini:
-    python build_intent_dataset.py
+    python build_intent_dataset.py                               # 1.560 baris (260 per intent)
+    python build_intent_dataset.py --kali 1                      # 780 baris (130 per intent)
     python build_intent_dataset.py --produk daftar_produk.csv   # kolom wajib: nama, harga
 Format --produk sama dengan file impor aplikasi (frontend/public/contoh-impor.csv).
 """
@@ -405,11 +409,44 @@ AUGMENTASI = [  # (fungsi, peluang dipakai) -- urutan penting
     (aug_tanda_baca, 0.5), (aug_typo, 0.3),
 ]
 
+# Sinonim yang tidak mengubah intent kalimat (dipakai augmentasi tahap 2, --kali > 1).
+# Sengaja tidak memuat kata yang artinya bergantung konteks, misalnya "mau" ("stok mau habis").
+SINONIM = {
+    "ubah": ["ganti", "update"], "ganti": ["ubah"], "naikin": ["naikkan"], "naikkan": ["naikin"],
+    "turunin": ["turunkan"], "turunkan": ["turunin"], "batalin": ["batalkan", "cancel"],
+    "balikin": ["kembalikan"], "kembalikan": ["balikin"], "benerin": ["perbaiki"],
+    "kenapa": ["mengapa", "kok"], "gimana": ["bagaimana"], "bagaimana": ["gimana"],
+    "tolong": ["coba", "mohon"], "cek": ["lihat", "periksa"], "lihat": ["cek"],
+    "tunjukin": ["tampilkan"], "kasih": ["beri"], "jelasin": ["jelaskan", "terangkan"],
+    "ringkasin": ["rangkum"], "laku": ["laris"], "laris": ["laku"], "rame": ["ramai"],
+    "sepi": ["lesu"], "omzet": ["pendapatan", "pemasukan"], "penjualan": ["jualan"],
+    "barang": ["produk"], "produk": ["barang"], "stok": ["persediaan"], "habis": ["kosong"],
+    "sekarang": ["saat ini"], "nggak": ["tidak", "enggak"], "aja": ["saja"],
+    "bikin": ["buat"], "nambah": ["menambah", "tambah"], "hapus": ["delete"],
+    "saran": ["masukan"], "prediksi": ["perkiraan", "proyeksi"], "perkiraan": ["prediksi"],
+    "untung": ["laba", "keuntungan"],
+}
 
-def augmentasi(t, rng, lindung):
+
+def aug_sinonim(t, rng, lindung):
+    hasil = []
+    for tok in t.split(" "):
+        depan, inti, belakang = TOKEN_RE.match(tok).groups()
+        kunci = inti.lower()
+        if kunci in SINONIM and kunci not in lindung and rng.random() < 0.6:
+            ganti = rng.choice(SINONIM[kunci])
+            inti = ganti.capitalize() if inti[:1].isupper() else ganti
+        hasil.append(depan + inti + belakang)
+    return " ".join(hasil)
+
+
+AUGMENTASI_TAHAP2 = [(aug_sinonim, 0.6)] + AUGMENTASI
+
+
+def augmentasi(t, rng, lindung, daftar=AUGMENTASI):
     for _ in range(5):  # ulangi sampai kalimat benar-benar berubah
         baru = t
-        for fungsi, peluang in AUGMENTASI:
+        for fungsi, peluang in daftar:
             if rng.random() < peluang:
                 baru = fungsi(baru, rng, lindung)
         if normalisasi(baru) != normalisasi(t):
@@ -423,7 +460,7 @@ def normalisasi(t: str) -> str:
 
 # ---------- Bangun dataset ----------
 
-def bangun(produk_list, target, seed):
+def bangun(produk_list, target, seed, kali=1):
     rng = random.Random(seed)
     baris, sudah_ada = [], set()
     for intent, daftar in TEMPLATES.items():
@@ -457,6 +494,31 @@ def bangun(produk_list, target, seed):
         gids = sorted({b["group_id"] for b in baris if b["intent"] == intent})
         rng.shuffle(gids)
         grup_test.update(gids[:max(1, round(len(gids) * TEST_RATIO))])
+
+    # Tahap 2 (--kali > 1): tambah variasi augmentasi dari pola yang sama. Memakai RNG terpisah
+    # supaya baris tahap 1 dan pembagian train/test tetap identik dengan --kali 1.
+    if kali > 1:
+        rng2 = random.Random(seed + 1)
+        tambahan = target * (kali - 1)
+        for intent, daftar in TEMPLATES.items():
+            grup = [(f"{intent}-{i + 1:02d}", tpl) for i, tpl in enumerate(daftar)]
+            jumlah, percobaan = 0, 0
+            while jumlah < tambahan and percobaan < tambahan * 30:
+                for gid, tpl in grup:
+                    if jumlah >= tambahan:
+                        break
+                    percobaan += 1
+                    teks, ent, lindung = isi_template(tpl, produk_list, rng2)
+                    teks = augmentasi(teks, rng2, lindung, AUGMENTASI_TAHAP2)
+                    kunci = normalisasi(teks)
+                    if kunci in sudah_ada:
+                        continue
+                    sudah_ada.add(kunci)
+                    baris.append({"text": teks, "intent": intent, **ent, "group_id": gid, "sumber": "augmentasi"})
+                    jumlah += 1
+            if jumlah < tambahan:
+                print(f"Peringatan: {intent} hanya mendapat {jumlah}/{tambahan} variasi unik tambahan")
+
     for i, b in enumerate(baris, 1):
         b["id"] = f"INT-{i:04d}"
         b["split"] = "test" if b["group_id"] in grup_test else "train"
@@ -489,12 +551,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--produk", help="CSV daftar produk (kolom: nama, harga)")
     ap.add_argument("--target", type=int, default=130, help="jumlah kalimat per intent")
+    ap.add_argument("--kali", type=int, default=2,
+                    help="pengali jumlah baris per intent lewat augmentasi tahap 2 (2 = default, 1 = tanpa tahap 2)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=str(HERE / "intent_dataset.csv"))
     args = ap.parse_args()
 
     produk_list = baca_produk(args.produk) if args.produk else PRODUK_CONTOH
-    baris = bangun(produk_list, args.target, args.seed)
+    baris = bangun(produk_list, args.target, args.seed, args.kali)
     periksa(baris)
 
     with open(args.out, "w", newline="", encoding="utf-8") as f:
