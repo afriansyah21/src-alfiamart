@@ -1,28 +1,29 @@
 # Dataset Intent Chatbot Owner – SRC Alfiamart
 
-> **DATA SINTETIS – DRAF v0.2 (24 Nov 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
+> **DATA SINTETIS (diperbarui 4 Des 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
 > (Fadhillah) untuk melatih model klasifikasi intent tim AE, dan masih menunggu persetujuan Rafiq.
 >
-> v0.2: `tanya_panduan` kini hanya penunjuk arah ke dokumen FAQ (tanpa RAG). Isi dataset tidak berubah.
+> Intent `tanya_panduan` hanya berfungsi sebagai penunjuk arah ke dokumen FAQ (tanpa RAG).
 
 | File | Isi |
 |---|---|
-| `intent_dataset.csv` | 780 kalimat berlabel intent dan entitas, sudah dibagi train/test |
+| `intent_dataset.csv` | 1.560 kalimat berlabel intent dan entitas, sudah dibagi train/test |
 | `build_intent_dataset.py` | Generator dataset. Menjalankannya ulang menghasilkan file yang sama persis (seed 42) |
+| `evaluasi_dataset_intent.ipynb` | Evaluasi kualitas dataset: validasi integritas, cross-validation per pola, perbandingan model, learning curve, pengaruh augmentasi, dan ambang *confidence* |
 
 ## Ringkasan
 
-Pengguna chatbot: **owner saja**. Ada 6 intent dengan 130 kalimat per intent, jadi kelasnya seimbang.
+Pengguna chatbot: **owner saja**. Ada 6 intent dengan 260 kalimat per intent, jadi kelasnya seimbang.
 
 | Intent | Train | Test | Total | Grup train/test |
 |---|---:|---:|---:|---|
-| `tanya_produk` | 103 | 27 | 130 | 22 / 6 |
-| `ubah_harga` | 105 | 25 | 130 | 21 / 5 |
-| `cek_penjualan` | 105 | 25 | 130 | 22 / 5 |
-| `analisis_bisnis` | 102 | 28 | 130 | 22 / 6 |
-| `tanya_panduan` | 104 | 26 | 130 | 32 / 8 |
-| `di_luar_konteks` | 103 | 27 | 130 | 32 / 8 |
-| **Total** | **622** | **158** | **780** | |
+| `tanya_produk` | 204 | 56 | 260 | 22 / 6 |
+| `ubah_harga` | 210 | 50 | 260 | 21 / 5 |
+| `cek_penjualan` | 211 | 49 | 260 | 22 / 5 |
+| `analisis_bisnis` | 202 | 58 | 260 | 22 / 6 |
+| `tanya_panduan` | 207 | 53 | 260 | 32 / 8 |
+| `di_luar_konteks` | 209 | 51 | 260 | 32 / 8 |
+| **Total** | **1.243** | **317** | **1.560** | |
 
 ## Intent dan rutenya
 
@@ -99,6 +100,9 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
    tidak pernah diubah.
 4. Duplikat dibuang setelah kalimat dinormalisasi (huruf kecil, tanpa tanda baca).
 5. Data dibagi train/test.
+6. **Augmentasi tahap 2:** setiap pola diberi variasi tambahan sampai jumlah per intent menjadi 2 kali lipat.
+   Selain teknik di langkah 3, ditambahkan penggantian sinonim yang tidak mengubah intent ("kenapa" → "mengapa",
+   "laku" → "laris", "omzet" → "pendapatan", "ubah" → "ganti"). Variasi baru mengikuti split pola asalnya.
 
 ## Pencegahan kebocoran data
 
@@ -127,9 +131,9 @@ Untuk cross-validation di data train, gunakan `GroupKFold` dengan `groups=train.
 ## Membuat ulang dataset
 
 ```bash
-python build_intent_dataset.py                          # daftar produk contoh, seed 42
+python build_intent_dataset.py                          # daftar produk contoh, seed 42, 260 kalimat per intent
+python build_intent_dataset.py --kali 1                 # hanya 130 kalimat per intent (tanpa augmentasi tahap 2)
 python build_intent_dataset.py --produk produk_asli.csv # pakai daftar produk asli (kolom: nama, harga)
-python build_intent_dataset.py --target 200             # jumlah kalimat per intent
 ```
 
 File `--produk` bisa memakai format yang sama dengan file impor aplikasi (`frontend/public/contoh-impor.csv`).
@@ -138,6 +142,10 @@ File `--produk` bisa memakai format yang sama dengan file impor aplikasi (`front
 
 - **Sintetis.** Skor model pada data uji ini kemungkinan lebih tinggi daripada saat dipakai owner sungguhan.
   Begitu ada pesan asli dari owner, misalnya saat demo, tambahkan sebagai data uji.
+- **Pola kalimat masih sedikit (189 pola).** Pada cross-validation per `group_id`, model TF-IDF + Logistic Regression
+  mendapat macro-F1 0,70, sedangkan model embedding (TF-IDF + MiniLM + e5-small) mendapat 0,81. Melipatgandakan
+  variasi lewat augmentasi hampir tidak menaikkan skor; yang berpengaruh adalah jumlah **pola kalimat**. Intent
+  terlemah sekarang `analisis_bisnis` (sekitar 0,73). Rincian ada di `evaluasi_dataset_intent.ipynb`.
 - **Nama produk masih contoh**, bukan daftar produk asli toko. Ganti dengan `--produk` setelah data dari PIC tersedia.
 - **"Untung" dijawab sebagai omzet.** Database hanya menyimpan harga jual, tanpa harga modal.
 - Belum mencakup **sapaan atau terima kasih** ("halo", "makasih"). Sebaiknya ditangani aturan sederhana sebelum
