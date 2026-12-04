@@ -1,6 +1,7 @@
-# Layanan AI SRC Alfiamart (stub)
+# Layanan AI SRC Alfiamart
 
-**Status: stub.** Bentuk request dan response sudah sesuai kontrak, tapi isi jawabannya masih contoh.
+**Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Jawaban chat dan angka ringkasan masih contoh,
+tetapi teks ringkasan sudah ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai (`fallback: true`).
 Gunanya supaya Express (Ammar) dan dasbor (Iqbal) bisa disambungkan sekarang, sebelum model intent (Rafiq) dan LLM siap.
 
 ## Menjalankan di lokal
@@ -12,14 +13,16 @@ cd ai-service
 python -m venv .venv
 .venv\Scripts\activate          # Windows (PowerShell)
 # source .venv/bin/activate     # Mac/Linux
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 copy .env.example .env          # Windows; Mac/Linux: cp .env.example .env
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
-- Cek hidup: http://localhost:8000/health
+Di Windows 11, selalu jalankan lewat `python -m` (Smart App Control bisa memblokir `pip.exe`, `pytest.exe`, dan `uvicorn.exe`).
+
+- Cek hidup: http://localhost:8000/health (`llm: aktif` berarti kunci Gemini terpasang)
 - Dokumentasi dan uji coba (Swagger): http://localhost:8000/docs. Klik endpoint, lalu "Try it out", isi kolom `x-internal-key` dengan nilai `INTERNAL_API_KEY` di `.env`.
-- Tes otomatis: `pytest`
+- Tes otomatis: `python -m pytest`. Tes memakai LLM tiruan dan **tidak pernah memanggil Gemini asli**, supaya kuota harian tidak habis.
 
 ## Struktur
 
@@ -33,8 +36,11 @@ uvicorn app.main:app --reload --port 8000
 | `app/stub.py` | Jawaban contoh dan simulasi gangguan. **Bagian yang nanti diganti** | – |
 | `app/routers/chat.py` | `POST /v1/chat` | Sesi 2 |
 | `app/routers/summaries.py` | `GET /v1/summaries` | Sesi 3 |
-| `app/config.py` | Membaca `.env`. Layanan menolak jalan kalau `INTERNAL_API_KEY` kosong | Sesi 5 |
-| `tests/` | 30 tes kontrak dan perhitungan periode | Semua |
+| `app/config.py` | Membaca `.env`. Layanan menolak jalan kalau `INTERNAL_API_KEY` kosong atau masih teks contoh; `STUB_SCENARIOS` mati bila tidak diisi | Sesi 5 |
+| `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for`, tanpa retry, tidak pernah melempar error | Eksperimen Gemini |
+| `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
+| `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
+| `tests/` | 50 tes: kontrak, periode, pengaturan, klien LLM, dan ringkasan | Semua |
 
 ## Endpoint
 
