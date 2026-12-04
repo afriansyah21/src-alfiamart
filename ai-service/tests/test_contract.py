@@ -20,7 +20,8 @@ def assert_error(res, status, code):
 def test_health_terbuka_tanpa_kunci(client):
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"success": True, "data": {"status": "ok", "model_intent": "stub"}}
+    # llm "aktif" karena tes memakai LLM tiruan (lihat conftest.py)
+    assert res.json() == {"success": True, "data": {"status": "ok", "model_intent": "stub", "llm": "aktif"}}
 
 
 def test_tanpa_kunci_ditolak(client):
