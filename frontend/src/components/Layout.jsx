@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { LayoutGrid, ShoppingCart, LogOut, Store, BookOpen, ShieldCheck, Boxes } from 'lucide-react';
+import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles } from 'lucide-react';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -9,7 +9,7 @@ export default function Layout() {
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const desktopNavClass = ({ isActive }) =>
-    `flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all ${
+    `flex shrink-0 items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all ${
       isActive
         ? 'bg-white/20 text-white shadow-xs'
         : 'text-white/80 hover:text-white hover:bg-white/10'
@@ -35,7 +35,7 @@ export default function Layout() {
           </div>
 
           {/* Navigasi Header Modern (Katalog Owner, Kelola Katalog, Kasir POS, Ketersediaan Stok) */}
-          <nav className="flex items-center gap-1.5" aria-label="Menu utama">
+          <nav className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" aria-label="Menu utama">
             {user.role === 'owner' ? (
               <>
                 <NavLink to="/produk" className={desktopNavClass}>
@@ -45,6 +45,10 @@ export default function Layout() {
                 <NavLink to="/kelola-katalog" className={desktopNavClass}>
                   <BookOpen size={17} />
                   <span>Kelola Katalog</span>
+                </NavLink>
+                <NavLink to="/asisten" className={desktopNavClass}>
+                  <Sparkles size={17} />
+                  <span>Asisten AI</span>
                 </NavLink>
                 <NavLink to="/kasir" className={desktopNavClass}>
                   <ShoppingCart size={17} />
