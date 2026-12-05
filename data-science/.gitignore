@@ -1,0 +1,10 @@
+# File sementara Python dan Jupyter
+__pycache__/
+.ipynb_checkpoints/
+
+# Data mentah dari UMKM (bisa berisi nama pelanggan). Repo ini publik, jadi jangan di-commit.
+data/raw/
+
+# Cache embedding (dihitung ulang otomatis oleh notebook)
+.cache_embedding/
+intent/.cache_embedding/
