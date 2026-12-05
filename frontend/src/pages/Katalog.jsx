@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
 import { getStoredBanners } from '../banners.js';
-import { Search, Package, AlertCircle, ChevronLeft, ChevronRight, Tag, ShoppingBag, Sparkles } from 'lucide-react';
+import ProductImage from '../components/ProductImage.jsx';
+import Modal from '../components/Modal.jsx';
+import { Search, Package, AlertCircle, ChevronLeft, ChevronRight, Tag, ShoppingBag, Sparkles, Store } from 'lucide-react';
 
 const LIMIT = 24;
 
@@ -25,6 +27,10 @@ export default function Katalog() {
 
   // State untuk Carousel Iklan
   const [activeBanner, setActiveBanner] = useState(0);
+  // Pilihan cabang toko (Alfiamart 1 / Alfiamart 2) untuk melihat stok
+  const [branch, setBranch] = useState('alfiamart1');
+  // Produk yang diklik untuk melihat detail
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   // Dengarkan perubahan banner dari menu Kelola Katalog Owner
   useEffect(() => {
@@ -93,6 +99,38 @@ export default function Katalog() {
       {/* ── Konten Utama ── */}
       <main className="mx-auto max-w-6xl px-4 py-6 space-y-6">
 
+        {/* ── Pilihan Cabang Toko (Alfiamart 1 & Alfiamart 2) ── */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-2xs">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+            <Store size={17} className="text-[#D6212A]" />
+            <span>Pilih Cabang Toko:</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBranch('alfiamart1')}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                branch === 'alfiamart1'
+                  ? 'bg-[#D6212A] text-white shadow-xs'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              Alfiamart 1
+            </button>
+            <button
+              type="button"
+              onClick={() => setBranch('alfiamart2')}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                branch === 'alfiamart2'
+                  ? 'bg-[#D6212A] text-white shadow-xs'
+                  : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+              }`}
+            >
+              Alfiamart 2
+            </button>
+          </div>
+        </div>
+
         {/* ── CAROUSEL IKLAN PROMO (5 Slide Mirip Contoh) ── */}
         <section aria-label="Iklan dan Promo" className="space-y-3">
           <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-xs">
@@ -113,22 +151,12 @@ export default function Katalog() {
 
                   {/* Jika ada gambar iklan PNG/JPG sungguhan */}
                   {b.imgUrl ? (
-                    <img src={b.imgUrl} alt={b.title} className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={b.imgUrl} alt={b.title || `Banner #${b.id}`} className="absolute inset-0 h-full w-full object-cover" />
                   ) : (
-                    /* Tampilan Placeholder Iklan Elegan */
-                    <div className="relative z-10 max-w-lg space-y-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#3A2A00]"
-                        style={{ backgroundColor: b.accent }}
-                      >
-                        <Sparkles size={13} />
-                        {b.tag}
-                      </span>
-                      <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
-                        {b.title}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-white/85 font-medium leading-relaxed">
-                        {b.subtitle}
+                    /* Tampilan Default Merah Polos */
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#D6212A] px-6 text-center">
+                      <p className="text-sm sm:text-base font-bold text-white">
+                        Belum ada gambar, silahkan tambah gambar
                       </p>
                     </div>
                   )}
@@ -261,41 +289,82 @@ export default function Katalog() {
             </div>
           )}
 
-          {data.rows.length > 0 && (
-            <div
-              className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-              aria-busy={loading}
-            >
-              {data.rows.map((p) => (
-                <article key={p.id} className="product-card">
-                  {/* Gambar Placeholder Bersih */}
-                  <div className="img-placeholder bg-gradient-to-br from-[#F8FAFC] to-[#F1F5F9] border-b border-[#E2E8F0]">
-                    <span className="font-bold text-xl tracking-wider text-[#94A3B8]">
-                      {initials(p.name)}
-                    </span>
-                    <div className="absolute bottom-2 left-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] border border-[#E2E8F0]">
-                      {p.category}
-                    </div>
-                  </div>
+          {data.rows.length > 0 && (() => {
+            const getBranchStock = (p) => (branch === 'alfiamart1' ? (p.stock_alfiamart1 ?? 0) : (p.stock_alfiamart2 ?? 0));
+            const availableProducts = data.rows.filter((p) => getBranchStock(p) > 0);
+            const outOfStockProducts = data.rows.filter((p) => getBranchStock(p) <= 0);
 
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <p className="line-clamp-2 text-sm font-semibold text-[#1E293B] leading-snug">
-                      {p.name}
-                    </p>
-                    <span className="mt-0.5 text-xs text-[#94A3B8]">
-                      per {p.unit}
-                    </span>
-
-                    <div className="mt-auto pt-3 border-t border-[#F1F5F9]">
-                      <span className="text-base font-bold font-mono text-[#D6212A]">
-                        {rupiah(p.price)}
+            const renderCard = (p, isOut) => (
+              <article
+                key={p.id}
+                onClick={() => setSelectedProduct(p)}
+                className={`product-card cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-md ${
+                  isOut ? 'bg-[#F8FAFC]' : ''
+                }`}
+              >
+                {/* Gambar Placeholder Bersih */}
+                <div className="img-placeholder bg-gradient-to-br from-[#F8FAFC] to-[#F1F5F9] border-b border-[#E2E8F0]">
+                  <ProductImage
+                    src={p.image_url}
+                    alt={p.name}
+                    maxKb={50}
+                    className={`h-full w-full object-cover ${isOut ? 'grayscale blur-[1.5px] opacity-60' : ''}`}
+                    fallback={
+                      <span className={`font-bold text-xl tracking-wider text-[#94A3B8] ${isOut ? 'grayscale blur-[1px] opacity-60' : ''}`}>
+                        {initials(p.name)}
+                      </span>
+                    }
+                  />
+                  {isOut && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/15">
+                      <span className="rounded-md bg-[#DC2626] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm">
+                        Habis
                       </span>
                     </div>
+                  )}
+                  <div className={`absolute bottom-2 left-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] border border-[#E2E8F0] ${isOut ? 'opacity-70' : ''}`}>
+                    {p.category}
                   </div>
-                </article>
-              ))}
-            </div>
-          )}
+                </div>
+
+                <div className={`flex flex-1 flex-col p-3.5 ${isOut ? 'opacity-60 grayscale' : ''}`}>
+                  <p className="line-clamp-2 text-sm font-semibold text-[#1E293B] leading-snug">
+                    {p.name}
+                  </p>
+                  <span className="mt-0.5 text-xs text-[#94A3B8]">
+                    per {p.unit}
+                  </span>
+
+                  <div className="mt-auto pt-3 border-t border-[#F1F5F9]">
+                    <span className="text-base font-bold font-mono text-[#D6212A]">
+                      {rupiah(p.price)}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            );
+
+            return (
+              <div className="space-y-8" aria-busy={loading}>
+                {availableProducts.length > 0 && (
+                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {availableProducts.map((p) => renderCard(p, false))}
+                  </div>
+                )}
+
+                {outOfStockProducts.length > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-[#E2E8F0]">
+                    <h3 className="text-sm font-bold text-[#64748B]">
+                      Produk yang sudah habis:
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                      {outOfStockProducts.map((p) => renderCard(p, true))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Paginasi */}
           {data.total > LIMIT && (
@@ -327,6 +396,78 @@ export default function Katalog() {
           )}
         </section>
       </main>
+
+      {/* ── Modal Detail Produk (Gambar 150 KB, Deskripsi, Stok Cabang) ── */}
+      {selectedProduct && (
+        <Modal title="Detail Produk" onClose={() => setSelectedProduct(null)}>
+          {(() => {
+            const branchLabel = branch === 'alfiamart1' ? 'Alfiamart 1' : 'Alfiamart 2';
+            const branchStock = branch === 'alfiamart1'
+              ? (selectedProduct.stock_alfiamart1 ?? 0)
+              : (selectedProduct.stock_alfiamart2 ?? 0);
+            return (
+              <div className="space-y-4">
+                {/* Gambar 3x3 ukuran hingga 150 KB */}
+                <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-center">
+                  <ProductImage
+                    src={selectedProduct.image_url}
+                    alt={selectedProduct.name}
+                    maxKb={150}
+                    fallback={
+                      <span className="font-bold text-3xl tracking-wider text-[#94A3B8]">
+                        {initials(selectedProduct.name)}
+                      </span>
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-xs font-semibold text-[#475569]">
+                      {selectedProduct.category}
+                    </span>
+                    <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-xs text-[#64748B]">
+                      Satuan: {selectedProduct.unit}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-[#0F172A]">{selectedProduct.name}</h3>
+
+                  <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga</p>
+                      <p className="text-xl font-black font-mono text-[#D6212A]">{rupiah(selectedProduct.price)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                        Stok {branchLabel}
+                      </p>
+                      {branchStock > 0 ? (
+                        <span className="inline-flex items-center rounded-md bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#047857] border border-[#A7F3D0]">
+                          Tersedia: {branchStock} {selectedProduct.unit}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-md bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#DC2626] border border-[#FECACA]">
+                          Habis (0)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                      Deskripsi Produk
+                    </p>
+                    <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
+                      {selectedProduct.description || 'Belum ada deskripsi produk.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
     </div>
   );
 }

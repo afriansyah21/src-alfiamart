@@ -5,6 +5,7 @@ import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox } from '../off
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
+import ProductImage from '../components/ProductImage.jsx';
 import {
   Search, ShoppingCart, Wifi, WifiOff, RefreshCw, Send,
   Plus, Minus, Trash2, AlertCircle, Package, X, CheckCircle2,
@@ -290,9 +291,16 @@ export default function Kasir() {
                   >
                     {/* Placeholder Gambar Produk Modern */}
                     <div className="img-placeholder bg-gradient-to-br from-[#F8FAFC] to-[#F1F5F9] border-b border-[#E2E8F0]">
-                      <span className="font-bold text-xl tracking-wider text-[#94A3B8] group-hover:text-[#D6212A] transition-colors">
-                        {initials(p.name)}
-                      </span>
+                      <ProductImage
+                        src={p.image_url}
+                        alt={p.name}
+                        maxKb={50}
+                        fallback={
+                          <span className="font-bold text-xl tracking-wider text-[#94A3B8] group-hover:text-[#D6212A] transition-colors">
+                            {initials(p.name)}
+                          </span>
+                        }
+                      />
                       {inCart ? (
                         <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#D6212A] text-[11px] font-bold text-white shadow-xs">
                           {inCart}

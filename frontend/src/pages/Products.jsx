@@ -202,8 +202,12 @@ export default function Products() {
                     {/* Nama & SKU */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-xs font-bold text-[#475569]">
-                          {p.sku.slice(0, 3)}
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-xs font-bold text-[#475569]">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            p.sku.slice(0, 3)
+                          )}
                         </div>
                         <div className="min-w-0">
                           <p className={`font-semibold ${p.is_active ? 'text-[#0F172A]' : 'text-[#64748B] line-through'}`}>

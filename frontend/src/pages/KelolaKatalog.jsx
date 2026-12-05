@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
 import { getStoredBanners, saveStoredBanners } from '../banners.js';
+import ProductImage from '../components/ProductImage.jsx';
+import { processBannerImage } from '../utils/imageProcessor.js';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
 import {
@@ -25,6 +27,8 @@ export default function KelolaKatalog() {
   // Modal edit banner
   const [editingBanner, setEditingBanner] = useState(null);
   const [bannerForm, setBannerForm] = useState({ title: '', subtitle: '', tag: '', imgUrl: '' });
+  // Modal detail produk saat diklik
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   // Data katalog produk
   const [q, setQ] = useState('');
@@ -84,21 +88,20 @@ export default function KelolaKatalog() {
     setEditingBanner(null);
   };
 
-  // Upload file gambar lokal langsung ke Base64 (tanpa perlu backend)
-  const handleFileUpload = (e) => {
+  // Upload file gambar lokal: auto-crop ke rasio bingkai 1120x256 (tanpa stretch) & kompres <= 300 KB
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('File harus berupa gambar (PNG, JPG, WEBP)');
-      return;
+    try {
+      const { dataUrl, sizeBytes, width, height } = await processBannerImage(file, 1120, 256, 300);
+      setBannerForm((prev) => ({ ...prev, imgUrl: dataUrl }));
+      toast.success(`Gambar diproses: ${width}×${height} px (${Math.round(sizeBytes / 1024)} KB)`);
+    } catch (err) {
+      toast.error(err.message || 'File harus berupa gambar (PNG, JPG, WEBP)');
+    } finally {
+      e.target.value = '';
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setBannerForm((prev) => ({ ...prev, imgUrl: reader.result }));
-    };
-    reader.readAsDataURL(file);
   };
 
   const pages = Math.max(1, Math.ceil(data.total / LIMIT));
@@ -141,7 +144,7 @@ export default function KelolaKatalog() {
             className="btn btn-secondary btn-sm"
           >
             <Edit3 size={14} />
-            <span>Ubah Banner Aktif (#{banners[activeBanner].id})</span>
+            <span>Ubah Banner (#{banners[activeBanner].id})</span>
           </button>
         </div>
 
@@ -161,34 +164,14 @@ export default function KelolaKatalog() {
                 </div>
 
                 {b.imgUrl ? (
-                  <img src={b.imgUrl} alt={b.title} className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={b.imgUrl} alt={b.title || `Banner #${b.id}`} className="absolute inset-0 h-full w-full object-cover" />
                 ) : (
-                  <div className="relative z-10 max-w-lg space-y-2">
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#3A2A00]"
-                      style={{ backgroundColor: b.accent }}
-                    >
-                      <Sparkles size={13} />
-                      {b.tag}
-                    </span>
-                    <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
-                      {b.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-white/85 font-medium leading-relaxed">
-                      {b.subtitle}
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#D6212A] px-6 text-center">
+                    <p className="text-sm sm:text-base font-bold text-white">
+                      Belum ada gambar, silahkan tambah gambar
                     </p>
                   </div>
                 )}
-
-                {/* Tombol edit langsung di atas banner */}
-                <button
-                  type="button"
-                  onClick={() => openEditBanner(b)}
-                  className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-xl bg-black/60 hover:bg-black/80 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer shadow-md"
-                >
-                  <Edit3 size={14} />
-                  <span>Ganti Gambar / Teks</span>
-                </button>
               </div>
             ))}
           </div>
@@ -331,11 +314,22 @@ export default function KelolaKatalog() {
             aria-busy={loading}
           >
             {data.rows.map((p) => (
-              <article key={p.id} className="product-card">
+              <article
+                key={p.id}
+                onClick={() => setSelectedProduct(p)}
+                className="product-card cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-md"
+              >
                 <div className="img-placeholder bg-gradient-to-br from-[#F8FAFC] to-[#F1F5F9] border-b border-[#E2E8F0]">
-                  <span className="font-bold text-xl tracking-wider text-[#94A3B8]">
-                    {initials(p.name)}
-                  </span>
+                  <ProductImage
+                    src={p.image_url}
+                    alt={p.name}
+                    maxKb={50}
+                    fallback={
+                      <span className="font-bold text-xl tracking-wider text-[#94A3B8]">
+                        {initials(p.name)}
+                      </span>
+                    }
+                  />
                   <div className="absolute bottom-2 left-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] border border-[#E2E8F0]">
                     {p.category}
                   </div>
@@ -396,7 +390,10 @@ export default function KelolaKatalog() {
           <form onSubmit={handleSaveBanner} className="space-y-4">
             {/* Input Gambar (File Langsung atau URL) */}
             <div>
-              <label className="label">Gambar Banner</label>
+              <label className="label">Gambar Banner (1120 × 256 px, maks. 300 KB)</label>
+              <p className="hint text-[11px] mb-2">
+                Otomatis crop ke rasio bingkai (tanpa stretch) &amp; dikompres hingga ≤ 300 KB.
+              </p>
               <div className="space-y-2">
                 <input
                   type="file"
@@ -435,44 +432,6 @@ export default function KelolaKatalog() {
               </div>
             )}
 
-            {/* Teks Banner */}
-            <div>
-              <label htmlFor="b-tag" className="label">Tag / Kategori Iklan</label>
-              <input
-                id="b-tag"
-                type="text"
-                className="field text-sm"
-                value={bannerForm.tag}
-                onChange={(e) => setBannerForm((prev) => ({ ...prev, tag: e.target.value }))}
-                placeholder="misal: Harga Spesial / Promo Gajian"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="b-title" className="label">Judul Banner</label>
-              <input
-                id="b-title"
-                type="text"
-                className="field text-sm"
-                value={bannerForm.title}
-                onChange={(e) => setBannerForm((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="misal: Hemat Sembako Mingguan"
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="b-sub" className="label">Keterangan / Subjudul</label>
-              <input
-                id="b-sub"
-                type="text"
-                className="field text-sm"
-                value={bannerForm.subtitle}
-                onChange={(e) => setBannerForm((prev) => ({ ...prev, subtitle: e.target.value }))}
-                placeholder="misal: Diskon s/d 30% untuk beras dan minyak"
-              />
-            </div>
-
             <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
               <button type="button" className="btn btn-secondary" onClick={() => setEditingBanner(null)}>
                 Batal
@@ -482,6 +441,76 @@ export default function KelolaKatalog() {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* ── Modal Detail Produk Owner (Gambar 150 KB, Deskripsi, Stok Masing-masing Cabang) ── */}
+      {selectedProduct && (
+        <Modal title="Detail Produk" onClose={() => setSelectedProduct(null)}>
+          <div className="space-y-4">
+            {/* Gambar 3x3 ukuran hingga 150 KB */}
+            <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-center">
+              <ProductImage
+                src={selectedProduct.image_url}
+                alt={selectedProduct.name}
+                maxKb={150}
+                fallback={
+                  <span className="font-bold text-3xl tracking-wider text-[#94A3B8]">
+                    {initials(selectedProduct.name)}
+                  </span>
+                }
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-xs font-semibold text-[#475569]">
+                  {selectedProduct.category}
+                </span>
+                <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-xs text-[#64748B]">
+                  Satuan: {selectedProduct.unit}
+                </span>
+              </div>
+
+              <h3 className="text-lg font-bold text-[#0F172A]">{selectedProduct.name}</h3>
+
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga</p>
+                <p className="text-xl font-black font-mono text-[#D6212A]">{rupiah(selectedProduct.price)}</p>
+              </div>
+
+              {/* Stok masing-masing cabang */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
+                  <p className="text-[11px] font-semibold text-[#64748B]">Alfiamart 1</p>
+                  <p className="mt-0.5 text-sm font-bold font-mono text-[#0F172A]">
+                    {selectedProduct.stock_alfiamart1 ?? 0} {selectedProduct.unit}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
+                  <p className="text-[11px] font-semibold text-[#64748B]">Alfiamart 2</p>
+                  <p className="mt-0.5 text-sm font-bold font-mono text-[#0F172A]">
+                    {selectedProduct.stock_alfiamart2 ?? 0} {selectedProduct.unit}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-2.5 text-center">
+                  <p className="text-[11px] font-semibold text-[#1D4ED8]">Stok Total</p>
+                  <p className="mt-0.5 text-sm font-bold font-mono text-[#1D4ED8]">
+                    {selectedProduct.stock ?? 0} {selectedProduct.unit}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                  Deskripsi Produk
+                </p>
+                <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-line">
+                  {selectedProduct.description || 'Belum ada deskripsi produk.'}
+                </p>
+              </div>
+            </div>
+          </div>
         </Modal>
       )}
     </div>

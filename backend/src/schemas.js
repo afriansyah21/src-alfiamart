@@ -26,6 +26,8 @@ export const productCreateSchema = Joi.object({
   stock: stock.default(2),
   stock_alfiamart1: stock.default(1),
   stock_alfiamart2: stock.default(1),
+  image_url: Joi.string().allow('', null).max(300_000),
+  description: Joi.string().trim().allow('', null).max(2000),
 });
 
 export const productUpdateSchema = Joi.object({
@@ -37,6 +39,8 @@ export const productUpdateSchema = Joi.object({
   stock_alfiamart1: stock,
   stock_alfiamart2: stock,
   is_active: Joi.boolean(),
+  image_url: Joi.string().allow('', null).max(300_000),
+  description: Joi.string().trim().allow('', null).max(2000),
 }).min(1);
 
 export const productListQuery = Joi.object({
