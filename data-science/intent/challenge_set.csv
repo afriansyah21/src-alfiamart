@@ -1,0 +1,61 @@
+text,intent,penulis,jenis
+Mie Sedaap soto masih ada stoknya nggak?,tanya_produk,claude,produk_baru
+Sekarang Rinso 800 gram kita jual berapaan?,tanya_produk,claude,produk_baru
+"barusan ada pembeli nanya susu UHT coklat 1 liter, harganya di kita berapa sih? aku lupa",tanya_produk,claude,panjang
+stok galon aqua tinggal brp biji?,tanya_produk,claude,bahasa_gaul
+"telur skrg harganya brp, masih sama kaya kemarin?",tanya_produk,claude,pasangan_sulit
+piro regane gula saiki?,tanya_produk,claude,bahasa_gaul
+price list kopi sachet yg terbaru dong,tanya_produk,claude,bahasa_gaul
+Pampers ukuran M dijual berapa per pack?,tanya_produk,claude,produk_baru
+beras yang 5 kilo masih ready kan?,tanya_produk,claude,kalimat_baru
+Gas melon di cabang satu masih ada nggak?,tanya_produk,claude,bahasa_gaul
+Gula pasir naikin jadi Rp 18.500 mulai hari ini,ubah_harga,claude,format_harga
+"minyak goreng 2 liter set ke 38,5rb",ubah_harga,claude,format_harga
+"Bot, harga Rinso 800gr tolong diupdate jadi 25 ribu",ubah_harga,claude,produk_baru
+teh pucuk jadiin goceng aja,ubah_harga,claude,format_harga
+"turunin harga sabun mandi ke 4500, soalnya kalah saing sama warung sebelah",ubah_harga,claude,panjang
+Tolong rubah harga telur jadi 28 rb/kg,ubah_harga,claude,format_harga
+harga tepung terigu yang tadi aku ubah balikin lagi ke harga lama,ubah_harga,claude,kalimat_baru
+kecap manis naikin 1000 ya,ubah_harga,claude,di_luar_cakupan
+"Per besok, pasta gigi Pepsodent harganya jadi 13.500",ubah_harga,claude,pasangan_sulit
+ganti harga biskuit roma kelapa → 9.900,ubah_harga,claude,format_harga
+Hari ini udah masuk berapa duit?,cek_penjualan,claude,bahasa_gaul
+"rekap jualan seminggu ini dong, total sama jumlah transaksinya",cek_penjualan,claude,kalimat_baru
+Td pagi sampe siang ada berapa struk yang keluar?,cek_penjualan,claude,bahasa_gaul
+omset cabang 2 bulan kemarin totalnya brp ya,cek_penjualan,claude,kalimat_baru
+Kapan terakhir kali harga minyak goreng diganti?,cek_penjualan,claude,pasangan_sulit
+barang apa aja yg kejual paling banyak kemarin?,cek_penjualan,claude,pasangan_sulit
+Berapa rata-rata belanja per pembeli minggu lalu?,cek_penjualan,claude,kalimat_baru
+sales cabang 2 hari ini udah dapet berapa juta?,cek_penjualan,claude,bahasa_gaul
+Tolong tampilkan daftar perubahan harga 7 hari terakhir,cek_penjualan,claude,pasangan_sulit
+omzet hari ini lebih gede atau lebih kecil dari kemarin?,cek_penjualan,claude,pasangan_sulit
+"Kok seminggu ini toko sepi banget ya, kira-kira kenapa?",analisis_bisnis,claude,kalimat_baru
+Menurutmu barang apa yang sebaiknya aku stok lebih banyak buat lebaran nanti?,analisis_bisnis,claude,kalimat_baru
+"omzet bulan ini anjlok dibanding bulan lalu, terus aku harus ngapain biar naik lagi?",analisis_bisnis,claude,panjang
+kasih ide promo biar pembeli balik lagi dong,analisis_bisnis,claude,kalimat_baru
+"Tren penjualan beras 3 bulan terakhir gimana, naik apa turun?",analisis_bisnis,claude,pasangan_sulit
+Kenapa ya mie instan lagi kurang laku akhir-akhir ini,analisis_bisnis,claude,kalimat_baru
+Perkiraan omzet akhir bulan nanti bisa tembus 10 juta ga?,analisis_bisnis,claude,pasangan_sulit
+"aku pengen naikin keuntungan toko, enaknya mulai dari mana?",analisis_bisnis,claude,pasangan_sulit
+Cabang 1 sama cabang 2 performanya bagusan mana? jelasin alasannya dong,analisis_bisnis,claude,pasangan_sulit
+Is it worth it kalau aku jual paket sembako hemat?,analisis_bisnis,claude,bahasa_gaul
+Gimana cara nambahin produk baru ke aplikasi?,tanya_panduan,claude,kalimat_baru
+fitur export laporan ada di menu mana ya?,tanya_panduan,claude,kalimat_baru
+Cara ganti password akun owner gmn?,tanya_panduan,claude,kalimat_baru
+kalau mau ubah harga lewat aplikasi langkah-langkahnya apa aja?,tanya_panduan,claude,pasangan_sulit
+Aplikasinya bisa dipake di HP atau cuma di laptop?,tanya_panduan,claude,kalimat_baru
+"upload file csv produk kok gagal terus, formatnya harus kayak gimana?",tanya_panduan,claude,panjang
+"aku baru pertama pakai aplikasi ini, mulai dari mana ya?",tanya_panduan,claude,panjang
+gmn cara nambah akun buat karyawan kasir?,tanya_panduan,claude,kalimat_baru
+Arti status pending di riwayat harga itu apa ya?,tanya_panduan,claude,pasangan_sulit
+how to lihat grafik penjualan di dashboard?,tanya_panduan,claude,bahasa_gaul
+Harga iPhone 16 sekarang berapa ya?,di_luar_konteks,claude,pasangan_sulit
+"bot, besok cuaca di Bekasi hujan nggak?",di_luar_konteks,claude,pasangan_sulit
+Cara bikin kue nastar yang renyah gimana?,di_luar_konteks,claude,pasangan_sulit
+Tolong buatin puisi buat istri dong,di_luar_konteks,claude,kalimat_baru
+Persib menang nggak semalem?,di_luar_konteks,claude,kalimat_baru
+Kurs dollar ke rupiah hari ini berapa?,di_luar_konteks,claude,pasangan_sulit
+Rekomendasi film horor yang seru dong,di_luar_konteks,claude,pasangan_sulit
+bantuin ngerjain PR matematika anakku dong,di_luar_konteks,claude,kalimat_baru
+Jadwal sholat jumat di Jakarta jam berapa?,di_luar_konteks,claude,kalimat_baru
+cara buka toko di Shopee gimana sih?,di_luar_konteks,claude,pasangan_sulit

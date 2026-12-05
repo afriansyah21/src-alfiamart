@@ -1,26 +1,30 @@
 # Dataset Intent Chatbot Owner – SRC Alfiamart
 
-> **DATA SINTETIS – DRAF v0.1 (24 Nov 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
+> **DATA SINTETIS (diperbarui 4 Des 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
 > (Fadhillah) untuk melatih model klasifikasi intent tim AE, dan masih menunggu persetujuan Rafiq.
+>
+> Intent `tanya_panduan` hanya berfungsi sebagai penunjuk arah ke dokumen FAQ (tanpa RAG).
 
 | File | Isi |
 |---|---|
-| `intent_dataset.csv` | 780 kalimat berlabel intent dan entitas, sudah dibagi train/test |
+| `intent_dataset.csv` | 1.560 kalimat berlabel intent dan entitas, sudah dibagi train/test |
 | `build_intent_dataset.py` | Generator dataset. Menjalankannya ulang menghasilkan file yang sama persis (seed 42) |
+| `evaluasi_dataset_intent.ipynb` | Evaluasi kualitas dataset: validasi integritas, cross-validation per pola, perbandingan model, learning curve, pengaruh augmentasi, ambang *confidence*, dan challenge set |
+| `challenge_set.csv` | Kalimat uji di luar template (bukan data latih). Lihat bagian [Challenge set](#challenge-set) |
 
 ## Ringkasan
 
-Pengguna chatbot: **owner saja**. Ada 6 intent dengan 130 kalimat per intent, jadi kelasnya seimbang.
+Pengguna chatbot: **owner saja**. Ada 6 intent dengan 260 kalimat per intent, jadi kelasnya seimbang.
 
 | Intent | Train | Test | Total | Grup train/test |
 |---|---:|---:|---:|---|
-| `tanya_produk` | 103 | 27 | 130 | 22 / 6 |
-| `ubah_harga` | 105 | 25 | 130 | 21 / 5 |
-| `cek_penjualan` | 105 | 25 | 130 | 22 / 5 |
-| `analisis_bisnis` | 102 | 28 | 130 | 22 / 6 |
-| `tanya_panduan` | 104 | 26 | 130 | 32 / 8 |
-| `di_luar_konteks` | 103 | 27 | 130 | 32 / 8 |
-| **Total** | **622** | **158** | **780** | |
+| `tanya_produk` | 205 | 55 | 260 | 34 / 9 |
+| `ubah_harga` | 205 | 55 | 260 | 30 / 8 |
+| `cek_penjualan` | 205 | 55 | 260 | 34 / 9 |
+| `analisis_bisnis` | 203 | 57 | 260 | 38 / 10 |
+| `tanya_panduan` | 214 | 46 | 260 | 42 / 10 |
+| `di_luar_konteks` | 208 | 52 | 260 | 51 / 13 |
+| **Total** | **1.240** | **320** | **1.560** | |
 
 ## Intent dan rutenya
 
@@ -30,12 +34,17 @@ Pengguna chatbot: **owner saja**. Ada 6 intent dengan 130 kalimat per intent, ja
 | `ubah_harga` | **Perintah** mengubah atau membatalkan harga produk tertentu | "ganti harga gula jd 18rb", "batalin perubahan harga telur" | API back-end |
 | `cek_penjualan` | Minta **angka/fakta** penjualan dan riwayat (transaksi, perubahan harga) | "omzet hari ini brp?", "kapan terakhir harga gula diubah?" | API back-end |
 | `analisis_bisnis` | Minta **penjelasan, saran, atau prediksi** | "kenapa omzet minggu ini turun?", "prediksi penjualan minggu depan" | LLM + hasil analisis DS |
-| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | RAG FAQ/panduan |
+| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | Balasan tetap berisi link dokumen FAQ (tanpa RAG/LLM) |
 | `di_luar_konteks` | Di luar urusan toko | "harga emas hari ini?", "bikinin pantun" | Ditolak dengan sopan |
 
 Perubahan dari project plan: intent `keluhan` dihapus. Karena bot hanya dipakai owner, alur "keluhan → diteruskan ke
 owner" tidak relevan lagi. Sebagai gantinya ada `analisis_bisnis` dan `tanya_panduan`. Checklist hanya mewajibkan
 minimal 4 intent.
+
+`tanya_panduan` hanya berfungsi sebagai **penunjuk arah** (keputusan tim). Bot tidak menjawab isi panduan dan tidak
+memakai RAG atau LLM. Bot cukup membalas dengan link ke dokumen FAQ, yang terpisah dari chatbot. Intent ini tetap
+dipertahankan supaya pertanyaan seperti "cara ubah harga gimana?" tidak salah masuk ke `ubah_harga`, atau ditolak
+sebagai `di_luar_konteks`.
 
 ## Aturan pelabelan untuk kalimat yang mirip
 
@@ -83,8 +92,8 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
 
 ## Cara dataset dibuat
 
-1. Kalimat dasar ditulis manual per intent: 26–28 kalimat untuk intent yang memakai slot, 40 untuk `tanya_panduan`
-   dan `di_luar_konteks`.
+1. Kalimat dasar ditulis manual per intent, total 288 pola (38–64 per intent). Sebagian pola (`TAMBAHAN_POLA` dan `TAMBAHAN_KATEGORI` di
+   generator) sengaja ditambahkan untuk membedakan pasangan intent yang sering tertukar menurut hasil evaluasi.
 2. Slot `{produk}`, `{harga}`, `{periode}`, dan `{cabang}` diisi secara acak, sehingga entitas otomatis terlabeli.
    Harga baru dibuat dari harga dasar produk ±500–3.000.
 3. Variasi gaya chat dibuat dengan augmentasi ringan: huruf kecil, singkatan ("brp", "hrg", "yg", "gmn"),
@@ -92,6 +101,9 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
    tidak pernah diubah.
 4. Duplikat dibuang setelah kalimat dinormalisasi (huruf kecil, tanpa tanda baca).
 5. Data dibagi train/test.
+6. **Augmentasi tahap 2:** setiap pola diberi variasi tambahan sampai jumlah per intent menjadi 2 kali lipat.
+   Selain teknik di langkah 3, ditambahkan penggantian sinonim yang tidak mengubah intent ("kenapa" → "mengapa",
+   "laku" → "laris", "omzet" → "pendapatan", "ubah" → "ganti"). Variasi baru mengikuti split pola asalnya.
 
 ## Pencegahan kebocoran data
 
@@ -120,17 +132,46 @@ Untuk cross-validation di data train, gunakan `GroupKFold` dengan `groups=train.
 ## Membuat ulang dataset
 
 ```bash
-python build_intent_dataset.py                          # daftar produk contoh, seed 42
+python build_intent_dataset.py                          # daftar produk contoh, seed 42, 260 kalimat per intent
+python build_intent_dataset.py --kali 1                 # hanya 130 kalimat per intent (tanpa augmentasi tahap 2)
 python build_intent_dataset.py --produk produk_asli.csv # pakai daftar produk asli (kolom: nama, harga)
-python build_intent_dataset.py --target 200             # jumlah kalimat per intent
 ```
 
 File `--produk` bisa memakai format yang sama dengan file impor aplikasi (`frontend/public/contoh-impor.csv`).
+
+## Challenge set
+
+`challenge_set.csv` berisi kalimat uji yang **tidak berasal dari template** dan tidak pernah dipakai untuk melatih model.
+Gunanya untuk mengukur performa pada gaya bertanya yang belum pernah dilihat model.
+
+| Kolom | Isi |
+|---|---|
+| `text` | Pesan owner ke bot |
+| `intent` | Label, mengikuti aturan pelabelan di atas |
+| `penulis` | `claude` = ditulis asisten AI yang ikut menyusun template (uji ketahanan, **bukan** uji independen). `tim` = anggota tim yang tidak melihat dataset. `owner` = pesan asli owner dari tabel `chat_messages` |
+| `jenis` | `kalimat_baru`, `pasangan_sulit`, `bahasa_gaul`, `produk_baru`, `format_harga`, `panjang`, atau `di_luar_cakupan` |
+
+Saat ini berisi 60 kalimat `claude` (10 per intent). Kalimat yang sama persis dengan dataset sudah dibuang, dan kemiripan
+tertinggi dengan kalimat dataset adalah 0,79.
+
+**Menambah kalimat dari tim atau owner:**
+
+1. Penulis **tidak melihat** `intent_dataset.csv` sebelum menulis.
+2. Tambahkan baris dengan `penulis` = `tim` atau `owner`. Label ditentukan sebelum menjalankan model.
+3. Jangan mengubah kalimat atau label setelah melihat hasil model.
+4. Pesan asli owner dari `chat_messages` harus dibersihkan dari nama orang dan nomor telepon sebelum di-commit, karena repo ini publik.
+5. Jalankan ulang notebook evaluasi. Bagian 11 melaporkan akurasi per `penulis`.
 
 ## Keterbatasan
 
 - **Sintetis.** Skor model pada data uji ini kemungkinan lebih tinggi daripada saat dipakai owner sungguhan.
   Begitu ada pesan asli dari owner, misalnya saat demo, tambahkan sebagai data uji.
+- **Akurasi diukur pada data sintetis.** Pada cross-validation per `group_id`, baseline TF-IDF + Logistic Regression mendapat
+  macro-F1 0,82. Model dengan CV tertinggi (e5-base + LR dengan masking entitas) mendapat 0,93 dan akurasi split 92,2%, tetapi
+  hanya 85% di challenge set: model bergantung pada penanda `<produk>`, sehingga produk di luar daftar masking tidak dikenali.
+  Model yang direkomendasikan, TF-IDF + e5-base (teks ter-masking dan teks asli) + LR, mendapat CV 0,92, akurasi split 90,3%,
+  dan 93,3% di challenge set. Sebagian pola dan aturan masking ditambahkan berdasarkan analisis kesalahan pada data yang sama,
+  jadi skor pada pesan owner sungguhan kemungkinan lebih rendah. Rincian ada di `evaluasi_dataset_intent.ipynb`.
 - **Nama produk masih contoh**, bukan daftar produk asli toko. Ganti dengan `--produk` setelah data dari PIC tersedia.
 - **"Untung" dijawab sebagai omzet.** Database hanya menyimpan harga jual, tanpa harga modal.
 - Belum mencakup **sapaan atau terima kasih** ("halo", "makasih"). Sebaiknya ditangani aturan sederhana sebelum

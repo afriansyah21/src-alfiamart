@@ -11,8 +11,12 @@ Cara kerja:
 5. Pembagian train/test dilakukan PER group_id, bukan per baris, supaya variasi
    dari kalimat dasar yang sama tidak bocor ke train dan test sekaligus.
 
+6. Tahap 2 (--kali 2, default): variasi augmentasi ditambah sampai 2x per intent, termasuk
+   penggantian sinonim. Variasi baru mengikuti split pola asalnya.
+
 Jalankan dari folder ini:
-    python build_intent_dataset.py
+    python build_intent_dataset.py                               # 1.560 baris (260 per intent)
+    python build_intent_dataset.py --kali 1                      # 780 baris (130 per intent)
     python build_intent_dataset.py --produk daftar_produk.csv   # kolom wajib: nama, harga
 Format --produk sama dengan file impor aplikasi (frontend/public/contoh-impor.csv).
 """
@@ -184,7 +188,7 @@ TEMPLATES = {
         "Kasih insight penjualan {periode}",
         "Performa toko {periode} gimana, ada masalah nggak?",
     ],
-    # Cara memakai aplikasi / fitur (dijawab RAG FAQ & panduan)
+    # Cara memakai aplikasi / fitur (bot hanya mengarahkan ke dokumen FAQ, tanpa RAG)
     "tanya_panduan": [
         "Gimana cara impor produk dari Excel?",
         "Cara upload file CSV produk gimana?",
@@ -272,6 +276,141 @@ TEMPLATES = {
         "Kenapa HP aku cepet panas?",
     ],
 }
+
+# Pola pembeda untuk pasangan intent yang sering tertukar (hasil evaluasi: analisis_bisnis vs cek_penjualan,
+# ubah_harga vs cek_penjualan, di_luar_konteks vs tanya_panduan/tanya_produk).
+TAMBAHAN_POLA = {
+    "analisis_bisnis": [
+        "Coba analisa kenapa penjualan {produk} {periode} berubah",
+        "Bandingkan penjualan {periode} dengan periode sebelumnya, apa yang beda?",
+        "Apa yang menyebabkan omzet {cabang} turun {periode}?",
+        "Tolong evaluasi performa toko {periode}",
+        "Menurutmu produk apa yang paling potensial buat dinaikin harganya?",
+        "Faktor apa yang bikin penjualan {periode} naik?",
+        "Apakah {produk} masih layak dijual atau sebaiknya diganti?",
+        "Gimana prospek penjualan {periode_depan}?",
+        "Berikan rekomendasi stok {produk} untuk {periode_depan}",
+        "Kenapa {produk} kurang laku padahal harganya murah?",
+        "Jelaskan tren omzet {periode}",
+        "Insight apa yang bisa diambil dari penjualan {periode}?",
+        "Ada pola menarik nggak di penjualan {periode}?",
+        "Menurut data, apa yang perlu aku perbaiki di toko {periode}?",
+    ],
+    "cek_penjualan": [
+        "Berapa persen kenaikan omzet {periode} dibanding sebelumnya?",
+        "Produk terlaris {cabang} {periode} apa?",
+        "Berapa total item terjual {periode}?",
+        "Daftar produk yang terjual {periode}",
+        "Kapan harga {produk} terakhir naik?",
+        "Harga {produk} sudah berapa kali berubah {periode}?",
+        "Lihat riwayat harga {produk}",
+        "Tampilkan perubahan harga {periode}",
+        "Berapa jumlah nota {periode}?",
+        "Nota terkecil dan terbesar {periode} berapa?",
+    ],
+    "ubah_harga": [
+        "Batalkan perubahan harga {produk} tadi",
+        "Cancel update harga {produk}",
+        "Undo harga {produk}, balikin yang lama",
+        "Harga {produk} yang barusan salah, tolong kembalikan",
+        "Tolong ubah harga {produk} jadi {harga} untuk semua cabang",
+        "Harga {produk} naik jadi {harga} mulai hari ini",
+        "Revisi harga {produk} menjadi {harga}",
+        "Atur ulang harga {produk} ke {harga}",
+    ],
+    "tanya_produk": [
+        "Harga {produk} per satuan berapa?",
+        "Berapa sih harga {produk} di kasir?",
+        "Tolong sebutkan harga {produk}",
+        "Harga jual {produk} saat ini berapa rupiah?",
+        "Cek harga dan stok {produk}",
+        "{produk} ready nggak di {cabang}?",
+        "Masih ada berapa {produk} di gudang {cabang}?",
+    ],
+    "tanya_panduan": [
+        "Cara melihat grafik penjualan di aplikasi gimana?",
+        "Menu stok per cabang ada di mana?",
+        "Cara lihat riwayat perubahan harga di aplikasi",
+        "Gimana cara kirim ulang transaksi yang gagal sinkron?",
+        "Bedanya akun owner dan akun kasir apa?",
+        "Cara menambah cabang baru di aplikasi gimana?",
+    ],
+    "di_luar_konteks": [
+        "Cara daftar kartu prakerja gimana?",
+        "Gimana cara bikin SIM?",
+        "Cara mengurus KTP yang hilang",
+        "Bagaimana cara menanam cabai di pot?",
+        "Cara install windows gimana?",
+        "Berapa harga tiket kereta ke Bandung?",
+        "Harga laptop gaming terbaru berapa?",
+        "Penjualan mobil listrik di Indonesia gimana tahun ini?",
+        "Kenapa harga minyak dunia naik?",
+        "Analisis saham teknologi dong",
+        "Prediksi cuaca minggu depan gimana?",
+        "Tolong cek tagihan listrik rumahku",
+        "Bagaimana cara membuka rekening bank online?",
+        "Rekomendasi toko bangunan terdekat",
+    ],
+}
+# Kategori cara bertanya yang belum terwakili (hasil analisis kesalahan). Ditulis sebagai kategori umum,
+# bukan salinan kalimat data uji, supaya skor evaluasi tetap jujur.
+TAMBAHAN_KATEGORI = {
+    "tanya_produk": [
+        "Kasih tau dong harga {produk} berapa",
+        "Info harga {produk} terkini",
+        "Pengen tahu {produk} dijual berapa",
+        "{produk} berapaan harganya di toko kita?",
+        "Boleh minta daftar harga {produk}?",
+        "Harga {produk} yang berlaku sekarang berapa?",
+        "Tolong cek berapa harga {produk} di aplikasi",
+        "Stok sama harga {produk} gimana?",
+    ],
+    "ubah_harga": [
+        "Harga {produk} tolong dijadikan {harga}",
+        "Pasang harga {produk} {harga} ya",
+        "Harga {produk} aku mau ganti ke {harga}",
+        "Jual {produk} dengan harga {harga} mulai sekarang",
+    ],
+    "cek_penjualan": [
+        "Laporan omzet {periode} mana?",
+        "Ringkasan angka penjualan {periode}",
+        "Minta data penjualan {cabang} {periode}",
+        "Berapa pemasukan kotor {periode}?",
+        "Catatan perubahan harga {produk} ada?",
+        "Histori harga {produk} dong",
+    ],
+    "analisis_bisnis": [
+        "Kenapa {produk} jadi favorit pembeli {periode}?",
+        "Apa alasan omzet {periode} berbeda dari biasanya?",
+        "Menurutmu apa penyebab {produk} cepat habis?",
+        "Kok {cabang} bisa lebih ramai {periode}?",
+        "Apa yang bisa dipelajari dari penjualan {periode}?",
+        "Strategi harga apa yang cocok buat {produk}?",
+    ],
+    "tanya_panduan": [
+        "Fitur apa saja yang ada di aplikasi ini?",
+        "Chatbot ini fungsinya untuk apa?",
+        "Ada tutorial pakai aplikasi kasir?",
+        "Panduan lengkap aplikasi bisa dibaca di mana?",
+        "Bagaimana cara mengganti nama produk di aplikasi?",
+        "Gimana cara mengubah stok di aplikasi?",
+    ],
+    "di_luar_konteks": [
+        "Cara bikin paspor gimana?",
+        "Gimana cara daftar NPWP online?",
+        "Cara mengganti kartu ATM yang hilang",
+        "Bagaimana cara memperpanjang STNK?",
+        "Tarif ojek online ke bandara berapa?",
+        "Biaya servis AC berapa ya?",
+        "Harga sewa kos di Jogja berapa?",
+        "Kenapa anakku susah tidur?",
+        "Kenapa jalanan macet terus?",
+        "Gimana cara bikin kue bolu?",
+    ],
+}
+for _sumber in (TAMBAHAN_POLA, TAMBAHAN_KATEGORI):
+    for _intent, _tambahan in _sumber.items():
+        TEMPLATES[_intent] = TEMPLATES[_intent] + _tambahan
 
 # Singkatan gaya chat (kata baku -> pilihan singkatan)
 SINGKATAN = {
@@ -405,11 +544,44 @@ AUGMENTASI = [  # (fungsi, peluang dipakai) -- urutan penting
     (aug_tanda_baca, 0.5), (aug_typo, 0.3),
 ]
 
+# Sinonim yang tidak mengubah intent kalimat (dipakai augmentasi tahap 2, --kali > 1).
+# Sengaja tidak memuat kata yang artinya bergantung konteks, misalnya "mau" ("stok mau habis").
+SINONIM = {
+    "ubah": ["ganti", "update"], "ganti": ["ubah"], "naikin": ["naikkan"], "naikkan": ["naikin"],
+    "turunin": ["turunkan"], "turunkan": ["turunin"], "batalin": ["batalkan", "cancel"],
+    "balikin": ["kembalikan"], "kembalikan": ["balikin"], "benerin": ["perbaiki"],
+    "kenapa": ["mengapa", "kok"], "gimana": ["bagaimana"], "bagaimana": ["gimana"],
+    "tolong": ["coba", "mohon"], "cek": ["lihat", "periksa"], "lihat": ["cek"],
+    "tunjukin": ["tampilkan"], "kasih": ["beri"], "jelasin": ["jelaskan", "terangkan"],
+    "ringkasin": ["rangkum"], "laku": ["laris"], "laris": ["laku"], "rame": ["ramai"],
+    "sepi": ["lesu"], "omzet": ["pendapatan", "pemasukan"], "penjualan": ["jualan"],
+    "barang": ["produk"], "produk": ["barang"], "stok": ["persediaan"], "habis": ["kosong"],
+    "sekarang": ["saat ini"], "nggak": ["tidak", "enggak"], "aja": ["saja"],
+    "bikin": ["buat"], "nambah": ["menambah", "tambah"], "hapus": ["delete"],
+    "saran": ["masukan"], "prediksi": ["perkiraan", "proyeksi"], "perkiraan": ["prediksi"],
+    "untung": ["laba", "keuntungan"],
+}
 
-def augmentasi(t, rng, lindung):
+
+def aug_sinonim(t, rng, lindung):
+    hasil = []
+    for tok in t.split(" "):
+        depan, inti, belakang = TOKEN_RE.match(tok).groups()
+        kunci = inti.lower()
+        if kunci in SINONIM and kunci not in lindung and rng.random() < 0.6:
+            ganti = rng.choice(SINONIM[kunci])
+            inti = ganti.capitalize() if inti[:1].isupper() else ganti
+        hasil.append(depan + inti + belakang)
+    return " ".join(hasil)
+
+
+AUGMENTASI_TAHAP2 = [(aug_sinonim, 0.6)] + AUGMENTASI
+
+
+def augmentasi(t, rng, lindung, daftar=AUGMENTASI):
     for _ in range(5):  # ulangi sampai kalimat benar-benar berubah
         baru = t
-        for fungsi, peluang in AUGMENTASI:
+        for fungsi, peluang in daftar:
             if rng.random() < peluang:
                 baru = fungsi(baru, rng, lindung)
         if normalisasi(baru) != normalisasi(t):
@@ -423,7 +595,7 @@ def normalisasi(t: str) -> str:
 
 # ---------- Bangun dataset ----------
 
-def bangun(produk_list, target, seed):
+def bangun(produk_list, target, seed, kali=1):
     rng = random.Random(seed)
     baris, sudah_ada = [], set()
     for intent, daftar in TEMPLATES.items():
@@ -457,6 +629,31 @@ def bangun(produk_list, target, seed):
         gids = sorted({b["group_id"] for b in baris if b["intent"] == intent})
         rng.shuffle(gids)
         grup_test.update(gids[:max(1, round(len(gids) * TEST_RATIO))])
+
+    # Tahap 2 (--kali > 1): tambah variasi augmentasi dari pola yang sama. Memakai RNG terpisah
+    # supaya baris tahap 1 dan pembagian train/test tetap identik dengan --kali 1.
+    if kali > 1:
+        rng2 = random.Random(seed + 1)
+        tambahan = target * (kali - 1)
+        for intent, daftar in TEMPLATES.items():
+            grup = [(f"{intent}-{i + 1:02d}", tpl) for i, tpl in enumerate(daftar)]
+            jumlah, percobaan = 0, 0
+            while jumlah < tambahan and percobaan < tambahan * 30:
+                for gid, tpl in grup:
+                    if jumlah >= tambahan:
+                        break
+                    percobaan += 1
+                    teks, ent, lindung = isi_template(tpl, produk_list, rng2)
+                    teks = augmentasi(teks, rng2, lindung, AUGMENTASI_TAHAP2)
+                    kunci = normalisasi(teks)
+                    if kunci in sudah_ada:
+                        continue
+                    sudah_ada.add(kunci)
+                    baris.append({"text": teks, "intent": intent, **ent, "group_id": gid, "sumber": "augmentasi"})
+                    jumlah += 1
+            if jumlah < tambahan:
+                print(f"Peringatan: {intent} hanya mendapat {jumlah}/{tambahan} variasi unik tambahan")
+
     for i, b in enumerate(baris, 1):
         b["id"] = f"INT-{i:04d}"
         b["split"] = "test" if b["group_id"] in grup_test else "train"
@@ -489,12 +686,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--produk", help="CSV daftar produk (kolom: nama, harga)")
     ap.add_argument("--target", type=int, default=130, help="jumlah kalimat per intent")
+    ap.add_argument("--kali", type=int, default=2,
+                    help="pengali jumlah baris per intent lewat augmentasi tahap 2 (2 = default, 1 = tanpa tahap 2)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=str(HERE / "intent_dataset.csv"))
     args = ap.parse_args()
 
     produk_list = baca_produk(args.produk) if args.produk else PRODUK_CONTOH
-    baris = bangun(produk_list, args.target, args.seed)
+    baris = bangun(produk_list, args.target, args.seed, args.kali)
     periksa(baris)
 
     with open(args.out, "w", newline="", encoding="utf-8") as f:
