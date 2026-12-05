@@ -566,6 +566,30 @@ test('cancellation restores stock once and blocks later edits', async () => {
   assert.deepEqual(await branchStocks(product.id), [5, 10, 15]);
 });
 
+test('exports omit cancelled transactions by default and expose them for audit', async () => {
+  const product = await createTestProduct('export-batal');
+  const created = await call('POST', '/transactions', {
+    token: ownerToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }], { branch: 'alfiamart2' }),
+  });
+  assert.equal(created.status, 201);
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+
+  const headers = { 'X-Service-Key': process.env.SERVICE_API_KEY };
+  const regular = await call('GET', '/export/transactions', { headers });
+  assert.equal(regular.status, 200);
+  assert.ok(regular.json.data.every((row) => row.transaction_id !== created.json.data.id));
+
+  const audit = await call('GET', '/export/transactions?include_cancelled=true', { headers });
+  assert.equal(audit.status, 200);
+  const rows = audit.json.data.filter((row) => row.transaction_id === created.json.data.id);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].branch, 'alfiamart2');
+  assert.ok(rows[0].cancelled_at);
+  assert.ok(rows[0].cancelled_by);
+});
+
 let chatSessionId;
 
 test('chat owner sukses, pesan dan jawaban tersimpan, history dapat dibaca', async () => {
