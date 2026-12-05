@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { parsePrice, rupiah } from '../format.js';
+import { processProductImage } from '../utils/imageProcessor.js';
 import Modal from './Modal.jsx';
 import { useToast } from './Toast.jsx';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
 
 const LABELS = {
   name: 'Nama',
@@ -12,11 +13,14 @@ const LABELS = {
   price: 'Harga',
   stock_alfiamart1: 'Stok Alfiamart 1',
   stock_alfiamart2: 'Stok Alfiamart 2',
+  image_url: 'Gambar Produk',
+  description: 'Deskripsi Produk',
 };
 
 export default function ProductForm({ product, categories, onClose, onSaved }) {
   const editing = Boolean(product);
   const toast   = useToast();
+  const fileRef = useRef(null);
   const [form, setForm]       = useState({
     sku:              product?.sku              ?? '',
     name:             product?.name             ?? '',
@@ -25,7 +29,11 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
     price:            product ? String(product.price) : '',
     stock_alfiamart1: product?.stock_alfiamart1 !== undefined ? String(product.stock_alfiamart1) : '1',
     stock_alfiamart2: product?.stock_alfiamart2 !== undefined ? String(product.stock_alfiamart2) : '1',
+    image_url:        product?.image_url        ?? '',
+    description:      product?.description      ?? '',
   });
+  const [imgInfo, setImgInfo]   = useState('');
+  const [imgBusy, setImgBusy]   = useState(false);
   const [errors, setErrors]     = useState({});
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy]         = useState(false);
@@ -48,11 +56,29 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
     return Object.keys(e).length === 0;
   };
 
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImgBusy(true);
+    try {
+      const { dataUrl, sizeBytes } = await processProductImage(file);
+      setForm((f) => ({ ...f, image_url: dataUrl }));
+      setImgInfo(`${Math.round(sizeBytes / 1024)} KB (3x3)`);
+    } catch (err) {
+      toast.error(err.message || 'Gagal memproses gambar');
+    } finally {
+      setImgBusy(false);
+      e.target.value = '';
+    }
+  };
+
   const changes = editing
     ? Object.keys(LABELS).filter((k) => {
         if (k === 'price') return String(parsePrice(form.price)) !== String(product.price);
         if (k === 'stock_alfiamart1') return String(Number(form.stock_alfiamart1)) !== String(product.stock_alfiamart1 ?? 1);
         if (k === 'stock_alfiamart2') return String(Number(form.stock_alfiamart2)) !== String(product.stock_alfiamart2 ?? 1);
+        if (k === 'image_url') return (form.image_url || '') !== (product.image_url || '');
+        if (k === 'description') return form.description.trim() !== (product.description || '');
         return String(form[k].trim()) !== String(product[k]);
       })
     : [];
@@ -71,6 +97,8 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
         stock_alfiamart1: s1,
         stock_alfiamart2: s2,
         stock:            totalStock,
+        image_url:        form.image_url || null,
+        description:      form.description.trim() || null,
         // Jika total stok > 0 saat edit, aktifkan kembali produk
         ...(editing && totalStock > 0 && !product.is_active ? { is_active: true } : {})
       };
@@ -113,11 +141,25 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
               <li key={k} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <span className="text-sm font-semibold">{LABELS[k]}</span>
                 <span className="flex items-center gap-2 text-sm">
-                  <span className="text-[#5F6670] line-through">{show(k, product[k])}</span>
-                  <ArrowRight size={14} className="text-[#5F6670]" />
-                  {k === 'price'
-                    ? <span className="price-tag text-lg">{show(k, parsePrice(form.price))}</span>
-                    : <strong>{String(form[k]).trim()}</strong>}
+                  {k === 'image_url' ? (
+                    <>
+                      {product[k]
+                        ? <img src={product[k]} alt="Lama" className="h-9 w-9 rounded object-cover border border-[#E2E8F0]" />
+                        : <span className="text-xs text-[#94A3B8]">Kosong</span>}
+                      <ArrowRight size={14} className="text-[#5F6670]" />
+                      {form[k]
+                        ? <img src={form[k]} alt="Baru" className="h-9 w-9 rounded object-cover border border-[#E2E8F0]" />
+                        : <span className="text-xs text-[#DC2626]">Dihapus</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[#5F6670] line-through">{show(k, product[k])}</span>
+                      <ArrowRight size={14} className="text-[#5F6670]" />
+                      {k === 'price'
+                        ? <span className="price-tag text-lg">{show(k, parsePrice(form.price))}</span>
+                        : <strong>{String(form[k]).trim()}</strong>}
+                    </>
+                  )}
                 </span>
               </li>
             ))}
@@ -134,6 +176,54 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
       ) : (
         /* ── Form isi data ── */
         <form onSubmit={submit} className="space-y-4" noValidate>
+          {/* Upload / Edit Gambar Produk 3x3 (maks 150 KB) */}
+          <div>
+            <span className="label">Gambar Produk (3x3, maks. 150 KB)</span>
+            <div className="mt-1 flex items-center gap-4">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#F8FAFC]">
+                {form.image_url ? (
+                  <img src={form.image_url} alt="Pratinjau produk" className="h-full w-full object-cover" />
+                ) : (
+                  <ImagePlus size={22} className="text-[#94A3B8]" />
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleImageChange}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={imgBusy}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <ImagePlus size={14} />
+                    <span>{imgBusy ? 'Memproses…' : form.image_url ? 'Edit Gambar' : 'Tambah Gambar'}</span>
+                  </button>
+                  {form.image_url && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm text-[#DC2626] hover:bg-[#FEF2F2]"
+                      onClick={() => { setForm((f) => ({ ...f, image_url: '' })); setImgInfo(''); }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                </div>
+                <p className="hint text-[11px]">
+                  {imgInfo
+                    ? `Ukuran hasil: ${imgInfo}`
+                    : 'Otomatis crop 3x3 (tanpa stretch) & kompres ke ≤ 150 KB.'}
+                </p>
+              </div>
+            </div>
+          </div>
           <div>
             <label htmlFor="sku" className="label">SKU (kode produk)</label>
             <input id="sku" className="field" value={form.sku} onChange={set('sku')} disabled={editing} autoFocus={!editing} />
@@ -143,6 +233,17 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             <label htmlFor="pname" className="label">Nama produk</label>
             <input id="pname" className="field" value={form.name} onChange={set('name')} autoFocus={editing} />
             {errors.name && <p className="error-text mt-1">{errors.name}</p>}
+          </div>
+          <div>
+            <label htmlFor="description" className="label">Deskripsi produk (opsional)</label>
+            <textarea
+              id="description"
+              rows={2}
+              className="field py-2 text-sm"
+              value={form.description}
+              onChange={set('description')}
+              placeholder="Contoh: Beras pulen kualitas premium kemasan 5 kg..."
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

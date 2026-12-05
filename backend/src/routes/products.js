@@ -7,7 +7,7 @@ import {
   productCreateSchema, productUpdateSchema, productListQuery, idParam, historyIdParam, importSchema, importRowSchema,
 } from '../schemas.js';
 
-const FIELDS = 'id, sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, created_at, updated_at';
+const FIELDS = 'id, sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description, is_active, created_at, updated_at';
 
 async function searchProducts({ q, category, page, limit }, { onlyActive }) {
   const where = [];
@@ -69,9 +69,9 @@ router.post('/', requireRole('owner'), validate(productCreateSchema), async (req
       const s2 = p.stock_alfiamart2;
       const totalStock = s1 + s2;
       const { rows } = await c.query(
-        `INSERT INTO products (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${FIELDS}`,
-        [p.sku, p.name, p.category, p.unit, p.price, totalStock, s1, s2]);
+        `INSERT INTO products (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${FIELDS}`,
+        [p.sku, p.name, p.category, p.unit, p.price, totalStock, s1, s2, p.image_url || null, p.description || null]);
       await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1, NULL, $2, $3, 'manual')`,
         [rows[0].id, p.price, req.user.id]);
       return rows[0];
@@ -105,9 +105,9 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       }
       const { rows } = await c.query(
         `UPDATE products 
-         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, is_active=$9, updated_at=now() 
+         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9, description=$10, is_active=$11, updated_at=now() 
          WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.is_active]);
+        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);
