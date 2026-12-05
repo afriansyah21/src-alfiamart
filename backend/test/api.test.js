@@ -590,6 +590,45 @@ test('exports omit cancelled transactions by default and expose them for audit',
   assert.ok(rows[0].cancelled_by);
 });
 
+test('owner batch accepts per-transaction branches while cashier batch ignores spoofed branches', async () => {
+  const product = await createTestProduct('batch-cabang', 5, 5);
+  const ownerClientIds = [randomUUID(), randomUUID()];
+  const ownerBatch = await call('POST', '/transactions/batch', {
+    token: ownerToken,
+    body: {
+      transactions: ownerClientIds.map((client_id, index) => transactionPayload(
+        [{ product_id: product.id, qty: 1 }],
+        { client_id, branch: index === 0 ? 'alfiamart1' : 'alfiamart2' }
+      )),
+    },
+  });
+  assert.deepEqual(ownerBatch.json.data.summary, { synced: 2, duplicate: 0, failed: 0 });
+  const ownerBranches = await pool.query(
+    'SELECT client_id, branch FROM transactions WHERE client_id = ANY($1::uuid[])',
+    [ownerClientIds]
+  );
+  const branchesById = new Map(ownerBranches.rows.map((row) => [row.client_id, row.branch]));
+  assert.deepEqual(
+    ownerClientIds.map((clientId) => branchesById.get(clientId)),
+    ['alfiamart1', 'alfiamart2']
+  );
+
+  const cashierClientId = randomUUID();
+  const cashierBatch = await call('POST', '/transactions/batch', {
+    token: kasirToken,
+    body: {
+      transactions: [transactionPayload(
+        [{ product_id: product.id, qty: 1 }],
+        { client_id: cashierClientId, branch: 'alfiamart2' }
+      )],
+    },
+  });
+  assert.deepEqual(cashierBatch.json.data.summary, { synced: 1, duplicate: 0, failed: 0 });
+  const cashierBranch = await pool.query('SELECT branch FROM transactions WHERE client_id = $1', [cashierClientId]);
+  assert.equal(cashierBranch.rows[0].branch, 'alfiamart1');
+  assert.deepEqual(await branchStocks(product.id), [3, 4, 7]);
+});
+
 let chatSessionId;
 
 test('chat owner sukses, pesan dan jawaban tersimpan, history dapat dibaca', async () => {
