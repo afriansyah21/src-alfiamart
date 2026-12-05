@@ -9,7 +9,8 @@
 |---|---|
 | `intent_dataset.csv` | 1.560 kalimat berlabel intent dan entitas, sudah dibagi train/test |
 | `build_intent_dataset.py` | Generator dataset. Menjalankannya ulang menghasilkan file yang sama persis (seed 42) |
-| `evaluasi_dataset_intent.ipynb` | Evaluasi kualitas dataset: validasi integritas, cross-validation per pola, perbandingan model, learning curve, pengaruh augmentasi, dan ambang *confidence* |
+| `evaluasi_dataset_intent.ipynb` | Evaluasi kualitas dataset: validasi integritas, cross-validation per pola, perbandingan model, learning curve, pengaruh augmentasi, ambang *confidence*, dan challenge set |
+| `challenge_set.csv` | Kalimat uji di luar template (bukan data latih). Lihat bagian [Challenge set](#challenge-set) |
 
 ## Ringkasan
 
@@ -138,14 +139,38 @@ python build_intent_dataset.py --produk produk_asli.csv # pakai daftar produk as
 
 File `--produk` bisa memakai format yang sama dengan file impor aplikasi (`frontend/public/contoh-impor.csv`).
 
+## Challenge set
+
+`challenge_set.csv` berisi kalimat uji yang **tidak berasal dari template** dan tidak pernah dipakai untuk melatih model.
+Gunanya untuk mengukur performa pada gaya bertanya yang belum pernah dilihat model.
+
+| Kolom | Isi |
+|---|---|
+| `text` | Pesan owner ke bot |
+| `intent` | Label, mengikuti aturan pelabelan di atas |
+| `penulis` | `claude` = ditulis asisten AI yang ikut menyusun template (uji ketahanan, **bukan** uji independen). `tim` = anggota tim yang tidak melihat dataset. `owner` = pesan asli owner dari tabel `chat_messages` |
+| `jenis` | `kalimat_baru`, `pasangan_sulit`, `bahasa_gaul`, `produk_baru`, `format_harga`, `panjang`, atau `di_luar_cakupan` |
+
+Saat ini berisi 60 kalimat `claude` (10 per intent). Kalimat yang sama persis dengan dataset sudah dibuang, dan kemiripan
+tertinggi dengan kalimat dataset adalah 0,79.
+
+**Menambah kalimat dari tim atau owner:**
+
+1. Penulis **tidak melihat** `intent_dataset.csv` sebelum menulis.
+2. Tambahkan baris dengan `penulis` = `tim` atau `owner`. Label ditentukan sebelum menjalankan model.
+3. Jangan mengubah kalimat atau label setelah melihat hasil model.
+4. Pesan asli owner dari `chat_messages` harus dibersihkan dari nama orang dan nomor telepon sebelum di-commit, karena repo ini publik.
+5. Jalankan ulang notebook evaluasi. Bagian 11 melaporkan akurasi per `penulis`.
+
 ## Keterbatasan
 
 - **Sintetis.** Skor model pada data uji ini kemungkinan lebih tinggi daripada saat dipakai owner sungguhan.
   Begitu ada pesan asli dari owner, misalnya saat demo, tambahkan sebagai data uji.
 - **Akurasi diukur pada data sintetis.** Pada cross-validation per `group_id`, baseline TF-IDF + Logistic Regression mendapat
-  macro-F1 0,82, sedangkan model terbaik (e5-base + LR dengan masking entitas) mendapat 0,93, dengan akurasi 92,2% pada split
-  train/test bawaan. Masking membedakan periode lampau (`<periode>`) dan masa depan (`<periode_depan>`) serta mengenali bentuk
-  singkatan seperti "bln kmrn". Sebagian pola dan aturan masking ditambahkan berdasarkan analisis kesalahan pada data yang sama,
+  macro-F1 0,82. Model dengan CV tertinggi (e5-base + LR dengan masking entitas) mendapat 0,93 dan akurasi split 92,2%, tetapi
+  hanya 85% di challenge set: model bergantung pada penanda `<produk>`, sehingga produk di luar daftar masking tidak dikenali.
+  Model yang direkomendasikan, TF-IDF + e5-base (teks ter-masking dan teks asli) + LR, mendapat CV 0,92, akurasi split 90,3%,
+  dan 93,3% di challenge set. Sebagian pola dan aturan masking ditambahkan berdasarkan analisis kesalahan pada data yang sama,
   jadi skor pada pesan owner sungguhan kemungkinan lebih rendah. Rincian ada di `evaluasi_dataset_intent.ipynb`.
 - **Nama produk masih contoh**, bukan daftar produk asli toko. Ganti dengan `--produk` setelah data dari PIC tersedia.
 - **"Untung" dijawab sebagai omzet.** Database hanya menyimpan harga jual, tanpa harga modal.
