@@ -188,7 +188,13 @@ export default function Kasir() {
   };
 
   const needle   = q.trim().toLowerCase();
-  const filtered = needle ? products.filter((p) => p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)) : products;
+  const filtered = (needle ? products.filter((p) => p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)) : products)
+    .slice()
+    .sort((a, b) => {
+      const aOut = getAvailableStock(a) <= 0 ? 1 : 0;
+      const bOut = getAvailableStock(b) <= 0 ? 1 : 0;
+      return aOut - bOut;
+    });
   const shown    = filtered.slice(0, SHOW_MAX);
 
   return (
