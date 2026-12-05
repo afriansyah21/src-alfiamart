@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS products (
   name        TEXT NOT NULL,
   category    TEXT NOT NULL DEFAULT 'Lainnya',
   unit        TEXT NOT NULL DEFAULT 'pcs',
+  image_url   TEXT,
+  description TEXT,
   price       INTEGER NOT NULL CHECK (price >= 0),          -- rupiah, tanpa desimal
   is_active   BOOLEAN NOT NULL DEFAULT TRUE,                -- false = tidak tampil di kasir/katalog
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -77,6 +79,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (lower(username));
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_alfiamart1 INTEGER NOT NULL DEFAULT 0 CHECK (stock_alfiamart1 >= 0);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_alfiamart2 INTEGER NOT NULL DEFAULT 0 CHECK (stock_alfiamart2 >= 0);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE products ALTER COLUMN description DROP NOT NULL;
 
 -- Riwayat percakapan owner dan jawaban AI
 CREATE TABLE IF NOT EXISTS chat_sessions (

@@ -96,6 +96,8 @@ test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async ()
   const r = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Beras 5 kg', category: 'Sembako', price: 68000 } });
   assert.equal(r.status, 201);
   beras = r.json.data;
+  assert.equal(beras.image_url, null);
+  assert.equal(beras.description, null);
   const dup = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Lain', price: 1000 } });
   assert.equal(dup.status, 409);
   assert.equal(dup.json.error.code, 'SKU_EXISTS');
