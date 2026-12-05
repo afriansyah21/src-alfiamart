@@ -3,13 +3,12 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../src/db.js';
 
-// Akun kasir cabang login dengan username; cabang ditentukan dari username-nya.
-// Akun tanpa username (mis. kasir@example.com) dianggap cabang Alfiamart 1.
+// Cabang kasir dicatat eksplisit; pemetaan username hanya dipakai untuk migrasi akun lama.
 const users = [
-  { name: 'Owner Contoh', email: 'owner@example.com', role: 'owner' },
-  { name: 'Kasir Contoh', email: 'kasir@example.com', role: 'kasir' },
-  { name: 'Kasir Alfiamart 1', username: 'alfiamartsatu', role: 'kasir' },
-  { name: 'Kasir Alfiamart 2', username: 'alfiamartdua', role: 'kasir' },
+  { name: 'Owner Contoh', email: 'owner@example.com', role: 'owner', branch: null },
+  { name: 'Kasir Contoh', email: 'kasir@example.com', role: 'kasir', branch: 'alfiamart1' },
+  { name: 'Kasir Alfiamart 1', username: 'alfiamartsatu', role: 'kasir', branch: 'alfiamart1' },
+  { name: 'Kasir Alfiamart 2', username: 'alfiamartdua', role: 'kasir', branch: 'alfiamart2' },
 ];
 const PASSWORD = 'password123'; // hanya untuk lingkungan pengembangan
 const STOK_AWAL_PER_CABANG = 10;
@@ -31,8 +30,8 @@ const hash = await bcrypt.hash(PASSWORD, 10);
 for (const u of users) {
   // Tanpa target konflik: melewati akun yang email ATAU username-nya sudah terdaftar
   await pool.query(
-    'INSERT INTO users (name, username, email, password_hash, role) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
-    [u.name, u.username ?? null, u.email ?? null, hash, u.role]);
+    'INSERT INTO users (name, username, email, password_hash, role, branch) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
+    [u.name, u.username ?? null, u.email ?? null, hash, u.role, u.branch]);
 }
 for (const [sku, name, category, unit, price] of products) {
   const { rows } = await pool.query(

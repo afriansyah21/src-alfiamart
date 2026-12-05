@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('owner', 'kasir')),
+  branch        TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -45,10 +46,13 @@ CREATE TABLE IF NOT EXISTS transactions (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   client_id       UUID NOT NULL UNIQUE,
   cashier_id      UUID NOT NULL REFERENCES users(id),
+  branch          TEXT,
   payment_method  TEXT NOT NULL CHECK (payment_method IN ('tunai', 'qris', 'transfer')),
   total           INTEGER NOT NULL CHECK (total >= 0),
   occurred_at     TIMESTAMPTZ NOT NULL,                     -- waktu transaksi di perangkat kasir
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()        -- waktu diterima server (sinkron)
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),       -- waktu diterima server (sinkron)
+  cancelled_at    TIMESTAMPTZ,
+  cancelled_by    UUID REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_transactions_occurred ON transactions (occurred_at DESC);
 
@@ -72,7 +76,47 @@ CREATE INDEX IF NOT EXISTS idx_items_transaction ON transaction_items (transacti
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
 ALTER TABLE users ALTER COLUMN username DROP NOT NULL;
 ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS branch TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (lower(username));
+
+-- Backfill existing cashiers from their legacy username convention.
+UPDATE users
+SET branch = CASE
+  WHEN lower(coalesce(username, '')) = 'alfiamartdua' THEN 'alfiamart2'
+  ELSE 'alfiamart1'
+END
+WHERE role = 'kasir' AND branch IS NULL;
+
+DO $$
+BEGIN
+  ALTER TABLE users ADD CONSTRAINT users_branch_role_check CHECK (
+    (role = 'owner' AND branch IS NULL)
+    OR (role = 'kasir' AND branch IN ('alfiamart1', 'alfiamart2'))
+  );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS branch TEXT;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS cancelled_by UUID REFERENCES users(id);
+
+UPDATE transactions t
+SET branch = COALESCE(
+  u.branch,
+  CASE WHEN lower(coalesce(u.username, '')) = 'alfiamartdua' THEN 'alfiamart2' ELSE 'alfiamart1' END
+)
+FROM users u
+WHERE t.cashier_id = u.id AND t.branch IS NULL;
+
+ALTER TABLE transactions ALTER COLUMN branch SET NOT NULL;
+DO $$
+BEGIN
+  ALTER TABLE transactions ADD CONSTRAINT transactions_branch_check
+    CHECK (branch IN ('alfiamart1', 'alfiamart2'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_transactions_branch_occurred
+  ON transactions (branch, occurred_at DESC);
 
 -- Stok per cabang. `stock` = stock_alfiamart1 + stock_alfiamart2, dijaga oleh backend.
 -- Produk yang baru masuk lewat impor CSV mulai dari stok 0.

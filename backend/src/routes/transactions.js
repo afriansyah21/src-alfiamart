@@ -9,7 +9,7 @@ const MAX_TOTAL = 2_000_000_000; // batas INTEGER PostgreSQL
 
 async function loadTransaction(clientOrPool, where, param) {
   const t = (await clientOrPool.query(
-    `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at, t.cashier_id, u.name AS cashier_name
+    `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at, t.cashier_id, t.branch, u.name AS cashier_name
      FROM transactions t JOIN users u ON u.id = t.cashier_id WHERE ${where}`, [param])).rows[0];
   if (!t) return null;
   t.items = (await clientOrPool.query(
@@ -24,13 +24,15 @@ export async function createTransaction(payload, user) {
     const existing = await loadTransaction(c, 't.client_id = $1', payload.client_id);
     if (existing) return { duplicate: true, transaction: existing };
 
+    const branch = user?.role === 'owner' ? (payload.branch || 'alfiamart1') : user?.branch;
+    if (!['alfiamart1', 'alfiamart2'].includes(branch)) throw badRequest('Cabang transaksi tidak valid');
     const ids = [...new Set(payload.items.map((i) => i.product_id))];
     const { rows: products } = await c.query(
       'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2 FROM products WHERE id = ANY($1::uuid[]) FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((p) => [p.id, p]));
-    const isCabang2 = user?.username === 'alfiamartdua';
+    const isCabang2 = branch === 'alfiamart2';
 
     const lines = payload.items.map((item) => {
       const p = byId.get(item.product_id);
@@ -46,9 +48,9 @@ export async function createTransaction(payload, user) {
     if (total > MAX_TOTAL) throw badRequest('Total transaksi melebihi batas yang diizinkan');
 
     const ins = await c.query(
-      `INSERT INTO transactions (client_id, cashier_id, payment_method, total, occurred_at)
-       VALUES ($1,$2,$3,$4,$5) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
-      [payload.client_id, user.id, payload.payment_method, total, payload.occurred_at]);
+      `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
+      [payload.client_id, user.id, branch, payload.payment_method, total, payload.occurred_at]);
     if (!ins.rows[0]) { // dikirim bersamaan dari dua permintaan: anggap duplikat
       return { duplicate: true, transaction: await loadTransaction(c, 't.client_id = $1', payload.client_id) };
     }
@@ -58,11 +60,10 @@ export async function createTransaction(payload, user) {
         [ins.rows[0].id, l.product_id, l.name, l.unit_price, l.qty, l.subtotal]);
 
       // Pengurangan stok otomatis saat transaksi berhasil disimpan
-      // Jika kasir adalah alfiamartsatu, kurangi stock_alfiamart1
-      // Jika kasir adalah alfiamartdua, kurangi stock_alfiamart2
+      // Kurangi stok pada cabang transaksi.
       // Update juga total stock = stock_alfiamart1 + stock_alfiamart2
       // Jika total stok habis (<= 0), otomatis set is_active = FALSE
-      if (user?.username === 'alfiamartdua') {
+      if (isCabang2) {
         await c.query(
           `UPDATE products 
            SET stock_alfiamart2 = GREATEST(0, stock_alfiamart2 - $2),

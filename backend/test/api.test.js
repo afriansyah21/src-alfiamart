@@ -28,7 +28,7 @@ before(async () => {
   await pool.query(fs.readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
   await pool.query('TRUNCATE chat_messages, chat_sessions, transaction_items, transactions, price_history, products, users RESTART IDENTITY CASCADE');
   const hash = await bcrypt.hash('rahasia123', 4);
-  await pool.query(`INSERT INTO users (name,email,password_hash,role) VALUES ('Owner','owner@t.id',$1,'owner'),('Kasir','kasir@t.id',$1,'kasir'),('Owner 2','owner2@t.id',$1,'owner')`, [hash]);
+  await pool.query(`INSERT INTO users (name,email,password_hash,role,branch) VALUES ('Owner','owner@t.id',$1,'owner',NULL),('Kasir','kasir@t.id',$1,'kasir','alfiamart1'),('Owner 2','owner2@t.id',$1,'owner',NULL)`, [hash]);
   askAiChatMock = async (body) => ({
       status: 'ok',
       data: {
@@ -67,6 +67,80 @@ before(async () => {
   secondOwnerToken = (await call('POST', '/auth/login', { body: { username: 'owner2@t.id', password: 'rahasia123' } })).json.data.token;
 });
 after(async () => { server.close(); await pool.end(); });
+
+test('auth returns assigned branch for cashiers and null for owners', async () => {
+  const ownerLogin = await call('POST', '/auth/login', {
+    body: { username: 'owner@t.id', password: 'rahasia123' },
+  });
+  assert.equal(ownerLogin.json.data.user.branch, null);
+  const ownerMe = await call('GET', '/auth/me', { token: ownerToken });
+  assert.equal(ownerMe.json.data.branch, null);
+
+  const cashierLogin = await call('POST', '/auth/login', {
+    body: { username: 'kasir@t.id', password: 'rahasia123' },
+  });
+  assert.equal(cashierLogin.json.data.user.branch, 'alfiamart1');
+  const cashierMe = await call('GET', '/auth/me', { token: cashierLogin.json.data.token });
+  assert.equal(cashierMe.json.data.branch, 'alfiamart1');
+});
+
+test('schema rerun backfills legacy account and transaction branches', async () => {
+  const branchColumn = await pool.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'branch'`
+  );
+  if (branchColumn.rows.length === 0) {
+    assert.fail('schema should add users.branch before legacy branch backfill can be tested');
+  }
+
+  const hash = await bcrypt.hash('rahasia123', 4);
+  const { rows: [legacyCashier] } = await pool.query(
+    `INSERT INTO users (name, username, email, password_hash, role, branch)
+     VALUES ('Kasir Cabang 2 Lama', 'alfiamartdua', NULL, $1, 'kasir', 'alfiamart2')
+     RETURNING id`,
+    [hash]
+  );
+  const { rows: [legacyTransaction] } = await pool.query(
+    `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at)
+     VALUES ($1, $2, 'alfiamart2', 'tunai', 0, now()) RETURNING id`,
+    [randomUUID(), legacyCashier.id]
+  );
+
+  await pool.query('ALTER TABLE users ALTER COLUMN branch DROP NOT NULL');
+  await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_branch_role_check');
+  await pool.query('ALTER TABLE transactions ALTER COLUMN branch DROP NOT NULL');
+  await pool.query('ALTER TABLE transactions DROP CONSTRAINT IF EXISTS transactions_branch_check');
+  await pool.query("UPDATE users SET branch = NULL WHERE email = 'kasir@t.id'");
+  await pool.query('UPDATE users SET branch = NULL WHERE id = $1', [legacyCashier.id]);
+  await pool.query('UPDATE transactions SET branch = NULL WHERE id = $1', [legacyTransaction.id]);
+
+  const schema = fs.readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8');
+  await pool.query(schema);
+
+  const branch1 = await pool.query("SELECT branch FROM users WHERE email = 'kasir@t.id'");
+  const branch2 = await pool.query('SELECT branch FROM users WHERE id = $1', [legacyCashier.id]);
+  const transactionBranch = await pool.query(
+    'SELECT branch FROM transactions WHERE id = $1',
+    [legacyTransaction.id]
+  );
+  assert.equal(branch1.rows[0].branch, 'alfiamart1');
+  assert.equal(branch2.rows[0].branch, 'alfiamart2');
+  assert.equal(transactionBranch.rows[0].branch, 'alfiamart2');
+
+  await pool.query(schema);
+  const branchAfterRerun = await pool.query(
+    'SELECT branch FROM transactions WHERE id = $1',
+    [legacyTransaction.id]
+  );
+  assert.equal(branchAfterRerun.rows[0].branch, 'alfiamart2');
+  const branch2Login = await call('POST', '/auth/login', {
+    body: { username: 'alfiamartdua', password: 'rahasia123' },
+  });
+  assert.equal(branch2Login.json.data.user.branch, 'alfiamart2');
+
+  await pool.query('DELETE FROM transactions WHERE id = $1', [legacyTransaction.id]);
+  await pool.query('DELETE FROM users WHERE id = $1', [legacyCashier.id]);
+});
 
 test('login gagal dengan kata sandi salah', async () => {
   const r = await call('POST', '/auth/login', { body: { username: 'owner@t.id', password: 'salah' } });
@@ -159,6 +233,7 @@ test('transaksi: total dihitung server, harga snapshot tersimpan', async () => {
     items: [{ product_id: minyak.id, qty: 2 }, { product_id: bras.id, qty: 1, unit_price: 70000 }],
   } });
   assert.equal(r.status, 201);
+  assert.equal(r.json.data.branch, 'alfiamart1');
   assert.equal(r.json.data.total, 2 * 18000 + 70000);
   assert.equal(r.json.data.items.length, 2);
 });
@@ -238,7 +313,7 @@ test('waktu transaksi: toleransi jam perangkat 5 menit, masa depan ditolak', asy
 
 test('stok cabang: berkurang sesuai cabang kasir, stok kurang ditolak, habis = nonaktif', async () => {
   const hash = await bcrypt.hash('rahasia123', 4);
-  await pool.query(`INSERT INTO users (name,username,password_hash,role) VALUES ('Kasir 2','alfiamartdua',$1,'kasir')`, [hash]);
+  await pool.query(`INSERT INTO users (name,username,password_hash,role,branch) VALUES ('Kasir 2','alfiamartdua',$1,'kasir','alfiamart2')`, [hash]);
   const login = await call('POST', '/auth/login', { body: { username: 'AlfiamartDua', password: 'rahasia123' } });
   assert.equal(login.status, 200);
   const cabang2Token = login.json.data.token;
