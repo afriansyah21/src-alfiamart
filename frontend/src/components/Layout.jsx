@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles } from 'lucide-react';
+import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles, History } from 'lucide-react';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -54,6 +54,10 @@ export default function Layout() {
                   <ShoppingCart size={17} />
                   <span>Kasir POS</span>
                 </NavLink>
+                <NavLink to="/riwayat-transaksi" className={desktopNavClass}>
+                  <History size={17} />
+                  <span>Riwayat Transaksi</span>
+                </NavLink>
               </>
             ) : (
               <>
@@ -64,6 +68,10 @@ export default function Layout() {
                 <NavLink to="/stok-cabang" className={desktopNavClass}>
                   <Boxes size={17} />
                   <span>Ketersediaan Stok</span>
+                </NavLink>
+                <NavLink to="/riwayat-transaksi" className={desktopNavClass}>
+                  <History size={17} />
+                  <span>Riwayat Transaksi</span>
                 </NavLink>
               </>
             )}
