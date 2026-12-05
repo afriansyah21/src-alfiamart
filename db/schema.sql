@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS products (
   description TEXT,
   price       INTEGER NOT NULL CHECK (price >= 0),          -- rupiah, tanpa desimal
   is_active   BOOLEAN NOT NULL DEFAULT TRUE,                -- false = tidak tampil di kasir/katalog
+  auto_disabled_by_stock BOOLEAN NOT NULL DEFAULT FALSE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -125,6 +126,7 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_alfiamart2 INTEGER NOT NULL 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS auto_disabled_by_stock BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE products ALTER COLUMN description DROP NOT NULL;
 
 -- Riwayat percakapan owner dan jawaban AI

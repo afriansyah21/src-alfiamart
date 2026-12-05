@@ -566,6 +566,47 @@ test('cancellation restores stock once and blocks later edits', async () => {
   assert.deepEqual(await branchStocks(product.id), [5, 10, 15]);
 });
 
+test('cancellation reactivates a product disabled by its last sale', async () => {
+  const product = await createTestProduct('cancel-stok-terakhir', 1, 0);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(created.status, 201);
+  const soldOut = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.equal(soldOut.json.data.is_active, false);
+
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+  const restored = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.deepEqual(
+    [restored.json.data.stock_alfiamart1, restored.json.data.stock_alfiamart2, restored.json.data.is_active],
+    [1, 0, true]
+  );
+});
+
+test('cancellation does not reactivate a product manually disabled by owner', async () => {
+  const product = await createTestProduct('cancel-nonaktif-manual', 1, 0);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(created.status, 201);
+  const disabled = await call('PATCH', `/products/${product.id}`, {
+    token: ownerToken,
+    body: { is_active: false },
+  });
+  assert.equal(disabled.status, 200);
+
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+  const restored = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.deepEqual(
+    [restored.json.data.stock_alfiamart1, restored.json.data.stock_alfiamart2, restored.json.data.is_active],
+    [1, 0, false]
+  );
+});
+
 test('exports omit cancelled transactions by default and expose them for audit', async () => {
   const product = await createTestProduct('export-batal');
   const created = await call('POST', '/transactions', {

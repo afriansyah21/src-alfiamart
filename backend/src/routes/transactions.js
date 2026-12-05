@@ -26,23 +26,31 @@ async function loadTransaction(clientOrPool, where, param) {
   return t;
 }
 
-async function setBranchStock(client, product, branch, nextBranchStock) {
+async function setBranchStock(client, product, branch, nextBranchStock, { restoreSellability = false } = {}) {
   if (nextBranchStock < 0) {
     throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi`);
   }
   const stock1 = branch === 'alfiamart1' ? nextBranchStock : product.stock_alfiamart1;
   const stock2 = branch === 'alfiamart2' ? nextBranchStock : product.stock_alfiamart2;
   const total = stock1 + stock2;
+  const depleted = total <= 0;
+  const reactivate = restoreSellability && product.auto_disabled_by_stock && !depleted;
+  const isActive = depleted ? false : reactivate ? true : product.is_active;
+  const autoDisabledByStock = depleted
+    ? product.auto_disabled_by_stock || product.is_active
+    : reactivate ? false : product.auto_disabled_by_stock;
   await client.query(
     `UPDATE products
      SET stock_alfiamart1 = $2, stock_alfiamart2 = $3, stock = $4,
-         is_active = CASE WHEN $4 <= 0 THEN FALSE ELSE is_active END,
+         is_active = $5, auto_disabled_by_stock = $6,
          updated_at = now()
      WHERE id = $1`,
-    [product.id, stock1, stock2, total]
+    [product.id, stock1, stock2, total, isActive, autoDisabledByStock]
   );
   product.stock_alfiamart1 = stock1;
   product.stock_alfiamart2 = stock2;
+  product.is_active = isActive;
+  product.auto_disabled_by_stock = autoDisabledByStock;
 }
 
 function assertCanReadDuplicate(transaction, user, branch) {
@@ -64,7 +72,7 @@ export async function createTransaction(payload, user) {
 
     const ids = [...new Set(payload.items.map((item) => item.product_id))].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2 FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -137,7 +145,7 @@ async function editTransaction(id, payload) {
     }
     const ids = [...new Set([...oldQuantities.keys(), ...newQuantities.keys()])].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2 FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -180,7 +188,7 @@ async function editTransaction(id, payload) {
       const nextStock = product[branchStock] +
         (oldQuantities.get(productId) || 0) -
         (newQuantities.get(productId) || 0);
-      await setBranchStock(c, product, transaction.branch, nextStock);
+      await setBranchStock(c, product, transaction.branch, nextStock, { restoreSellability: true });
     }
     await c.query(
       'UPDATE transactions SET payment_method = $2, total = $3, occurred_at = $4 WHERE id = $1',
@@ -203,7 +211,7 @@ async function cancelTransaction(id, ownerId) {
     }
     const ids = [...quantities.keys()].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, stock_alfiamart1, stock_alfiamart2 FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -211,7 +219,7 @@ async function cancelTransaction(id, ownerId) {
     for (const [productId, qty] of quantities) {
       const product = byId.get(productId);
       if (!product) throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
-      await setBranchStock(c, product, transaction.branch, product[branchStock] + qty);
+      await setBranchStock(c, product, transaction.branch, product[branchStock] + qty, { restoreSellability: true });
     }
     await c.query(
       'UPDATE transactions SET cancelled_at = now(), cancelled_by = $2 WHERE id = $1',
