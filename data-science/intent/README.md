@@ -17,13 +17,13 @@ Pengguna chatbot: **owner saja**. Ada 6 intent dengan 260 kalimat per intent, ja
 
 | Intent | Train | Test | Total | Grup train/test |
 |---|---:|---:|---:|---|
-| `tanya_produk` | 204 | 56 | 260 | 22 / 6 |
-| `ubah_harga` | 210 | 50 | 260 | 21 / 5 |
-| `cek_penjualan` | 211 | 49 | 260 | 22 / 5 |
-| `analisis_bisnis` | 202 | 58 | 260 | 22 / 6 |
-| `tanya_panduan` | 207 | 53 | 260 | 32 / 8 |
-| `di_luar_konteks` | 209 | 51 | 260 | 32 / 8 |
-| **Total** | **1.243** | **317** | **1.560** | |
+| `tanya_produk` | 205 | 55 | 260 | 34 / 9 |
+| `ubah_harga` | 205 | 55 | 260 | 30 / 8 |
+| `cek_penjualan` | 205 | 55 | 260 | 34 / 9 |
+| `analisis_bisnis` | 203 | 57 | 260 | 38 / 10 |
+| `tanya_panduan` | 214 | 46 | 260 | 42 / 10 |
+| `di_luar_konteks` | 208 | 52 | 260 | 51 / 13 |
+| **Total** | **1.240** | **320** | **1.560** | |
 
 ## Intent dan rutenya
 
@@ -91,8 +91,8 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
 
 ## Cara dataset dibuat
 
-1. Kalimat dasar ditulis manual per intent: 26–28 kalimat untuk intent yang memakai slot, 40 untuk `tanya_panduan`
-   dan `di_luar_konteks`.
+1. Kalimat dasar ditulis manual per intent, total 288 pola (38–64 per intent). Sebagian pola (`TAMBAHAN_POLA` dan `TAMBAHAN_KATEGORI` di
+   generator) sengaja ditambahkan untuk membedakan pasangan intent yang sering tertukar menurut hasil evaluasi.
 2. Slot `{produk}`, `{harga}`, `{periode}`, dan `{cabang}` diisi secara acak, sehingga entitas otomatis terlabeli.
    Harga baru dibuat dari harga dasar produk ±500–3.000.
 3. Variasi gaya chat dibuat dengan augmentasi ringan: huruf kecil, singkatan ("brp", "hrg", "yg", "gmn"),
@@ -142,10 +142,11 @@ File `--produk` bisa memakai format yang sama dengan file impor aplikasi (`front
 
 - **Sintetis.** Skor model pada data uji ini kemungkinan lebih tinggi daripada saat dipakai owner sungguhan.
   Begitu ada pesan asli dari owner, misalnya saat demo, tambahkan sebagai data uji.
-- **Pola kalimat masih sedikit (189 pola).** Pada cross-validation per `group_id`, model TF-IDF + Logistic Regression
-  mendapat macro-F1 0,70, sedangkan model embedding (TF-IDF + MiniLM + e5-small) mendapat 0,81. Melipatgandakan
-  variasi lewat augmentasi hampir tidak menaikkan skor; yang berpengaruh adalah jumlah **pola kalimat**. Intent
-  terlemah sekarang `analisis_bisnis` (sekitar 0,73). Rincian ada di `evaluasi_dataset_intent.ipynb`.
+- **Akurasi diukur pada data sintetis.** Pada cross-validation per `group_id`, baseline TF-IDF + Logistic Regression mendapat
+  macro-F1 0,82, sedangkan model terbaik (e5-base + LR dengan masking entitas) mendapat 0,93, dengan akurasi 92,2% pada split
+  train/test bawaan. Masking membedakan periode lampau (`<periode>`) dan masa depan (`<periode_depan>`) serta mengenali bentuk
+  singkatan seperti "bln kmrn". Sebagian pola dan aturan masking ditambahkan berdasarkan analisis kesalahan pada data yang sama,
+  jadi skor pada pesan owner sungguhan kemungkinan lebih rendah. Rincian ada di `evaluasi_dataset_intent.ipynb`.
 - **Nama produk masih contoh**, bukan daftar produk asli toko. Ganti dengan `--produk` setelah data dari PIC tersedia.
 - **"Untung" dijawab sebagai omzet.** Database hanya menyimpan harga jual, tanpa harga modal.
 - Belum mencakup **sapaan atau terima kasih** ("halo", "makasih"). Sebaiknya ditangani aturan sederhana sebelum
