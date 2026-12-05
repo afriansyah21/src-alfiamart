@@ -9,6 +9,7 @@ const LABELS = {
   name: 'Nama',
   category: 'Kategori',
   unit: 'Satuan',
+  description: 'Deskripsi',
   price: 'Harga',
   stock_alfiamart1: 'Stok Alfiamart 1',
   stock_alfiamart2: 'Stok Alfiamart 2',
@@ -22,6 +23,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
     name:             product?.name             ?? '',
     category:         product?.category         ?? 'Sembako',
     unit:             product?.unit             ?? 'pcs',
+    description:      product?.description      ?? '',
     price:            product ? String(product.price) : '',
     stock_alfiamart1: product?.stock_alfiamart1 !== undefined ? String(product.stock_alfiamart1) : '1',
     stock_alfiamart2: product?.stock_alfiamart2 !== undefined ? String(product.stock_alfiamart2) : '1',
@@ -51,6 +53,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
   const changes = editing
     ? Object.keys(LABELS).filter((k) => {
         if (k === 'price') return String(parsePrice(form.price)) !== String(product.price);
+        if (k === 'description') return form.description !== (product.description ?? '');
         if (k === 'stock_alfiamart1') return String(Number(form.stock_alfiamart1)) !== String(product.stock_alfiamart1 ?? 1);
         if (k === 'stock_alfiamart2') return String(Number(form.stock_alfiamart2)) !== String(product.stock_alfiamart2 ?? 1);
         return String(form[k].trim()) !== String(product[k]);
@@ -67,6 +70,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
         name:             form.name.trim(),
         category:         form.category.trim() || 'Lainnya',
         unit:             form.unit.trim() || 'pcs',
+        description:      form.description,
         price:            parsePrice(form.price),
         stock_alfiamart1: s1,
         stock_alfiamart2: s2,
@@ -117,7 +121,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
                   <ArrowRight size={14} className="text-[#5F6670]" />
                   {k === 'price'
                     ? <span className="price-tag text-lg">{show(k, parsePrice(form.price))}</span>
-                    : <strong>{String(form[k]).trim()}</strong>}
+                    : <strong>{k === 'description' ? form[k] : String(form[k]).trim()}</strong>}
                 </span>
               </li>
             ))}
@@ -143,6 +147,18 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             <label htmlFor="pname" className="label">Nama produk</label>
             <input id="pname" className="field" value={form.name} onChange={set('name')} autoFocus={editing} />
             {errors.name && <p className="error-text mt-1">{errors.name}</p>}
+          </div>
+          <div>
+            <label htmlFor="description" className="label">Deskripsi produk (opsional)</label>
+            <textarea
+              id="description"
+              className="field min-h-24 resize-y"
+              rows={4}
+              maxLength={2000}
+              value={form.description}
+              onChange={set('description')}
+            />
+            <p className="hint mt-1">{form.description.length}/2000 karakter</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

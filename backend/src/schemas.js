@@ -22,6 +22,7 @@ export const productCreateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150).required(),
   category: Joi.string().trim().max(60).default('Lainnya'),
   unit: Joi.string().trim().max(20).default('pcs'),
+  description: Joi.string().max(2000).default(''),
   price: price.required(),
   stock: stock.default(2),
   stock_alfiamart1: stock.default(1),
@@ -32,6 +33,7 @@ export const productUpdateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150),
   category: Joi.string().trim().max(60),
   unit: Joi.string().trim().max(20),
+  description: Joi.string().max(2000),
   price,
   stock,
   stock_alfiamart1: stock,
@@ -44,6 +46,9 @@ export const productListQuery = Joi.object({
   category: Joi.string().trim(),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(200).default(50),
+});
+export const catalogListQuery = productListQuery.keys({
+  branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
 });
 
 export const idParam = Joi.object({ id: Joi.string().guid().required() });

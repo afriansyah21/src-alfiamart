@@ -4,12 +4,19 @@ import { validate } from '../middleware/validate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { conflict, notFound } from '../errors.js';
 import {
-  productCreateSchema, productUpdateSchema, productListQuery, idParam, historyIdParam, importSchema, importRowSchema,
+  productCreateSchema, productUpdateSchema, productListQuery, catalogListQuery, idParam, historyIdParam, importSchema, importRowSchema,
 } from '../schemas.js';
 
-const FIELDS = 'id, sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, created_at, updated_at';
+const FIELDS = 'id, sku, name, category, unit, description, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, created_at, updated_at';
 
-async function searchProducts({ q, category, page, limit }, { onlyActive }) {
+function availableAt(stockAlfiamart1, stockAlfiamart2) {
+  return [
+    ...(stockAlfiamart1 > 0 ? ['Alfiamart 1'] : []),
+    ...(stockAlfiamart2 > 0 ? ['Alfiamart 2'] : []),
+  ];
+}
+
+async function searchProducts({ q, category, branch, page, limit }, { onlyActive, sortByAvailability = false }) {
   const where = [];
   const params = [];
   if (onlyActive) where.push('is_active = TRUE');
@@ -18,18 +25,33 @@ async function searchProducts({ q, category, page, limit }, { onlyActive }) {
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = Number((await query(`SELECT count(*) FROM products ${clause}`, params)).rows[0].count);
   params.push(limit, (page - 1) * limit);
+  const availability = branch === 'alfiamart1'
+    ? 'stock_alfiamart1 > 0'
+    : branch === 'alfiamart2'
+      ? 'stock_alfiamart2 > 0'
+      : '(stock_alfiamart1 > 0 OR stock_alfiamart2 > 0)';
+  const orderBy = sortByAvailability
+    ? `CASE WHEN ${availability} THEN 0 ELSE 1 END ASC, name ASC`
+    : 'name ASC';
   const { rows } = await query(
-    `SELECT ${FIELDS} FROM products ${clause} ORDER BY name ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+    `SELECT ${FIELDS} FROM products ${clause} ORDER BY ${orderBy} LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return { rows, meta: { page, limit, total } };
 }
 
 // ---------- Katalog publik (pelanggan, tanpa login) ----------
 export const catalogRouter = Router();
 
-catalogRouter.get('/', validate(productListQuery, 'query'), async (req, res, next) => {
+catalogRouter.get('/', validate(catalogListQuery, 'query'), async (req, res, next) => {
   try {
-    const { rows, meta } = await searchProducts(req.valid.query, { onlyActive: true });
-    res.json({ success: true, data: rows.map(({ is_active, created_at, ...p }) => p), meta });
+    const { rows, meta } = await searchProducts(req.valid.query, { onlyActive: true, sortByAvailability: true });
+    res.json({
+      success: true,
+      data: rows.map(({ is_active, created_at, ...p }) => ({
+        ...p,
+        available_at: availableAt(p.stock_alfiamart1, p.stock_alfiamart2),
+      })),
+      meta,
+    });
   } catch (err) { next(err); }
 });
 
@@ -37,6 +59,24 @@ catalogRouter.get('/categories', async (_req, res, next) => {
   try {
     const { rows } = await query('SELECT category, count(*)::int AS total FROM products WHERE is_active = TRUE GROUP BY category ORDER BY category');
     res.json({ success: true, data: rows });
+  } catch (err) { next(err); }
+});
+
+catalogRouter.get('/:id', validate(idParam, 'params'), async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, sku, name, category, unit, description, price,
+         stock_alfiamart1 > 0 AS available_alfiamart1,
+         stock_alfiamart2 > 0 AS available_alfiamart2
+       FROM products WHERE id = $1 AND is_active = TRUE`,
+      [req.valid.params.id],
+    );
+    if (!rows[0]) throw notFound('Produk tidak ditemukan');
+    const { available_alfiamart1, available_alfiamart2, ...product } = rows[0];
+    res.json({ success: true, data: {
+      ...product,
+      available_at: availableAt(available_alfiamart1 ? 1 : 0, available_alfiamart2 ? 1 : 0),
+    } });
   } catch (err) { next(err); }
 });
 
@@ -69,9 +109,9 @@ router.post('/', requireRole('owner'), validate(productCreateSchema), async (req
       const s2 = p.stock_alfiamart2;
       const totalStock = s1 + s2;
       const { rows } = await c.query(
-        `INSERT INTO products (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${FIELDS}`,
-        [p.sku, p.name, p.category, p.unit, p.price, totalStock, s1, s2]);
+        `INSERT INTO products (sku, name, category, unit, description, price, stock, stock_alfiamart1, stock_alfiamart2)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${FIELDS}`,
+        [p.sku, p.name, p.category, p.unit, p.description, p.price, totalStock, s1, s2]);
       await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1, NULL, $2, $3, 'manual')`,
         [rows[0].id, p.price, req.user.id]);
       return rows[0];
@@ -105,9 +145,9 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       }
       const { rows } = await c.query(
         `UPDATE products 
-         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, is_active=$9, updated_at=now() 
+         SET name=$2, category=$3, unit=$4, description=$5, price=$6, stock=$7, stock_alfiamart1=$8, stock_alfiamart2=$9, is_active=$10, updated_at=now()
          WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.is_active]);
+        [id, next.name, next.category, next.unit, next.description, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.is_active]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);

@@ -16,11 +16,13 @@ CREATE TABLE IF NOT EXISTS products (
   name        TEXT NOT NULL,
   category    TEXT NOT NULL DEFAULT 'Lainnya',
   unit        TEXT NOT NULL DEFAULT 'pcs',
+  description TEXT NOT NULL DEFAULT '',
   price       INTEGER NOT NULL CHECK (price >= 0),          -- rupiah, tanpa desimal
   is_active   BOOLEAN NOT NULL DEFAULT TRUE,                -- false = tidak tampil di kasir/katalog
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_products_category ON products (category);
 CREATE INDEX IF NOT EXISTS idx_products_name ON products (lower(name));
 

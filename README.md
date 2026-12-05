@@ -5,7 +5,8 @@ dan front-end (React + Vite + Tailwind):
 - **Dasbor owner:** login, daftar produk, tambah/ubah dengan pratinjau, impor CSV, riwayat harga, pembatalan perubahan terakhir.
 - **Kasir (PWA, offline-first):** pilih produk, keranjang, metode bayar dicatat; transaksi tetap tersimpan saat internet putus
   dan dikirim otomatis saat koneksi kembali, dengan status Menunggu kirim / Terkirim / Gagal.
-- **Katalog publik:** daftar produk dan harga terbaru untuk pelanggan, tanpa login.
+- **Katalog publik:** daftar produk, harga terbaru, dan halaman detail berisi deskripsi yang dikelola owner; pelanggan dapat melihat tanpa login dan tanpa melakukan pembelian. Transaksi tetap dilakukan kasir.
+- **Ketersediaan katalog:** konsumen dapat melihat semua produk aktif; stok yang tersedia di salah satu cabang ditampilkan lebih dahulu, sementara produk habis di kedua cabang berada di bawah dan diberi label **Habis**. Memilih Alfiamart 1/2 memprioritaskan stok di cabang tersebut, tetapi produk yang habis tetap terlihat di bagian bawah.
 
 ```
 db/schema.sql        skema PostgreSQL (satu sumber data tunggal)
@@ -55,7 +56,7 @@ DATABASE_URL=postgres://... JWT_SECRET=x SERVICE_API_KEY=svc npm test
 ## Keputusan desain yang perlu dipahami tim
 - **Satu database.** Harga diubah sekali, kasir dan katalog membaca tabel `products` yang sama.
 - **Harga = integer rupiah.** Tidak ada desimal.
-- **Peran:** `owner` (kelola semuanya), `kasir` (transaksi), pelanggan tidak login dan memakai `GET /catalog`.
+- **Peran:** `owner` (kelola semuanya, termasuk deskripsi produk), `kasir` (transaksi), pelanggan tidak login dan memakai `GET /catalog` serta `GET /catalog/{id}` untuk detail produk aktif. Parameter opsional `branch=alfiamart1` atau `branch=alfiamart2` memprioritaskan produk yang memiliki stok di cabang tersebut tanpa menyembunyikan produk yang habis.
 - **Offline kasir.** Setiap transaksi dibuat di perangkat dengan `client_id` (UUID). Antrean dikirim lewat
   `POST /transactions/batch`; transaksi yang sudah pernah masuk dilaporkan `duplicate`, bukan disimpan ganda.
   Hasil per transaksi (`synced`, `duplicate`, `failed`) dipakai untuk status berhasil/tertunda/gagal di UI.

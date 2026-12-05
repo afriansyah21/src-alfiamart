@@ -32,6 +32,8 @@ components:
         name: { type: string, example: Beras 5 kg }
         category: { type: string, example: Sembako }
         unit: { type: string, example: karung }
+        description: { type: string, maxLength: 2000, example: Beras premium kualitas pilihan }
+        available_at: { type: array, items: { type: string, enum: [Alfiamart 1, Alfiamart 2] } }
         price: { type: integer, example: 68000 }
         is_active: { type: boolean }
         updated_at: { type: string, format: date-time }
@@ -115,11 +117,17 @@ paths:
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: category, in: query, schema: { type: string } }
+        - { name: branch, in: query, description: "Prioritaskan produk dengan stok > 0 di cabang terpilih; produk aktif yang habis tetap disertakan setelahnya", schema: { type: string, enum: [alfiamart1, alfiamart2] } }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
-      responses: { "200": { description: "data: Product[] (tanpa is_active), meta: { page, limit, total }" } }
+      responses: { "200": { description: "data: Product[] (tanpa is_active), tersedia lebih dahulu sesuai prioritas cabang (atau stok di salah satu cabang jika branch tidak diberikan), produk habis tetap disertakan; meta: { page, limit, total }" }, "400": { description: "Parameter katalog atau cabang tidak valid" } }
   /catalog/categories:
     get: { summary: Daftar kategori aktif beserta jumlah produk, responses: { "200": { description: "[{ category, total }]" } } }
+  /catalog/{id}:
+    get:
+      summary: Detail produk aktif untuk pelanggan tanpa login
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { "200": { description: Product detail }, "400": { description: ID tidak valid }, "404": { description: Produk tidak ditemukan atau nonaktif } }
   /products:
     get:
       summary: "Daftar produk (kasir hanya produk aktif; owner semua)"
@@ -133,7 +141,7 @@ paths:
     post:
       summary: Tambah produk (owner)
       security: [{ bearer: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sku, name, price], properties: { sku: { type: string }, name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer, minimum: 0 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sku, name, price], properties: { sku: { type: string }, name: { type: string }, category: { type: string }, unit: { type: string }, description: { type: string, maxLength: 2000 }, price: { type: integer, minimum: 0 } } } } } }
       responses: { "201": { description: Product }, "400": { description: Validasi gagal }, "409": { description: "SKU_EXISTS" } }
   /products/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -141,7 +149,7 @@ paths:
     patch:
       summary: Ubah produk (owner); perubahan harga otomatis masuk riwayat
       security: [{ bearer: [] }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer }, is_active: { type: boolean } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, category: { type: string }, unit: { type: string }, description: { type: string, maxLength: 2000 }, price: { type: integer }, is_active: { type: boolean } } } } } }
       responses: { "200": { description: Product } }
     delete: { summary: Nonaktifkan produk (owner), security: [{ bearer: [] }], responses: { "204": { description: Berhasil } } }
   /products/{id}/price-history:

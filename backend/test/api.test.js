@@ -96,12 +96,113 @@ test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async ()
   const r = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Beras 5 kg', category: 'Sembako', price: 68000 } });
   assert.equal(r.status, 201);
   beras = r.json.data;
+  assert.equal(beras.description, '');
   const dup = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Lain', price: 1000 } });
   assert.equal(dup.status, 409);
   assert.equal(dup.json.error.code, 'SKU_EXISTS');
   const h = await call('GET', `/products/${beras.id}/price-history`, { token: ownerToken });
   assert.equal(h.json.data.length, 1);
   assert.equal(h.json.data[0].old_price, null);
+});
+
+test('deskripsi produk dapat dikelola owner dan detail publik hanya menampilkan produk aktif', async () => {
+  const created = await call('POST', '/products', { token: ownerToken, body: {
+    sku: 'SNK', name: 'Susu', category: 'Minuman', unit: 'kotak', price: 12000,
+    description: 'Susu UHT 1 liter.',
+  } });
+  assert.equal(created.status, 201);
+  const product = created.json.data;
+  assert.equal(product.description, 'Susu UHT 1 liter.');
+
+  const before = {
+    id: product.id, sku: product.sku, name: product.name, category: product.category, unit: product.unit,
+    price: product.price, stock: product.stock, stock_alfiamart1: product.stock_alfiamart1,
+    stock_alfiamart2: product.stock_alfiamart2, is_active: product.is_active,
+  };
+  const updated = await call('PATCH', `/products/${product.id}`, { token: ownerToken, body: { description: 'Susu UHT segar 1 liter.' } });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.json.data.description, 'Susu UHT segar 1 liter.');
+  assert.deepEqual(
+    {
+      id: updated.json.data.id, sku: updated.json.data.sku, name: updated.json.data.name,
+      category: updated.json.data.category, unit: updated.json.data.unit, price: updated.json.data.price,
+      stock: updated.json.data.stock, stock_alfiamart1: updated.json.data.stock_alfiamart1,
+      stock_alfiamart2: updated.json.data.stock_alfiamart2, is_active: updated.json.data.is_active,
+    },
+    before,
+  );
+
+  const detail = await call('GET', `/catalog/${product.id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.data.description, 'Susu UHT segar 1 liter.');
+  assert.equal(detail.json.data.sku, 'SNK');
+  assert.equal('stock_alfiamart1' in detail.json.data, false);
+
+  const tooLong = await call('PATCH', `/products/${product.id}`, { token: ownerToken, body: { description: 'x'.repeat(2001) } });
+  assert.equal(tooLong.status, 400);
+  assert.equal(tooLong.json.error.code, 'VALIDATION_ERROR');
+  const invalidId = await call('GET', '/catalog/not-a-uuid');
+  assert.equal(invalidId.status, 400);
+
+  const cashierEdit = await call('PATCH', `/products/${product.id}`, { token: kasirToken, body: { description: 'Tidak diizinkan' } });
+  assert.equal(cashierEdit.status, 403);
+  await call('PATCH', `/products/${product.id}`, { token: ownerToken, body: { is_active: false } });
+  const inactive = await call('GET', `/catalog/${product.id}`);
+  assert.equal(inactive.status, 404);
+});
+
+test('katalog publik mengurutkan produk habis setelah produk tersedia sebelum paginasi', async () => {
+  const createProduct = async (sku, name, stock_alfiamart1, stock_alfiamart2) => {
+    const response = await call('POST', '/products', { token: ownerToken, body: {
+      sku, name, category: 'Sembako', price: 1000, stock_alfiamart1, stock_alfiamart2,
+    } });
+    assert.equal(response.status, 201);
+    return response.json.data;
+  };
+
+  const onlyBranch1 = await createProduct('CAB-UJI-1', 'Cabang Uji 1 saja', 5, 0);
+  const onlyBranch2 = await createProduct('CAB-UJI-2', 'Cabang Uji 2 saja', 0, 7);
+  const bothBranches = await createProduct('CAB-UJI-3', 'Cabang Uji dua cabang', 3, 4);
+  const noStock = await createProduct('CAB-UJI-4', 'Cabang Uji tanpa stok', 0, 0);
+  const inactive = await createProduct('CAB-UJI-5', 'Cabang Uji nonaktif', 8, 0);
+  await call('PATCH', `/products/${inactive.id}`, { token: ownerToken, body: { is_active: false } });
+
+  const all = await call('GET', '/catalog?q=cabang uji&category=Sembako&limit=10');
+  assert.equal(all.status, 200);
+  assert.equal(all.json.meta.total, 4);
+  const allBySku = Object.fromEntries(all.json.data.map((product) => [product.sku, product]));
+  assert.deepEqual(all.json.data.map((product) => product.available_at.length > 0), [true, true, true, false]);
+  assert.deepEqual(allBySku['CAB-UJI-1'].available_at, ['Alfiamart 1']);
+  assert.deepEqual(allBySku['CAB-UJI-2'].available_at, ['Alfiamart 2']);
+  assert.deepEqual(allBySku['CAB-UJI-3'].available_at, ['Alfiamart 1', 'Alfiamart 2']);
+  assert.deepEqual(allBySku['CAB-UJI-4'].available_at, []);
+  assert.equal(allBySku['CAB-UJI-5'], undefined);
+
+  const allFirstPage = await call('GET', '/catalog?q=cabang uji&category=Sembako&page=1&branch=alfiamart1&limit=1');
+  assert.equal(allFirstPage.status, 200);
+  assert.equal(allFirstPage.json.meta.total, 4);
+  assert.ok(allFirstPage.json.data[0].available_at.includes('Alfiamart 1'));
+  const allLastPage = await call('GET', '/catalog?q=cabang uji&category=Sembako&page=4&branch=alfiamart1&limit=1');
+  assert.equal(allLastPage.json.data.length, 1);
+  assert.equal(allLastPage.json.data[0].available_at.includes('Alfiamart 1'), false);
+
+  const branch1 = await call('GET', '/catalog?q=cabang uji&category=Sembako&branch=alfiamart1&limit=10');
+  assert.equal(branch1.status, 200);
+  assert.equal(branch1.json.data.length, 4);
+  assert.equal(branch1.json.meta.total, 4);
+  assert.deepEqual(branch1.json.data.map((product) => product.available_at.includes('Alfiamart 1')), [true, true, false, false]);
+  assert.deepEqual(branch1.json.data.find((product) => product.sku === 'CAB-UJI-2').available_at, ['Alfiamart 2']);
+
+  const branch2 = await call('GET', '/catalog?q=cabang uji&category=Sembako&branch=alfiamart2&limit=10');
+  assert.equal(branch2.status, 200);
+  assert.equal(branch2.json.data.length, 4);
+  assert.deepEqual(branch2.json.data.map((product) => product.available_at.includes('Alfiamart 2')), [true, true, false, false]);
+  const invalidBranch = await call('GET', '/catalog?branch=alfiamart3');
+  assert.equal(invalidBranch.status, 400);
+
+  const detail = await call('GET', `/catalog/${bothBranches.id}`);
+  assert.deepEqual(detail.json.data.available_at, ['Alfiamart 1', 'Alfiamart 2']);
+  assert.equal('stock_alfiamart1' in detail.json.data, false);
 });
 
 test('ubah harga langsung terbaca di katalog publik dan kasir (satu sumber data)', async () => {
