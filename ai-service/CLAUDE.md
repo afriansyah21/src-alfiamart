@@ -1,0 +1,160 @@
+# CLAUDE.md: Layanan AI SRC Alfiamart
+
+Panduan tetap untuk agen Claude Code dan anggota tim yang bekerja di folder `ai-service/` (root repo ada satu tingkat di
+atasnya). Pemilik layanan: Septian (AE-2, AE-3). Penjelasan untuk manusia ada di `README.md` dan `training/README.md`.
+
+## 1. Tentang layanan ini
+
+Layanan AI FastAPI untuk SRC Alfiamart, UMKM ritel dengan 2 cabang (id: `alfiamart1` dan `alfiamart2`). Layanan ini hanya
+dipanggil server Express (back-end tim), tidak pernah oleh browser. Endpoint: `GET /health`, `POST /v1/chat` (chatbot
+khusus owner), dan `GET /v1/summaries` (ringkasan `sales` dan `price_changes`). Layanan tidak menyimpan state bisnis dan
+tidak tersambung ke database (lihat aturan 2): data diambil dari endpoint `/export/*` milik Express, dan kalimat ditulis
+LLM Gemini lewat `app/llm_client.py`. Ada 6 label intent final (`tanya_produk`, `ubah_harga`, `cek_penjualan`,
+`analisis_bisnis`, `tanya_panduan`, `di_luar_konteks`), dan label model intent harus sama persis dengan kontrak. Kanal
+hanya web karena integrasi Telegram dihapus (keputusan tim 5 Desember 2026); nilai `"telegram"` di field `channel` tetap
+diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah logika khusus Telegram.
+
+## 2. Peta modul
+
+| File / folder | Tanggung jawab |
+|---|---|
+| `app/main.py` | Membuat aplikasi, `GET /health`, router `/v1` dengan pemeriksaan kunci, memuat model intent dan LLM saat menyala, membuang 422 dari Swagger |
+| `app/schemas.py` | **Kontrak API dalam bentuk kode**: semua request, response, error, dan label `Intent` |
+| `app/routers/chat.py` | `POST /v1/chat`: skenario uji `X-Stub-Scenario`, memanggil `build_chat_data`, log berisi `session_id` |
+| `app/routers/summaries.py` | `GET /v1/summaries`: angka dari `build_summary`, teks dari `tulis_ringkasan` |
+| `app/chat_flow.py` | Alur chat: `classify`, ambang confidence, jawaban per intent, `DataUnavailable` menjadi `fallback: true` |
+| `app/data_client.py` | `BackendData` (GET `/export/products` dan `/export/price-history`, header `X-Service-Key`) atau `SampleData` bila `BACKEND_URL`/`SERVICE_API_KEY` kosong |
+| `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `get_llm`). Tidak pernah melempar error; gagal = `text` None |
+| `app/guard.py` | Penjaga output LLM: `rapikan` (buang markdown, potong 1000 karakter), `angka_asing`, `angka_hilang` |
+| `app/ringkasan.py` | Fakta dari kode menjadi teks LLM yang lolos penjaga (`tulis_ringkasan`); pembantu `rupiah`, `nama_cabang` |
+| `app/stub.py` | `classify` (model atau aturan kata kunci `stub_classify`), jawaban contoh, `build_summary` (angka contoh), skenario gangguan |
+| `app/periods.py` | Nama periode menjadi rentang waktu WIB (`resolve_period`, `now_wib`) |
+| `app/errors.py` | Amplop error, `ApiError`, mengganti 422 bawaan FastAPI menjadi 400 `VALIDATION_ERROR` |
+| `app/security.py` | `require_internal_key`: cek header `X-Internal-Key` dengan `secrets.compare_digest` |
+| `app/config.py` | Membaca `.env` menjadi `settings`; menolak menyala bila `INTERNAL_API_KEY` kosong atau masih teks contoh |
+| `app/intent_model.py` ¹ | Memuat `model/intent_model.joblib`, menebak intent + confidence; gagal menyala bila label beda dengan kontrak |
+| `app/entities.py` ¹ | Pengambil entitas (produk, harga, periode, cabang) dengan kamus + regex |
+| `app/product_match.py` ¹ | Mencocokkan tulisan owner ("gula") dengan nama produk ("Gula pasir 1 kg") |
+| `app/__init__.py`, `app/routers/__init__.py` | Penanda paket Python (kosong) |
+| `model/` ¹ | `intent_model.joblib`, model hasil training yang dimuat saat layanan menyala |
+| `training/` ¹ | `train_intent.py`, `evaluasi_entitas.py`, `hasil_training.md` (dibuat otomatis), `README.md` |
+| `eksperimen/` | Latihan Gemini langkah 1-3. Memanggil Gemini asli secara langsung; bukan bagian layanan |
+| `tests/` | Tes pytest: kontrak, alur chat dan klien data, klien LLM, ringkasan, periode, config, model intent, entitas, pencocokan produk |
+
+¹ Modul AE-1: dibuat Rafiq; perubahan dikoordinasikan dengannya.
+
+## 3. Aturan yang tidak boleh dilanggar
+
+1. Express adalah satu-satunya pemanggil. Jangan menambah CORS atau endpoint untuk browser.
+2. Layanan tidak menyimpan state bisnis atau riwayat percakapan, dan hasil ringkasan hanya di-cache oleh Express. Yang
+   boleh: cache baca-saja berumur pendek untuk data referensi seperti daftar produk, dengan masa simpan tertulis di kode.
+   Perintah yang mengubah data (`ubah_harga`) selalu memakai data segar. Cache baru hanya boleh ditambah dengan
+   persetujuan Septian. Data hanya diambil dari `/export/*` lewat `app/data_client.py`.
+3. Angka dihitung kode, LLM hanya menulis kalimat. Setiap teks dari LLM wajib lewat penjaga (`app/guard.py`): angka yang
+   tidak ada di data ditolak, dan angka wajib harus muncul. Bila LLM gagal atau ditolak penjaga, pakai template dari fakta
+   yang sama dan isi `fallback: true`.
+4. Error HTTP hanya dipakai saat permintaan tidak bisa dilayani. Kode dari aplikasi: 400 (request tidak sesuai kontrak),
+   401 (kunci salah atau tidak ada), 503 (layanan belum siap), 500 (bug tak terduga). Kode dari framework (404 endpoint
+   tidak ada, 405 metode salah, dan kode HTTP lain) tetap dibungkus amplop error yang sama. Masalah LLM atau data selalu
+   dijawab 200 dengan `fallback: true`.
+5. Batas waktu berlapis: Express menunggu 15 detik; pengambilan data 5 detik; LLM 8 detik; cadangan 2 detik.
+   - Seluruh pengambilan data dalam satu permintaan, termasuk beberapa endpoint dan percobaan ulang, maksimal 5 detik total.
+     Pengambilan `/export/*` boleh diulang SATU kali hanya untuk timeout, 5xx, atau 429, dan hanya bila sisa anggaran masih cukup.
+   - Batas LLM ditegakkan dengan `asyncio.wait_for`, BUKAN parameter timeout di SDK, karena server Gemini menolak batas
+     di bawah 10 detik. LLM tetap tanpa percobaan ulang (retry).
+   - Cadangan 2 detik tidak punya timer sendiri: itu ruang untuk menyusun template, menjalankan penjaga, membentuk JSON,
+     dan perjalanan jaringan ke Express, supaya layanan selalu menjawab sebelum batas 15 detik Express.
+6. AI tidak pernah mengubah harga. Intent `ubah_harga` hanya menghasilkan action `price_proposal` atau `price_revert`.
+   Owner yang menyimpan lewat pratinjau di dasbor.
+7. `tanya_panduan` cukup membalas link FAQ (env `FAQ_URL`), tanpa RAG dan tanpa LLM. Larangan ini hanya berlaku untuk
+   intent `tanya_panduan`; RAG untuk pencarian produk (AE-4, Rafiq) tetap mungkin di masa depan.
+8. Perubahan `app/schemas.py` harus disetujui Septian sebagai pemilik layanan. Perubahan yang memengaruhi Express
+   (perubahan merusak, atau field baru yang harus dibaca Express) juga harus disepakati dengan Ammar (back-end). Menambah
+   field opsional itu aman; mengganti nama, menghapus, mengubah tipe atau arti field, atau membuat field opsional menjadi
+   wajib adalah perubahan yang merusak.
+9. Jawaban untuk owner: bahasa Indonesia, teks biasa tanpa markdown (tanpa huruf tebal, miring, atau bullet), maksimal
+   1000 karakter.
+10. Keamanan: jangan membaca, menampilkan, menyalin, atau commit `.env` dan kunci apa pun. Log tidak boleh memuat isi pesan
+    owner, prompt, jawaban LLM, atau kunci. Log error tidak boleh memuat isi pesan exception yang bisa berisi data (misalnya
+    `ValidationError` pydantic); cukup jenis error dan lokasinya. Pembandingan kunci memakai `secrets.compare_digest`.
+11. Variabel lingkungan baru wajib ditambahkan ke `app/config.py` dan `.env.example`, dengan nilai contoh yang aman dan
+    komentar penjelasan. Ikuti pola yang ada:
+    - Pengaturan yang berbahaya bila salah dibuat mati secara bawaan (contoh: `STUB_SCENARIOS` bawaan `false`).
+    - Pengaturan wajib membuat layanan menolak menyala bila kosong (contoh: `INTERNAL_API_KEY`).
+    - Pengaturan opsional punya jalan aman bila kosong (contoh: `LLM_API_KEY` kosong berarti teks memakai template).
+
+## 4. Variabel lingkungan
+
+Sumber: `app/config.py` dan `.env.example`. Jangan pernah menulis nilai asli kunci di file mana pun.
+
+| Variabel | Arti | Bawaan |
+|---|---|---|
+| `INTERNAL_API_KEY` | Kunci header `X-Internal-Key` dari Express. Kosong atau teks contoh = layanan menolak menyala | wajib diisi |
+| `STUB_SCENARIOS` | `true` = header `X-Stub-Scenario` aktif untuk menguji gangguan. Jangan `true` di server publik | `false` |
+| `LLM_API_KEY` | Kunci Gemini. Kosong = LLM nonaktif, teks memakai template | kosong |
+| `LLM_MODEL` | ID model Gemini dari AI Studio | `gemini-3.5-flash-lite` |
+| `LLM_THINKING` | Tingkat thinking. Kosongkan bila model menolak pengaturan thinking | `minimal` |
+| `LLM_TIMEOUT_SECONDS` | Batas LLM dalam detik, ditegakkan dengan `asyncio.wait_for` | `8` |
+| `INTENT_MODEL_PATH` | Lokasi model intent, relatif ke `ai-service/`. Kosong atau file tidak ada = aturan kata kunci | `model/intent_model.joblib` |
+| `INTENT_THRESHOLD` | Ambang confidence 0 sampai 1; di bawahnya bot bertanya balik | `0.6` |
+| `BACKEND_URL` | Alamat API Express untuk `/export/*`. Kosong = data contoh (`SampleData`) | kosong |
+| `SERVICE_API_KEY` | Header `X-Service-Key` ke Express, sama dengan `.env` backend. Kosong = data contoh | kosong |
+| `DATA_TIMEOUT_SECONDS` | Batas ambil data dari Express dalam detik | `5` |
+| `FAQ_URL` | Tautan dokumen FAQ untuk `tanya_panduan` | kosong |
+
+## 5. Perintah
+
+Jalankan dari folder `ai-service/` (`pytest.ini` memakai `pythonpath = .`). Untuk Septian di PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python -m pytest
+python -m uvicorn app.main:app --reload --port 8000   # Swagger: http://localhost:8000/docs
+```
+
+- Selalu lewat `python -m`, karena Smart App Control di Windows memblokir `pip.exe`, `pytest.exe`, dan `uvicorn.exe`.
+- Untuk agen: panggil Python milik venv secara langsung, jangan Python global. Git Bash: `.venv/Scripts/python -m pytest -q`.
+  PowerShell: `.venv\Scripts\python -m pytest -q`.
+- `uvicorn --reload` tidak membaca ulang `.env`. Restart server setelah `.env` berubah.
+- Melatih ulang model intent menimpa `model/intent_model.joblib`: ikuti `training/README.md` dan koordinasikan dengan Rafiq.
+
+## 6. Tes
+
+- Semua tes wajib lulus sebelum sebuah tugas dianggap selesai.
+- Tes tidak boleh memanggil Gemini atau backend asli. Pakai alat yang sudah ada:
+  - LLM tiruan di `tests/conftest.py`: `EchoLLM` (dipasang untuk semua tes lewat `app.dependency_overrides[get_llm]`,
+    menyalin DATA sehingga selalu lolos penjaga) dan `FixedLLM` (hasil tetap, untuk jalur gagal atau ditolak penjaga),
+    dipasang per tes dengan fixture `pasang_llm`. Di file yang sama ada fixture `client` dan konstanta `KEY`.
+  - Klien data: `BackendData(..., transport=httpx.MockTransport(handler))` lewat helper `backend()` di `tests/test_chat_flow.py`.
+  - Data contoh: `SampleData` (`PRODUK_CONTOH`, `RIWAYAT_CONTOH`) di `app/data_client.py`, serta `DataTiruan` dan fixture
+    `pasang` (intent dan data tiruan) di `tests/test_chat_flow.py`.
+  - Lainnya: `_FakeGenai` (client SDK tiruan) di `tests/test_llm_client.py`, `ModelTiruan` dan fixture `pasang_model` di
+    `tests/test_intent_model.py`.
+- `tests/conftest.py` mengisi variabel lingkungan sebelum `app` di-import (`load_dotenv()` tidak menimpa nilai yang sudah
+  ada): `INTERNAL_API_KEY` (nilai tes, hanya bila belum ada), `STUB_SCENARIOS=true`, `LLM_API_KEY` kosong (Gemini tidak
+  pernah dipanggil), `INTENT_MODEL_PATH` kosong (tes memakai aturan kata kunci; model asli diuji di
+  `tests/test_intent_model.py`), dan `BACKEND_URL` kosong (memakai `SampleData`).
+- Setiap perilaku baru diberi tes, termasuk jalur gagal: timeout, data kosong, dan teks LLM yang ditolak penjaga.
+
+## 7. Git dan batas kerja agen
+
+- Agen tidak pernah menjalankan `git push`, dan tidak `git commit` kecuali Septian memintanya secara eksplisit di prompt.
+- Jangan pindah branch, stash, reset, atau rebase.
+- Hanya mengubah file di dalam `ai-service/`. Folder `backend/`, `frontend/`, `data-science/`, `db/`, dan `docs/` boleh
+  dibaca sebagai referensi, tidak boleh diubah.
+- Jangan menghapus file, mengubah `model/intent_model.joblib`, atau menambah dependensi tanpa menyebutkannya di laporan
+  akhir beserta alasannya.
+- Kerjakan hanya yang diminta prompt. Temuan di luar cakupan tugas dilaporkan di laporan akhir, tidak diperbaiki.
+- File milik Rafiq (modul AE-1, `app/chat_flow.py`, dan tes-tesnya: `tests/test_intent_model.py`, `tests/test_entities.py`,
+  `tests/test_product_match.py`, `tests/test_chat_flow.py`) hanya diubah bila prompt menyebutnya secara eksplisit.
+
+## 8. Laporan akhir setiap tugas
+
+Setiap selesai mengerjakan tugas, agen memberi laporan dalam bahasa Indonesia berisi:
+
+1. Ringkasan perubahan: file yang dibuat, diubah, atau dihapus, ditambah satu kalimat alasan untuk tiap file.
+2. Hasil tes: perintah yang dijalankan dan hasilnya (jumlah lulus dan gagal).
+3. Cara memeriksa secara manual (langkah singkat, misalnya lewat Swagger).
+4. Risiko, asumsi, dan pertanyaan terbuka.
+5. Usulan pesan commit dalam format `type(scope): ringkasan`, berbahasa Indonesia.
