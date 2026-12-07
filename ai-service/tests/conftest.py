@@ -7,6 +7,9 @@ os.environ.setdefault("INTERNAL_API_KEY", "kunci-tes")
 os.environ["STUB_SCENARIOS"] = "true"
 # Tes TIDAK BOLEH memanggil Gemini asli (kuota harian bisa habis hanya karena testing).
 os.environ["LLM_API_KEY"] = ""
+# Tes kontrak memakai aturan kata kunci (stub), supaya hasilnya sama walaupun di laptop sudah ada file model.
+# Model asli diuji terpisah di test_intent_model.py.
+os.environ["INTENT_MODEL_PATH"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
