@@ -15,7 +15,9 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
+from .config import settings
 from .errors import ApiError
+from .intent_model import get_classifier
 from .periods import PeriodName, resolve_period
 from .schemas import (
     BranchSales, ChatData, Intent, PriceChangeFacts, PriceChangeItem, PriceProposal, PriceRevert,
@@ -29,6 +31,8 @@ GULA_ID = UUID("9b1e4c7a-2f3d-4e5a-8b6c-1d2e3f4a5b6c")
 TELUR_ID = UUID("4c8d2e1f-7a6b-4c3d-9e8f-0a1b2c3d4e5f")
 FALLBACK_NOTE = " (Asisten AI sedang terbatas, jawaban ini dibuat otomatis.)"
 NO_DATA_REPLY = "Data belum bisa diambil saat ini. Coba lagi beberapa menit lagi."
+CLARIFY_REPLY = ("Maaf, saya belum yakin maksudnya. Apakah Anda ingin menanyakan harga atau stok, mengubah harga, "
+                 "melihat penjualan, atau menanyakan cara memakai aplikasi?")
 
 
 async def apply_failure_scenario(scenario: StubScenario | None) -> None:
@@ -57,18 +61,31 @@ def stub_classify(message: str) -> Intent:
     return "di_luar_konteks"
 
 
+def classify(message: str) -> tuple[Intent, float]:
+    """Tebak intent: pakai model Rafiq bila sudah dimuat, kalau belum pakai aturan kata kunci.
+    Aturan kata kunci tidak punya probabilitas, jadi confidence-nya diisi 0.9 seperti sebelumnya."""
+    model = get_classifier()
+    if model is None:
+        return stub_classify(message), 0.9
+    return model.predict(message)
+
+
 def _wants_revert(message: str) -> bool:
     text = message.lower()
     return "batal" in text or "kembalikan" in text
 
 
 def build_chat_data(message: str, channel: str, scenario: StubScenario | None) -> ChatData:
-    intent = stub_classify(message)
+    intent, confidence = classify(message)
+    if confidence < settings.intent_threshold:
+        # Model ragu: lebih aman bertanya balik daripada menjalankan intent yang salah,
+        # misalnya menyiapkan usulan ubah harga padahal owner hanya bertanya.
+        return ChatData(intent=intent, confidence=confidence, reply=CLARIFY_REPLY)
     needs_data = intent in ("tanya_produk", "ubah_harga", "cek_penjualan", "analisis_bisnis")
 
     if scenario == "no_data" and needs_data:
         # Data dari Express gagal diambil: tetap jawab, tanpa angka (sesi 2c)
-        return ChatData(intent=intent, confidence=0.9, reply=NO_DATA_REPLY, fallback=True)
+        return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
 
     action = None
     sources: list[Source] = []
@@ -101,7 +118,7 @@ def build_chat_data(message: str, channel: str, scenario: StubScenario | None) -
     fallback = scenario == "fallback"
     if fallback:
         reply += FALLBACK_NOTE
-    return ChatData(intent=intent, confidence=0.9, reply=reply, action=action, sources=sources, fallback=fallback)
+    return ChatData(intent=intent, confidence=confidence, reply=reply, action=action, sources=sources, fallback=fallback)
 
 
 _PERIOD_LABEL = {

@@ -11,6 +11,7 @@ from fastapi.openapi.utils import get_openapi
 
 from .config import settings
 from .errors import register_error_handlers
+from .intent_model import get_classifier
 from .llm_client import LLMClient, get_llm
 from .routers import chat, summaries
 from .schemas import HealthData, HealthResponse
@@ -36,6 +37,9 @@ logger = logging.getLogger("ai-service")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Muat model intent saat menyala, supaya file rusak atau label salah langsung ketahuan di log,
+    # bukan saat owner mengirim pesan pertama.
+    get_classifier()
     llm = get_llm()
     if llm.enabled:
         logger.info("LLM aktif, model=%s, batas=%.0f detik", settings.llm_model, settings.llm_timeout_s)
@@ -51,7 +55,8 @@ register_error_handlers(app)
 
 @app.get("/health", response_model=HealthResponse, tags=["sistem"], summary="Cek layanan hidup")
 def health(llm: LLMClient = Depends(get_llm)) -> HealthResponse:
-    return HealthResponse(data=HealthData(status="ok", model_intent="stub", llm="aktif" if llm.enabled else "nonaktif"))
+    model_intent = "loaded" if get_classifier() is not None else "stub"
+    return HealthResponse(data=HealthData(status="ok", model_intent=model_intent, llm="aktif" if llm.enabled else "nonaktif"))
 
 
 v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_internal_key)])
