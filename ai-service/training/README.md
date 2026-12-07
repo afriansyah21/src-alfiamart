@@ -50,12 +50,12 @@ classify()  ── model/intent_model.joblib ada? ──► ya  : model TF-IDF +
    ▼
 confidence < 0,6 ? ──► ya  : bot bertanya balik ("Maaf, saya belum yakin maksudnya...")
    │
-   └─► tidak: jawaban sesuai intent (sekarang masih jawaban contoh di stub.py)
+   └─► tidak: jawaban sesuai intent (app/chat_flow.py)
 ```
 
-`extract_entities()` sudah siap dan teruji, tetapi **belum dipanggil** di `/v1/chat`. Bagian itu dipakai saat
-`build_chat_data()` disambungkan ke data asli (`/export/products`) bersama Septian, karena daftar produk harus diambil
-dari database.
+`extract_entities()` dipakai di `app/chat_flow.py` untuk mengambil harga baru (`ubah_harga`) dan cabang (`tanya_produk`).
+Nama produk dicocokkan dengan data asli lewat `app/product_match.py` (lihat README layanan AI, bagian
+*Jawaban chat per intent*).
 
 ## Preprocessing
 
@@ -173,7 +173,8 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 
 | Pekerjaan | Penanggung jawab |
 |---|---|
-| Memanggil `extract_entities()` di `build_chat_data()` dengan daftar produk dari `/export/products` | Rafiq, Septian |
+| Jawaban `cek_penjualan` dan `analisis_bisnis` dari data transaksi asli (menambah method di `app/data_client.py`) | Septian |
+| Uji alur chat dari website dengan backend dan data asli | Rafiq, Ammar |
 | Menulis kalimat challenge set tanpa melihat dataset (format di `data-science/intent/README.md`) | Anggota FS |
 | Menguji ulang model pada challenge set tulisan tim, lalu memperbarui angka di README ini | Rafiq |
 | Menyamakan kamus produk/periode/cabang di `app/entities.py` bila generator DS berubah | Rafiq, Fadhillah |
