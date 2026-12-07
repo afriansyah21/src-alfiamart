@@ -64,8 +64,8 @@ saat menebak:
 
 1. **Huruf kecil** (bawaan `TfidfVectorizer`).
 2. **Fitur kata**: 1–2 kata berurutan, misalnya "ubah harga".
-3. **Fitur potongan huruf**: 2–5 huruf di dalam kata, misalnya "hrg", "harg". Ini membuat model tahan typo dan singkatan
-   chat tanpa kamus singkatan.
+3. **Fitur potongan huruf**: potongan huruf di dalam kata, misalnya "hrg", "harg". Ini membuat model tahan typo dan
+   singkatan chat tanpa kamus singkatan. Bawaannya 2–5 huruf; hasil tuning memilih 2–4 huruf.
 4. **Bobot TF-IDF dengan `sublinear_tf`**: kata umum tidak terlalu mendominasi.
 
 Pembagian data memakai kolom `split` dari dataset, yang dibagi **per pola kalimat** (`group_id`). Variasi dari
@@ -132,135 +132,50 @@ Catatan cara membaca angka ini:
   kemungkinan lebih rendah. Angka final menunggu kalimat uji yang ditulis anggota tim tanpa melihat dataset.
 - Model dilatih ulang dengan seluruh data setelah evaluasi, sehingga angka di laporan berasal dari model yang dilatih
   dengan data train saja.
-- - Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
+- Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
   "kalau minggu lalu?" bisa salah ditebak.
 
+## Cara melatih ulang model
 
----
-
-# Panduan menjalankan
-
-Semua perintah dijalankan dari folder `ai-service`, sama seperti README layanan AI. Di Windows, selalu pakai `python -m`.
-
-## Langkah 1: Pasang library
+Latih ulang bila dataset intent berubah (misalnya generator DS dijalankan ulang) atau bila ingin mencoba parameter lain.
+Jalankan dari folder `ai-service`:
 
 ```bash
-cd ai-service
-.venv\Scripts\activate                       # Windows; Mac/Linux: source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-```
-
-`requirements.txt` sekarang berisi `scikit-learn`, jadi perintah di atas ikut memasangnya.
-
-## Langkah 2: Cek pengambil entitas
-
-```bash
-python -m pytest tests/test_entities.py -q
-python training/evaluasi_entitas.py
-```
-
-Yang diharapkan: semua tes lulus, dan tabel ketepatan sama dengan tabel di atas.
-
-## Langkah 3: Latih model
-
-```bash
-python training/train_intent.py --tuning
-```
-
-Yang diharapkan di layar:
-1. Jumlah data train/test/challenge.
-2. Akurasi dan macro-F1 dua model.
-3. Parameter terbaik hasil tuning.
-4. `Model disimpan: ...model/intent_model.joblib (... MB)`.
-5. `Laporan ditulis: ...training/hasil_training.md`.
-
-Buka `training/hasil_training.md`, lalu salin tabel perbandingan ke bagian **Hasil** di atas.
-
-Pertanyaan untuk dipahami sendiri saat membaca hasil:
-- Intent mana yang paling sering tertukar di confusion matrix? Kenapa menurutmu?
-- Di tabel ambang, apa yang terjadi pada "pesan langsung dijawab" dan "ketepatan" bila ambang dinaikkan dari 0,6 ke 0,7?
-- Apakah tuning menaikkan skor? Kalau tidak, skrip memakai parameter bawaan. Kenapa itu keputusan yang benar?
-
-## Langkah 4: Kunci versi scikit-learn
-
-File `.joblib` hanya aman dimuat dengan versi scikit-learn yang sama dengan saat training.
-
-```bash
-python -c "import sklearn; print(sklearn.__version__)"
-```
-
-Ganti baris `scikit-learn>=1.5,<2` di `requirements.txt` dengan versi itu, misalnya `scikit-learn==1.7.2`.
-
-## Langkah 5: Jalankan semua tes
-
-```bash
+python training/train_intent.py --tuning      # sekitar 1-3 menit
+python training/evaluasi_entitas.py           # ketepatan pengambil entitas
 python -m pytest
 ```
 
-Semua tes lama milik Septian harus tetap lulus. Tes kontrak sengaja memakai aturan kata kunci
-(`INTENT_MODEL_PATH=""` di `tests/conftest.py`), jadi hasilnya tidak berubah walaupun model sudah ada.
+Hasilnya:
+- `model/intent_model.joblib`: model baru (sekitar 0,5 MB). Commit file ini, karena server memuatnya langsung dari repo.
+- `training/hasil_training.md`: laporan lengkap (perbandingan model, F1 per intent, confusion matrix, ambang confidence,
+  kalimat challenge yang salah). Commit juga, lalu perbarui tabel **Hasil** di README ini.
 
-## Langkah 6: Coba langsung lewat Swagger
+Versi scikit-learn dikunci di `requirements.txt` (`scikit-learn==1.9.1`), karena file `.joblib` dari versi lain bisa gagal
+dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 
-```bash
-python -m uvicorn app.main:app --reload --port 8000
-```
+## Cara memakai di layanan AI
 
-1. Buka http://localhost:8000/health. `model_intent` harus bernilai `"loaded"`.
-2. Buka http://localhost:8000/docs → `POST /v1/chat` → Try it out. Isi `x-internal-key` dengan nilai di `.env`.
-3. Coba beberapa pesan dan lihat `intent` dan `confidence`:
-   - "brp harga gula?"
-   - "ganti harga gula jd 18rb"
-   - "omzet kmrn brp"
-   - "kenapa omzet turun"
-   - "cara impor csv gimana"
-   - "bikinin pantun"
-   - "gula" (pesan ambigu, seharusnya bot bertanya balik)
+| Variabel `.env` | Bawaan | Fungsi |
+|---|---|---|
+| `INTENT_MODEL_PATH` | `model/intent_model.joblib` | Lokasi file model. Kosong atau file tidak ada = memakai aturan kata kunci (stub) |
+| `INTENT_THRESHOLD` | `0.6` | Di bawah nilai ini, bot bertanya balik dan `action` selalu `null` |
 
-Bila `model_intent` masih `"stub"`, cek apakah file `model/intent_model.joblib` ada dan `INTENT_MODEL_PATH` di `.env`
-benar. Pesan penyebabnya muncul di log terminal.
+- `GET /health` menampilkan `model_intent: "loaded"` bila model dimuat, atau `"stub"` bila belum.
+- Saat layanan menyala, log menampilkan `Model intent dimuat: ...`. Bila label model berbeda dengan `app/schemas.py`,
+  layanan sengaja gagal menyala dan pesan penyebabnya muncul di log.
+- Tes kontrak (`tests/test_contract.py`) tetap memakai aturan kata kunci (`INTENT_MODEL_PATH=""` di `tests/conftest.py`),
+  supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`.
+- Bentuk respons `/v1/chat` tidak berubah. Yang berubah: `confidence` sekarang probabilitas asli dari model.
 
-## Langkah 7: Commit dan push
+## Pekerjaan berikutnya
 
-Cek dulu yang berubah:
-
-```bash
-cd ..
-git status
-git diff
-```
-
-Pastikan **tidak ada** `.env` di daftar. Lalu commit per bagian supaya riwayatnya mudah dibaca:
-
-```bash
-git add ai-service/app/entities.py ai-service/tests/test_entities.py ai-service/training/evaluasi_entitas.py
-git commit -m "feat(ai): pengambil entitas produk, harga, periode, cabang"
-
-git add ai-service/app/intent_model.py ai-service/app/config.py ai-service/app/stub.py ai-service/app/main.py ai-service/tests/conftest.py ai-service/tests/test_intent_model.py ai-service/.env.example ai-service/requirements.txt
-git commit -m "feat(ai): muat model intent dan ambang confidence di /v1/chat"
-
-git add ai-service/training/train_intent.py ai-service/training/README.md ai-service/training/hasil_training.md ai-service/model/intent_model.joblib ai-service/README.md
-git commit -m "feat(ai): training dan perbandingan model intent (AE-1)"
-
-git push
-```
-
-File model ikut di-commit supaya server (Render) bisa langsung memuatnya. Bila ukurannya lebih dari sekitar 50 MB,
-jangan di-commit dan diskusikan dengan Septian (misalnya training dijalankan saat build).
-
-## Langkah 8: Kabari tim
-
-- **Fadhillah:** dataset 6 intent disetujui dan dipakai. Minta konfirmasi bila kamus produk/periode/cabang di generator
-  berubah, karena kamusnya disalin di `app/entities.py`.
-- **Septian:** `stub_classify()` sudah diganti lewat `classify()`; `extract_entities()` siap dipakai saat
-  `build_chat_data()` disambungkan ke `/export/products`. Variabel baru di `.env`: `INTENT_MODEL_PATH`, `INTENT_THRESHOLD`.
-- **Ammar:** bentuk respons `/v1/chat` tidak berubah. Yang baru: `confidence` sekarang angka asli dari model, dan saat
-  confidence di bawah 0,6 bot membalas pertanyaan klarifikasi dengan `action: null`.
-- **Anggota FS:** minta mereka menulis kalimat challenge set tanpa melihat dataset (format di `data-science/intent/README.md`).
-
-## Langkah berikutnya
-
-1. Sambungkan `extract_entities()` ke `build_chat_data()` dengan daftar produk dari `/export/products` (bersama Septian).
-2. Uji pada challenge set tulisan tim, lalu perbarui angka di README ini.
-3. Bila ada server dengan RAM cukup, coba model embedding e5-small dari evaluasi DS.
-4. Fitur Tambahan (AE-4, AE-5): RAG, prompt terstruktur, uji 10 pertanyaan di luar konteks, model sentimen.
+| Pekerjaan | Penanggung jawab |
+|---|---|
+| Memanggil `extract_entities()` di `build_chat_data()` dengan daftar produk dari `/export/products` | Rafiq, Septian |
+| Menulis kalimat challenge set tanpa melihat dataset (format di `data-science/intent/README.md`) | Anggota FS |
+| Menguji ulang model pada challenge set tulisan tim, lalu memperbarui angka di README ini | Rafiq |
+| Menyamakan kamus produk/periode/cabang di `app/entities.py` bila generator DS berubah | Rafiq, Fadhillah |
+| Mencoba model embedding e5-small bila ada server dengan RAM cukup | Rafiq, Septian |
+| Fitur Tambahan AE-4 dan AE-5: RAG, prompt terstruktur, uji 10 pertanyaan di luar konteks, model sentimen | Rafiq |
