@@ -78,10 +78,10 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 
 | Sekarang (stub) | Nanti |
 |---|---|
-| `stub_classify()` | Model intent dan pengambil entitas (Rafiq) |
+| `stub_classify()` | **Sudah:** `classify()` memakai model intent bila `model/intent_model.joblib` ada (Rafiq, lihat `training/README.md`). Pengambil entitas siap di `app/entities.py`, belum dipanggil |
 | `build_chat_data()` | Jalur per intent, klien data `/export/*`, LLM (Rafiq dan Septian) |
 | `build_summary()` | Klien data, pandas, LLM, cache (Septian) |
-| `/health` → `model_intent: "stub"` | `"loaded"` setelah model dimuat |
+| `/health` → `model_intent: "stub"` | **Sudah:** `"loaded"` setelah model dimuat |
 
 ## Aturan
 
