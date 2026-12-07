@@ -1,6 +1,7 @@
 # Model Intent Chatbot Owner (AE-1)
 
-Penanggung jawab: Rafiq Napriyanto (AE). Dataset dari tim DS (Muhammad Fadhillah), layanan FastAPI dari Septian.
+Saya, Rafiq Napriyanto (AE), menulis dokumen ini untuk menjelaskan model intent chatbot owner. Dataset intent disusun
+oleh Muhammad Fadhillah (DS), dan layanan FastAPI tempat model ini dipasang dibangun oleh Septian (AE).
 
 ## Rumusan masalah
 
@@ -9,7 +10,7 @@ Sebelum bisa menjawab, sistem harus tahu **maksud** pesannya (intent) supaya pes
 mengambil data produk, menyiapkan usulan ubah harga, mengambil data penjualan, atau menolak pertanyaan di luar urusan toko.
 Untuk perintah, sistem juga perlu **entitas**: produk, harga baru, periode, dan cabang.
 
-Jadi tugasnya dua:
+Jadi tugas saya di bagian ini ada dua:
 1. **Klasifikasi intent**: satu pesan → satu dari 6 label, beserta tingkat keyakinan (confidence).
 2. **Pengambilan entitas**: produk, harga, periode, cabang dari pesan yang sama.
 
@@ -23,7 +24,7 @@ Jadi tugasnya dua:
 | `di_luar_konteks` | "bikinin pantun" | Ditolak dengan sopan |
 
 **Perubahan dari project plan:** project plan menyebut 4 intent termasuk `keluhan`. Karena chatbot hanya dipakai owner,
-`keluhan` dihapus dan diganti `analisis_bisnis` dan `tanya_panduan` (keputusan bersama DS, lihat
+saya dan Fadhillah menghapus `keluhan`, lalu menggantinya dengan `analisis_bisnis` dan `tanya_panduan` (lihat
 `data-science/intent/README.md`). Checklist hanya mewajibkan minimal 4 intent.
 
 ## Isi folder ini dan file yang terkait
@@ -59,8 +60,8 @@ Nama produk dicocokkan dengan data asli lewat `app/product_match.py` (lihat READ
 
 ## Preprocessing
 
-Model memakai `Pipeline` scikit-learn, jadi semua langkah ini ikut tersimpan di file model dan otomatis dijalankan
-saat menebak:
+Saya menyusun model sebagai `Pipeline` scikit-learn, jadi semua langkah ini ikut tersimpan di file model dan otomatis
+dijalankan saat menebak:
 
 1. **Huruf kecil** (bawaan `TfidfVectorizer`).
 2. **Fitur kata**: 1–2 kata berurutan, misalnya "ubah harga".
@@ -68,8 +69,9 @@ saat menebak:
    singkatan chat tanpa kamus singkatan. Bawaannya 2–5 huruf; hasil tuning memilih 2–4 huruf.
 4. **Bobot TF-IDF dengan `sublinear_tf`**: kata umum tidak terlalu mendominasi.
 
-Pembagian data memakai kolom `split` dari dataset, yang dibagi **per pola kalimat** (`group_id`). Variasi dari
-kalimat dasar yang sama tidak pernah ada di train dan test sekaligus, jadi skor test tidak terlalu optimis.
+Untuk membagi data, saya memakai kolom `split` dari dataset, yang dibagi **per pola kalimat** (`group_id`). Variasi dari
+kalimat dasar yang sama tidak pernah ada di train dan test sekaligus, jadi skor test tidak terlalu optimis. Tuning juga
+saya lakukan dengan cross-validation per pola, hanya pada data train.
 
 ## Sumber data dan library
 
@@ -79,6 +81,8 @@ kalimat dasar yang sama tidak pernah ada di train dan test sekaligus, jadi skor 
 
 ## Hasil
 
+Saya melatih dua model pada data train, lalu mengukurnya pada data test dan challenge set:
+
 | Model | Akurasi test | Macro-F1 test | Akurasi challenge |
 |---|---:|---:|---:|
 | TF-IDF + Logistic Regression (bawaan) | 81,6% | 0,810 | 91,7% |
@@ -87,7 +91,8 @@ kalimat dasar yang sama tidak pernah ada di train dan test sekaligus, jadi skor 
 
 Macro-F1 cross-validation per pola (data train): 0,814.
 
-Sebagai pembanding, evaluasi DS (`data-science/intent/evaluasi_dataset_intent.ipynb`) mencoba model embedding:
+Sebagai pembanding, saya juga memakai hasil evaluasi Fadhillah (`data-science/intent/evaluasi_dataset_intent.ipynb`),
+yang mencoba model embedding:
 
 | Model (evaluasi DS) | CV macro-F1 | Akurasi split | Challenge set |
 |---|---:|---:|---:|
@@ -95,7 +100,9 @@ Sebagai pembanding, evaluasi DS (`data-science/intent/evaluasi_dataset_intent.ip
 | e5-base + LR + masking | 0,926 | 92,2% | 85,0% |
 | TF-IDF + e5-base (masking + teks asli) + LR | 0,924 | 90,3% | 93,3% |
 
-### Alasan memilih TF-IDF + Logistic Regression untuk di-deploy
+### Alasan saya memilih TF-IDF + Logistic Regression untuk di-deploy
+
+Model embedding memang lebih akurat, tetapi saya memilih TF-IDF + Logistic Regression karena:
 
 1. **Muat di server gratis.** Render gratis hanya punya RAM 512 MB. Model e5-base sekitar 1,1 GB.
 2. **Punya probabilitas.** Ambang confidence 0,6 butuh `predict_proba`. Linear SVM tidak menyediakannya.
@@ -103,12 +110,13 @@ Sebagai pembanding, evaluasi DS (`data-science/intent/evaluasi_dataset_intent.ip
 4. **Bisa diganti tanpa merusak Express.** Kontrak `/v1/chat` tetap sama. Bila nanti ada server yang cukup, model
    embedding cukup dipasang di `app/intent_model.py`.
 
-Kekurangannya: akurasinya lebih rendah dari model embedding, terutama pada kalimat yang maknanya mirip tetapi kata-katanya
-berbeda. Ambang confidence membantu: pesan yang membuat model ragu dijawab dengan pertanyaan klarifikasi.
+Saya sadar pilihan ini punya kekurangan: akurasinya lebih rendah dari model embedding, terutama pada kalimat yang maknanya
+mirip tetapi kata-katanya berbeda. Untuk mengurangi dampaknya, saya memasang ambang confidence 0,6: pesan yang membuat
+model ragu dijawab dengan pertanyaan klarifikasi, bukan ditebak.
 
 ### Pengambil entitas
 
-Hasil `python training/evaluasi_entitas.py` pada 1.560 kalimat dataset:
+Saya mengukur pengambil entitas dengan `python training/evaluasi_entitas.py` pada 1.560 kalimat dataset:
 
 | Entitas | Kalimat berlabel | Ketepatan |
 |---|---:|---:|
@@ -117,21 +125,23 @@ Hasil `python training/evaluasi_entitas.py` pada 1.560 kalimat dataset:
 | periode | 388 | 96,1% |
 | cabang | 99 | 96,0% |
 
-Catatan cara membaca angka ini:
+Dari hasil itu, ada beberapa hal yang saya temukan:
 - Kesalahan periode dan cabang sebagian besar karena **typo** ("kemaern", "tko 2"). Aturan kamus tidak menangani typo.
 - Ada "periode ditemukan padahal label kosong", misalnya "naik jadi 14rb mulai hari ini". Di dataset, frasa itu memang
   tidak dilabeli, padahal hasil pengambilannya benar.
-- Kalimat "omzet sudah tembus sejuta?" menghasilkan harga 1.000.000. Karena itu, **harga hanya dipakai untuk intent
-  `ubah_harga`**.
+- Kalimat "omzet sudah tembus sejuta?" menghasilkan harga 1.000.000. Karena itu, saya **hanya memakai harga untuk
+  intent `ubah_harga`**.
 - Ketepatan produk 100% karena daftar produknya sama dengan yang dipakai membuat dataset. Pada produk asli, nama di
   database ("Gula pasir 1 kg") bisa berbeda dari tulisan owner ("gula"), jadi angkanya akan lebih rendah.
 
 ## Keterbatasan
 
+Keterbatasan yang saya ketahui sampai sekarang:
+
 - Dataset dan challenge set **sintetis** (challenge set ditulis dengan bantuan AI). Performa pada owner sungguhan
   kemungkinan lebih rendah. Angka final menunggu kalimat uji yang ditulis anggota tim tanpa melihat dataset.
-- Model dilatih ulang dengan seluruh data setelah evaluasi, sehingga angka di laporan berasal dari model yang dilatih
-  dengan data train saja.
+- Setelah evaluasi, saya melatih ulang model dengan seluruh data. Jadi angka di laporan berasal dari model yang dilatih
+  dengan data train saja, bukan dari model yang dipasang.
 - Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
   "kalau minggu lalu?" bisa salah ditebak.
 
