@@ -2,7 +2,8 @@
 
 **Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Jawaban chat dan angka ringkasan masih contoh,
 tetapi teks ringkasan sudah ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai (`fallback: true`).
-Gunanya supaya Express (Ammar) dan dasbor (Iqbal) bisa disambungkan sekarang, sebelum model intent (Rafiq) dan LLM siap.
+Intent pesan sudah ditebak **model intent** (TF-IDF + Logistic Regression, akurasi test 82,8%) bila `model/intent_model.joblib` ada.
+Penjelasan model, hasil evaluasi, dan cara melatih ulang ada di [`training/README.md`](training/README.md).
 
 ## Menjalankan di lokal
 
@@ -40,7 +41,10 @@ Di Windows 11, selalu jalankan lewat `python -m` (Smart App Control bisa memblok
 | `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for`, tanpa retry, tidak pernah melempar error | Eksperimen Gemini |
 | `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
-| `tests/` | 50 tes: kontrak, periode, pengaturan, klien LLM, dan ringkasan | Semua |
+| `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
+| `app/entities.py` | Pengambil entitas: produk, harga, periode, cabang (belum dipanggil di `/v1/chat`) | AE-1 |
+| `training/` | Skrip training, evaluasi entitas, laporan hasil, dan README model intent | AE-1 |
+| `tests/` | 95 tes: kontrak, periode, pengaturan, klien LLM, ringkasan, model intent, dan entitas | Semua |
 
 ## Endpoint
 
@@ -92,7 +96,6 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 
 ## Masih perlu disepakati
 
-- Label intent final dengan Rafiq (sekarang mengikuti dataset Fadhillah).
 - Asumsi periode dengan Fadhillah: minggu dimulai Senin, "7 hari terakhir" termasuk hari ini.
 - Batas tunggu Express 15 detik dengan Ammar.
 - Permintaan ke FS: stok per cabang di `/export/products`, cabang per transaksi di `/export/transactions`, endpoint baru `/export/price-history`, dan nama cabang yang tampil ke owner.
