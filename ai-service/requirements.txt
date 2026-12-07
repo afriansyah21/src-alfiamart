@@ -2,3 +2,7 @@ fastapi>=0.115,<1
 uvicorn[standard]>=0.30
 python-dotenv>=1.0
 google-genai>=3.7,<4
+# Model intent (AE-1). Versi saat training dan saat server berjalan harus sama, karena file .joblib
+# dari versi scikit-learn lain bisa gagal dimuat. Setelah training, kunci versinya di sini (lihat training/README.md).
+scikit-learn==1.9.1
+
