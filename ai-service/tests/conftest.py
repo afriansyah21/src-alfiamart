@@ -10,6 +10,8 @@ os.environ["LLM_API_KEY"] = ""
 # Tes kontrak memakai aturan kata kunci (stub), supaya hasilnya sama walaupun di laptop sudah ada file model.
 # Model asli diuji terpisah di test_intent_model.py.
 os.environ["INTENT_MODEL_PATH"] = ""
+# Tes memakai data contoh (app/data_client.py: SampleData), tidak pernah memanggil backend asli.
+os.environ["BACKEND_URL"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
