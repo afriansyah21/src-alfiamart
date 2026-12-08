@@ -22,6 +22,12 @@ class Settings:
     llm_model: str
     llm_thinking: str
     llm_timeout_s: float
+    intent_model_path: str
+    intent_threshold: float
+    backend_url: str
+    service_api_key: str
+    data_timeout_s: float
+    faq_url: str
 
 
 def load_settings() -> Settings:
@@ -35,6 +41,9 @@ def load_settings() -> Settings:
             '"INTERNAL_API_KEY" masih berisi teks contoh dari .env.example. Buat nilai acak dengan: '
             'python -c "import secrets; print(secrets.token_urlsafe(32))"'
         )
+    threshold = float(os.getenv("INTENT_THRESHOLD", "0.6"))
+    if not 0 <= threshold <= 1:
+        raise RuntimeError('"INTENT_THRESHOLD" harus di antara 0 dan 1')
     return Settings(
         internal_api_key=key,
         # Bawaan MATI (fail-closed): skenario uji hanya menyala bila sengaja diisi true.
@@ -45,6 +54,19 @@ def load_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_thinking=os.getenv("LLM_THINKING", "minimal").strip(),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_SECONDS", "8")),
+        # Lokasi file model hasil training/train_intent.py, relatif terhadap folder ai-service.
+        # Kosong atau file belum ada = memakai aturan kata kunci sementara (stub).
+        intent_model_path=os.getenv("INTENT_MODEL_PATH", "model/intent_model.joblib").strip(),
+        # Di bawah nilai ini, bot bertanya balik alih-alih menebak (usulan DS: 0,6).
+        intent_threshold=threshold,
+        # Alamat API Express, mis. http://localhost:3000/api/v1. Kosong = chatbot memakai data contoh.
+        backend_url=os.getenv("BACKEND_URL", "").strip().rstrip("/"),
+        # Sama dengan SERVICE_API_KEY di .env backend (header X-Service-Key untuk /export/*).
+        service_api_key=os.getenv("SERVICE_API_KEY", "").strip(),
+        # Batas ambil data dari Express (kontrak: 5 detik, karena Express hanya menunggu 15 detik).
+        data_timeout_s=float(os.getenv("DATA_TIMEOUT_SECONDS", "5")),
+        # Tautan dokumen FAQ untuk intent tanya_panduan. Boleh kosong.
+        faq_url=os.getenv("FAQ_URL", "").strip(),
     )
 
 

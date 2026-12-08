@@ -3,9 +3,10 @@ import logging
 
 from fastapi import APIRouter, Header
 
+from ..chat_flow import build_chat_data
 from ..config import settings
 from ..schemas import ERROR_RESPONSES, ChatRequest, ChatResponse
-from ..stub import StubScenario, apply_failure_scenario, build_chat_data
+from ..stub import StubScenario, apply_failure_scenario
 
 logger = logging.getLogger("ai-service")
 router = APIRouter(tags=["chat"])
@@ -20,7 +21,7 @@ async def chat(
 ) -> ChatResponse:
     scenario = x_stub_scenario if settings.stub_scenarios else None
     await apply_failure_scenario(scenario)
-    data = build_chat_data(req.message, req.channel, scenario)
+    data = await build_chat_data(req.message, req.channel, scenario)
     # Jejak di log memakai session_id. Isi pesan dan kunci tidak dicatat.
     logger.info("chat session=%s channel=%s intent=%s fallback=%s", req.session_id, req.channel, data.intent, data.fallback)
     return ChatResponse(data=data)

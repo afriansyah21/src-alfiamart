@@ -1,8 +1,12 @@
 # Layanan AI SRC Alfiamart
 
-**Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Jawaban chat dan angka ringkasan masih contoh,
-tetapi teks ringkasan sudah ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai (`fallback: true`).
-Gunanya supaya Express (Ammar) dan dasbor (Iqbal) bisa disambungkan sekarang, sebelum model intent (Rafiq) dan LLM siap.
+**Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Chat untuk `tanya_produk`, `ubah_harga`,
+`tanya_panduan`, dan `di_luar_konteks` sudah memakai data produk asli dari Express bila `BACKEND_URL` diisi (lihat
+[Jawaban chat per intent](#jawaban-chat-per-intent)). Jawaban `cek_penjualan`, `analisis_bisnis`, dan angka ringkasan
+masih contoh, tetapi teks ringkasan sudah ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai
+(`fallback: true`).
+Intent pesan sudah ditebak **model intent** (TF-IDF + Logistic Regression, akurasi test 82,8%) bila `model/intent_model.joblib` ada.
+Penjelasan model, hasil evaluasi, dan cara melatih ulang ada di [`training/README.md`](training/README.md).
 
 ## Menjalankan di lokal
 
@@ -33,14 +37,20 @@ Di Windows 11, selalu jalankan lewat `python -m` (Smart App Control bisa memblok
 | `app/errors.py` | Format error amplop, termasuk mengganti 422 bawaan FastAPI menjadi 400 | Sesi 2c |
 | `app/security.py` | Pemeriksaan `X-Internal-Key` | Sesi 5 |
 | `app/periods.py` | Nama periode (`kemarin`, `minggu_lalu`, ...) menjadi rentang waktu WIB | Sesi 3 |
-| `app/stub.py` | Jawaban contoh dan simulasi gangguan. **Bagian yang nanti diganti** | – |
+| `app/chat_flow.py` | Alur `/v1/chat`: tebak intent, ambil data, susun jawaban per intent | AE-1 |
+| `app/data_client.py` | Data produk dan riwayat harga dari Express (`/export/*`), atau data contoh bila `BACKEND_URL` kosong | – |
+| `app/product_match.py` | Mencocokkan tulisan owner ("gula") dengan nama produk ("Gula pasir 1 kg") | AE-1 |
+| `app/stub.py` | Aturan kata kunci, jawaban contoh penjualan, dan simulasi gangguan. **Bagian yang nanti diganti** | – |
 | `app/routers/chat.py` | `POST /v1/chat` | Sesi 2 |
 | `app/routers/summaries.py` | `GET /v1/summaries` | Sesi 3 |
 | `app/config.py` | Membaca `.env`. Layanan menolak jalan kalau `INTERNAL_API_KEY` kosong atau masih teks contoh; `STUB_SCENARIOS` mati bila tidak diisi | Sesi 5 |
 | `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for`, tanpa retry, tidak pernah melempar error | Eksperimen Gemini |
 | `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
-| `tests/` | 50 tes: kontrak, periode, pengaturan, klien LLM, dan ringkasan | Semua |
+| `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
+| `app/entities.py` | Pengambil entitas: harga, periode, cabang (dipakai di `chat_flow.py`) | AE-1 |
+| `training/` | Skrip training, evaluasi entitas, laporan hasil, dan README model intent | AE-1 |
+| `tests/` | Tes kontrak, periode, pengaturan, klien LLM, ringkasan, model intent, entitas, pencocokan produk, dan alur chat | Semua |
 
 ## Endpoint
 
@@ -78,10 +88,35 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 
 | Sekarang (stub) | Nanti |
 |---|---|
-| `stub_classify()` | Model intent dan pengambil entitas (Rafiq) |
-| `build_chat_data()` | Jalur per intent, klien data `/export/*`, LLM (Rafiq dan Septian) |
+| `stub_classify()` | **Sudah:** `classify()` memakai model intent bila `model/intent_model.joblib` ada (Rafiq, lihat `training/README.md`) |
+| `build_chat_data()` | **Sebagian:** pindah ke `app/chat_flow.py`. `tanya_produk`, `ubah_harga`, `tanya_panduan`, `di_luar_konteks` sudah memakai data asli (Rafiq). `cek_penjualan` dan `analisis_bisnis` menunggu data transaksi + LLM (Septian) |
 | `build_summary()` | Klien data, pandas, LLM, cache (Septian) |
-| `/health` → `model_intent: "stub"` | `"loaded"` setelah model dimuat |
+| `/health` → `model_intent: "stub"` | **Sudah:** `"loaded"` setelah model dimuat |
+
+## Jawaban chat per intent
+
+| Intent | Data | Jawaban |
+|---|---|---|
+| `tanya_produk` | `/export/products` | Harga dan stok per cabang. Bila beberapa produk cocok ("gula"), semuanya ditampilkan |
+| `ubah_harga` | `/export/products` | `price_proposal` (harga lama dari database, harga baru dari pesan). Bertanya balik bila produk tidak ketemu, lebih dari satu produk cocok, atau harga tidak disebut. Peringatan bila perubahan lebih dari 50% |
+| `ubah_harga` dengan "batal"/"kembalikan" | `/export/price-history` | `price_revert` untuk perubahan **terakhir yang belum dibatalkan**, sama dengan aturan `POST /price-history/{id}/revert` |
+| `tanya_panduan` | – | Tautan `FAQ_URL` (tanpa RAG/LLM) |
+| `di_luar_konteks` | – | Penolakan sopan |
+| `cek_penjualan`, `analisis_bisnis` | **Menyusul** (Septian) | Dengan data asli: pesan "sedang disiapkan", tanpa angka contoh. Dengan data contoh: jawaban contoh |
+
+AI tidak pernah mengubah harga: owner menyimpan usulan lewat pratinjau di dasbor.
+
+Variabel `.env` untuk data asli:
+
+| Variabel | Contoh | Keterangan |
+|---|---|---|
+| `BACKEND_URL` | `http://localhost:3000/api/v1` | Kosong = chatbot memakai **data contoh**, dan log memberi peringatan saat menyala |
+| `SERVICE_API_KEY` | – | Sama dengan `SERVICE_API_KEY` di `.env` backend. Jangan di-commit |
+| `DATA_TIMEOUT_SECONDS` | `5` | Batas ambil data. Gagal atau lambat = jawaban `fallback: true` tanpa angka |
+| `FAQ_URL` | – | Tautan dokumen FAQ untuk `tanya_panduan` |
+
+Daftar produk disimpan sementara selama 60 detik, jadi harga yang baru diubah bisa terlihat di chatbot paling lama
+1 menit kemudian. Klien data baru berisi produk dan riwayat harga; data transaksi ditambahkan di `app/data_client.py`.
 
 ## Aturan
 
@@ -92,7 +127,6 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 
 ## Masih perlu disepakati
 
-- Label intent final dengan Rafiq (sekarang mengikuti dataset Fadhillah).
 - Asumsi periode dengan Fadhillah: minggu dimulai Senin, "7 hari terakhir" termasuk hari ini.
 - Batas tunggu Express 15 detik dengan Ammar.
 - Permintaan ke FS: stok per cabang di `/export/products`, cabang per transaksi di `/export/transactions`, endpoint baru `/export/price-history`, dan nama cabang yang tampil ke owner.
