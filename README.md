@@ -25,8 +25,8 @@ npm run dev                 # http://localhost:3000/api/v1/health
 ```
 Akun contoh dari seed, semua dengan kata sandi `password123` (hanya untuk pengembangan; jangan dipakai di server publik):
 
-| Isi kolom Username | Peran | Cabang |
-|---|---|---|
+| Username | Password |
+|---|---|
 | `owner` | adipala2026 |
 | `alfiamartsatu` | adipala_kasir1 |
 | `alfiamartdua` | cilacap_kasir2 |
