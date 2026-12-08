@@ -27,10 +27,9 @@ Akun contoh dari seed, semua dengan kata sandi `password123` (hanya untuk pengem
 
 | Isi kolom Username | Peran | Cabang |
 |---|---|---|
-| `owner@example.com` | owner | semua |
-| `alfiamartsatu` | kasir | Alfiamart 1 |
-| `alfiamartdua` | kasir | Alfiamart 2 |
-| `kasir@example.com` | kasir | dianggap Alfiamart 1 |
+| `owner` | adipala2026 |
+| `alfiamartsatu` | adipala_kasir1 |
+| `alfiamartdua` | cilacap_kasir2 |
 
 ### Front-end
 ```bash
