@@ -6,6 +6,7 @@ import ImportDialog from '../components/ImportDialog.jsx';
 import PriceHistory from '../components/PriceHistory.jsx';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
+import Select from '../components/Select.jsx';
 import {
   Search, Upload, Plus, Pencil, History, PowerOff, PowerIcon, AlertCircle,
   Package, ChevronLeft, ChevronRight, Tag, Boxes, ArrowUpDown, Filter, Trash2
@@ -130,15 +131,15 @@ export default function Products() {
           <div className="relative">
             <Filter size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <label htmlFor="cat" className="sr-only">Filter kategori</label>
-            <select
+            <Select
               id="cat"
-              className="field !pl-10 h-11 text-sm font-medium text-[#334155]"
+              className="min-w-[180px] text-sm font-medium"
               value={category}
               onChange={(e) => { setCategory(e.target.value); setPage(1); }}
             >
               <option value="">Semua Kategori</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
 import { useAuth } from '../auth.jsx';
+import Select from '../components/Select.jsx';
 import {
   Search, Package, AlertCircle, RefreshCw, Store, CheckCircle2, AlertTriangle, Layers
 } from 'lucide-react';
@@ -149,8 +150,8 @@ export default function StokCabang() {
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            className="field h-10 text-sm font-medium"
+          <Select
+            className="min-w-[180px] text-sm font-medium"
             value={category}
             onChange={(e) => { setCategory(e.target.value); setPage(1); }}
           >
@@ -158,7 +159,7 @@ export default function StokCabang() {
             {categories.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
