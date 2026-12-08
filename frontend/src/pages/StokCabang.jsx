@@ -19,9 +19,7 @@ export default function StokCabang() {
   const [loading, setLoading]       = useState(true);
   const [error, setError]           = useState('');
 
-  // Identifikasi cabang kasir saat ini
-  const isCabang1 = user?.username === 'alfiamartsatu';
-  const isCabang2 = user?.username === 'alfiamartdua';
+  const isCabang2 = user?.role === 'kasir' && user.branch === 'alfiamart2';
   const branchName = isCabang2 ? 'Alfiamart 2' : 'Alfiamart 1';
   const branchStockKey = isCabang2 ? 'stock_alfiamart2' : 'stock_alfiamart1';
 

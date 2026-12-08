@@ -8,7 +8,14 @@ export function requireAuth(req, _res, next) {
   if (!token) return next(unauthorized());
   try {
     const payload = jwt.verify(token, config.jwtSecret);
-    req.user = { id: payload.sub, role: payload.role, name: payload.name, username: payload.username };
+    const legacyBranch = payload.username?.toLowerCase() === 'alfiamartdua' ? 'alfiamart2' : 'alfiamart1';
+    req.user = {
+      id: payload.sub,
+      role: payload.role,
+      name: payload.name,
+      username: payload.username,
+      branch: payload.role === 'kasir' ? (payload.branch || legacyBranch) : null,
+    };
     next();
   } catch {
     next(unauthorized('Sesi tidak valid atau sudah berakhir, silakan login ulang'));

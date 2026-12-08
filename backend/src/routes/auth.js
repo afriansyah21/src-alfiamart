@@ -15,24 +15,24 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
     const { username, password } = req.valid.body;
     // Mendukung login dengan username maupun email
     const { rows } = await query(
-      'SELECT id, name, username, email, role, password_hash FROM users WHERE lower(coalesce(username, \'\')) = lower($1) OR lower(coalesce(email, \'\')) = lower($1)',
+      'SELECT id, name, username, email, role, branch, password_hash FROM users WHERE lower(coalesce(username, \'\')) = lower($1) OR lower(coalesce(email, \'\')) = lower($1)',
       [username]
     );
     const user = rows[0];
     // Pesan sengaja sama agar tidak membocorkan apakah username terdaftar
     if (!user || !(await bcrypt.compare(password, user.password_hash))) throw unauthorized('Username atau kata sandi salah');
     const token = jwt.sign(
-      { role: user.role, name: user.name, username: user.username },
+      { role: user.role, name: user.name, username: user.username, branch: user.branch },
       config.jwtSecret,
       { subject: user.id, expiresIn: config.jwtExpiresIn }
     );
-    res.json({ success: true, data: { token, user: { id: user.id, name: user.name, username: user.username, email: user.email, role: user.role } } });
+    res.json({ success: true, data: { token, user: { id: user.id, name: user.name, username: user.username, email: user.email, role: user.role, branch: user.branch } } });
   } catch (err) { next(err); }
 });
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const { rows } = await query('SELECT id, name, username, email, role FROM users WHERE id = $1', [req.user.id]);
+    const { rows } = await query('SELECT id, name, username, email, role, branch FROM users WHERE id = $1', [req.user.id]);
     if (!rows[0]) throw unauthorized('Akun tidak ditemukan');
     res.json({ success: true, data: rows[0] });
   } catch (err) { next(err); }

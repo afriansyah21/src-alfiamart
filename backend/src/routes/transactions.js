@@ -2,14 +2,23 @@ import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { validate } from '../middleware/validate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { ApiError, badRequest, notFound } from '../errors.js';
-import { transactionSchema, transactionBatchSchema, dateRangeQuery, idParam } from '../schemas.js';
+import { ApiError, badRequest, conflict, notFound } from '../errors.js';
+import {
+  transactionSchema,
+  transactionUpdateSchema,
+  transactionBatchSchema,
+  dateRangeQuery,
+  idParam,
+} from '../schemas.js';
 
 const MAX_TOTAL = 2_000_000_000; // batas INTEGER PostgreSQL
+const BRANCHES = ['alfiamart1', 'alfiamart2'];
+const stockColumn = (branch) => branch === 'alfiamart2' ? 'stock_alfiamart2' : 'stock_alfiamart1';
 
 async function loadTransaction(clientOrPool, where, param) {
   const t = (await clientOrPool.query(
-    `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at, t.cashier_id, u.name AS cashier_name
+    `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at,
+            t.cashier_id, t.branch, t.cancelled_at, t.cancelled_by, u.name AS cashier_name
      FROM transactions t JOIN users u ON u.id = t.cashier_id WHERE ${where}`, [param])).rows[0];
   if (!t) return null;
   t.items = (await clientOrPool.query(
@@ -17,75 +26,206 @@ async function loadTransaction(clientOrPool, where, param) {
   return t;
 }
 
+async function setBranchStock(client, product, branch, nextBranchStock, { restoreSellability = false } = {}) {
+  if (nextBranchStock < 0) {
+    throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi`);
+  }
+  const stock1 = branch === 'alfiamart1' ? nextBranchStock : product.stock_alfiamart1;
+  const stock2 = branch === 'alfiamart2' ? nextBranchStock : product.stock_alfiamart2;
+  const total = stock1 + stock2;
+  const depleted = total <= 0;
+  const reactivate = restoreSellability && product.auto_disabled_by_stock && !depleted;
+  const isActive = depleted ? false : reactivate ? true : product.is_active;
+  const autoDisabledByStock = depleted
+    ? product.auto_disabled_by_stock || product.is_active
+    : reactivate ? false : product.auto_disabled_by_stock;
+  await client.query(
+    `UPDATE products
+     SET stock_alfiamart1 = $2, stock_alfiamart2 = $3, stock = $4,
+         is_active = $5, auto_disabled_by_stock = $6,
+         updated_at = now()
+     WHERE id = $1`,
+    [product.id, stock1, stock2, total, isActive, autoDisabledByStock]
+  );
+  product.stock_alfiamart1 = stock1;
+  product.stock_alfiamart2 = stock2;
+  product.is_active = isActive;
+  product.auto_disabled_by_stock = autoDisabledByStock;
+}
+
+function assertCanReadDuplicate(transaction, user, branch) {
+  if (user.role === 'kasir' && transaction.branch !== branch) throw notFound('Transaksi tidak ditemukan');
+}
+
 // Menyimpan satu transaksi secara idempoten berdasarkan client_id.
 // Mengembalikan { duplicate, transaction }.
 export async function createTransaction(payload, user) {
   return withTransaction(async (c) => {
-    const existing = await loadTransaction(c, 't.client_id = $1', payload.client_id);
-    if (existing) return { duplicate: true, transaction: existing };
+    const branch = user?.role === 'owner' ? payload.branch : user?.branch;
+    if (!BRANCHES.includes(branch)) throw badRequest('Cabang transaksi tidak valid');
 
-    const ids = [...new Set(payload.items.map((i) => i.product_id))];
+    const existing = await loadTransaction(c, 't.client_id = $1', payload.client_id);
+    if (existing) {
+      assertCanReadDuplicate(existing, user, branch);
+      return { duplicate: true, transaction: existing };
+    }
+
+    const ids = [...new Set(payload.items.map((item) => item.product_id))].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2 FROM products WHERE id = ANY($1::uuid[]) FOR UPDATE',
+      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const isCabang2 = user?.username === 'alfiamartdua';
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const requested = new Map();
+    for (const item of payload.items) {
+      const product = byId.get(item.product_id);
+      if (!product) throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${item.product_id} tidak ditemukan`);
+      requested.set(item.product_id, (requested.get(item.product_id) || 0) + item.qty);
+    }
+
+    for (const [productId, qty] of requested) {
+      const product = byId.get(productId);
+      const available = product[stockColumn(branch)] ?? 0;
+      if (qty > available) {
+        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${available}, diminta: ${qty})`);
+      }
+    }
 
     const lines = payload.items.map((item) => {
-      const p = byId.get(item.product_id);
-      if (!p) throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${item.product_id} tidak ditemukan`);
-      const currentBranchStock = isCabang2 ? (p.stock_alfiamart2 ?? 0) : (p.stock_alfiamart1 ?? 0);
-      if (item.qty > currentBranchStock) {
-        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${p.name} di cabang tidak mencukupi (tersedia: ${currentBranchStock}, diminta: ${item.qty})`);
-      }
-      const unitPrice = item.unit_price ?? p.price;
-      return { product_id: p.id, name: p.name, unit_price: unitPrice, qty: item.qty, subtotal: unitPrice * item.qty };
+      const product = byId.get(item.product_id);
+      const unitPrice = item.unit_price ?? product.price;
+      return {
+        product_id: product.id,
+        name: product.name,
+        unit_price: unitPrice,
+        qty: item.qty,
+        subtotal: unitPrice * item.qty,
+      };
     });
-    const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
+    const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
     if (total > MAX_TOTAL) throw badRequest('Total transaksi melebihi batas yang diizinkan');
 
     const ins = await c.query(
-      `INSERT INTO transactions (client_id, cashier_id, payment_method, total, occurred_at)
-       VALUES ($1,$2,$3,$4,$5) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
-      [payload.client_id, user.id, payload.payment_method, total, payload.occurred_at]);
-    if (!ins.rows[0]) { // dikirim bersamaan dari dua permintaan: anggap duplikat
-      return { duplicate: true, transaction: await loadTransaction(c, 't.client_id = $1', payload.client_id) };
+      `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
+      [payload.client_id, user.id, branch, payload.payment_method, total, payload.occurred_at]);
+    if (!ins.rows[0]) {
+      const duplicate = await loadTransaction(c, 't.client_id = $1', payload.client_id);
+      assertCanReadDuplicate(duplicate, user, branch);
+      return { duplicate: true, transaction: duplicate };
     }
-    for (const l of lines) {
+
+    for (const line of lines) {
       await c.query(
         'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6)',
-        [ins.rows[0].id, l.product_id, l.name, l.unit_price, l.qty, l.subtotal]);
-
-      // Pengurangan stok otomatis saat transaksi berhasil disimpan
-      // Jika kasir adalah alfiamartsatu, kurangi stock_alfiamart1
-      // Jika kasir adalah alfiamartdua, kurangi stock_alfiamart2
-      // Update juga total stock = stock_alfiamart1 + stock_alfiamart2
-      // Jika total stok habis (<= 0), otomatis set is_active = FALSE
-      if (user?.username === 'alfiamartdua') {
-        await c.query(
-          `UPDATE products 
-           SET stock_alfiamart2 = GREATEST(0, stock_alfiamart2 - $2),
-               stock = GREATEST(0, stock_alfiamart1 + GREATEST(0, stock_alfiamart2 - $2)),
-               is_active = CASE WHEN (stock_alfiamart1 + GREATEST(0, stock_alfiamart2 - $2)) <= 0 THEN FALSE ELSE is_active END,
-               updated_at = now()
-           WHERE id = $1`,
-          [l.product_id, l.qty]
-        );
-      } else {
-        // Default untuk alfiamartsatu atau lainnya
-        await c.query(
-          `UPDATE products 
-           SET stock_alfiamart1 = GREATEST(0, stock_alfiamart1 - $2),
-               stock = GREATEST(0, GREATEST(0, stock_alfiamart1 - $2) + stock_alfiamart2),
-               is_active = CASE WHEN (GREATEST(0, stock_alfiamart1 - $2) + stock_alfiamart2) <= 0 THEN FALSE ELSE is_active END,
-               updated_at = now()
-           WHERE id = $1`,
-          [l.product_id, l.qty]
-        );
-      }
+        [ins.rows[0].id, line.product_id, line.name, line.unit_price, line.qty, line.subtotal]);
+    }
+    for (const [productId, qty] of requested) {
+      const product = byId.get(productId);
+      await setBranchStock(c, product, branch, product[stockColumn(branch)] - qty);
     }
     return { duplicate: false, transaction: await loadTransaction(c, 't.id = $1', ins.rows[0].id) };
+  });
+}
+
+async function editTransaction(id, payload) {
+  return withTransaction(async (c) => {
+    const lockedTransaction = await c.query('SELECT id FROM transactions WHERE id = $1 FOR UPDATE', [id]);
+    if (!lockedTransaction.rows[0]) throw notFound('Transaksi tidak ditemukan');
+    const transaction = await loadTransaction(c, 't.id = $1', id);
+    if (transaction.cancelled_at) throw conflict('Transaksi yang dibatalkan tidak dapat diedit');
+
+    const oldQuantities = new Map();
+    for (const item of transaction.items) {
+      oldQuantities.set(item.product_id, (oldQuantities.get(item.product_id) || 0) + item.qty);
+    }
+    const newQuantities = new Map();
+    for (const item of payload.items) {
+      newQuantities.set(item.product_id, (newQuantities.get(item.product_id) || 0) + item.qty);
+    }
+    const ids = [...new Set([...oldQuantities.keys(), ...newQuantities.keys()])].sort();
+    const { rows: products } = await c.query(
+      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      [ids]
+    );
+    const byId = new Map(products.map((product) => [product.id, product]));
+    for (const productId of ids) {
+      if (!byId.has(productId)) {
+        throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
+      }
+    }
+
+    const lines = payload.items.map((item) => {
+      const product = byId.get(item.product_id);
+      return {
+        product_id: product.id,
+        name: product.name,
+        unit_price: item.unit_price,
+        qty: item.qty,
+        subtotal: item.unit_price * item.qty,
+      };
+    });
+    const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
+    if (total > MAX_TOTAL) throw badRequest('Total transaksi melebihi batas yang diizinkan');
+
+    const branchStock = stockColumn(transaction.branch);
+    for (const [productId, qty] of newQuantities) {
+      const product = byId.get(productId);
+      const available = product[branchStock] + (oldQuantities.get(productId) || 0);
+      if (qty > available) {
+        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${available}, diminta: ${qty})`);
+      }
+    }
+
+    await c.query('DELETE FROM transaction_items WHERE transaction_id = $1', [id]);
+    for (const line of lines) {
+      await c.query(
+        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6)',
+        [id, line.product_id, line.name, line.unit_price, line.qty, line.subtotal]);
+    }
+    for (const productId of ids) {
+      const product = byId.get(productId);
+      const nextStock = product[branchStock] +
+        (oldQuantities.get(productId) || 0) -
+        (newQuantities.get(productId) || 0);
+      await setBranchStock(c, product, transaction.branch, nextStock, { restoreSellability: true });
+    }
+    await c.query(
+      'UPDATE transactions SET payment_method = $2, total = $3, occurred_at = $4 WHERE id = $1',
+      [id, payload.payment_method, total, payload.occurred_at]
+    );
+    return loadTransaction(c, 't.id = $1', id);
+  });
+}
+
+async function cancelTransaction(id, ownerId) {
+  return withTransaction(async (c) => {
+    const lockedTransaction = await c.query('SELECT id FROM transactions WHERE id = $1 FOR UPDATE', [id]);
+    if (!lockedTransaction.rows[0]) throw notFound('Transaksi tidak ditemukan');
+    const transaction = await loadTransaction(c, 't.id = $1', id);
+    if (transaction.cancelled_at) return transaction;
+
+    const quantities = new Map();
+    for (const item of transaction.items) {
+      quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.qty);
+    }
+    const ids = [...quantities.keys()].sort();
+    const { rows: products } = await c.query(
+      'SELECT id, name, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      [ids]
+    );
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const branchStock = stockColumn(transaction.branch);
+    for (const [productId, qty] of quantities) {
+      const product = byId.get(productId);
+      if (!product) throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${productId} tidak ditemukan`);
+      await setBranchStock(c, product, transaction.branch, product[branchStock] + qty, { restoreSellability: true });
+    }
+    await c.query(
+      'UPDATE transactions SET cancelled_at = now(), cancelled_by = $2 WHERE id = $1',
+      [id, ownerId]
+    );
+    return loadTransaction(c, 't.id = $1', id);
   });
 }
 
@@ -126,28 +266,51 @@ router.post('/batch', validate(transactionBatchSchema), async (req, res, next) =
 
 router.get('/', validate(dateRangeQuery, 'query'), async (req, res, next) => {
   try {
-    const { from, to, page, limit } = req.valid.query;
+    const { from, to, page, limit, branch } = req.valid.query;
     const where = [];
     const params = [];
-    if (req.user.role === 'kasir') { params.push(req.user.id); where.push(`t.cashier_id = $${params.length}`); }
+    if (req.user.role === 'kasir') {
+      params.push(req.user.branch);
+      where.push(`t.branch = $${params.length}`);
+    } else if (branch) {
+      params.push(branch);
+      where.push(`t.branch = $${params.length}`);
+    }
     if (from) { params.push(from); where.push(`t.occurred_at >= $${params.length}`); }
     if (to) { params.push(to); where.push(`t.occurred_at <= $${params.length}`); }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = Number((await query(`SELECT count(*) FROM transactions t ${clause}`, params)).rows[0].count);
     params.push(limit, (page - 1) * limit);
     const { rows } = await query(
-      `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at, u.name AS cashier_name
+      `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at,
+              t.cashier_id, t.branch, t.cancelled_at, t.cancelled_by, u.name AS cashier_name
        FROM transactions t JOIN users u ON u.id = t.cashier_id ${clause}
        ORDER BY t.occurred_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
     res.json({ success: true, data: rows, meta: { page, limit, total } });
   } catch (err) { next(err); }
 });
 
+router.put('/:id', requireRole('owner'), validate(idParam, 'params'), validate(transactionUpdateSchema), async (req, res, next) => {
+  try {
+    const transaction = await editTransaction(req.valid.params.id, req.valid.body);
+    res.json({ success: true, data: transaction });
+  } catch (err) { next(err); }
+});
+
+router.delete('/:id', requireRole('owner'), validate(idParam, 'params'), async (req, res, next) => {
+  try {
+    const transaction = await cancelTransaction(req.valid.params.id, req.user.id);
+    res.json({ success: true, data: transaction });
+  } catch (err) { next(err); }
+});
+
 router.get('/:id', validate(idParam, 'params'), async (req, res, next) => {
   try {
-    const t = await loadTransaction({ query }, 't.id = $1', req.valid.params.id);
-    if (!t || (req.user.role === 'kasir' && t.cashier_id !== req.user.id)) throw notFound('Transaksi tidak ditemukan');
-    res.json({ success: true, data: t });
+    const transaction = await loadTransaction({ query }, 't.id = $1', req.valid.params.id);
+    if (!transaction || (req.user.role === 'kasir' && transaction.branch !== req.user.branch)) {
+      throw notFound('Transaksi tidak ditemukan');
+    }
+    res.json({ success: true, data: transaction });
   } catch (err) { next(err); }
 });
 

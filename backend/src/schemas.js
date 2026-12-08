@@ -64,19 +64,30 @@ export const importRowSchema = Joi.object({
   price,
 }).required();
 
+const occurredAt = Joi.date().iso().custom((value, helpers) =>
+  (value.getTime() > Date.now() + 5 * 60 * 1000 ? helpers.message('Waktu transaksi tidak boleh di masa depan') : value));
+
+const transactionItemSchema = Joi.object({
+  product_id: Joi.string().guid().required(),
+  qty: Joi.number().integer().min(1).max(1000).required(),
+});
+
 export const transactionSchema = Joi.object({
   client_id: Joi.string().guid().required(),
   payment_method: Joi.string().valid('tunai', 'qris', 'transfer').required(),
+  branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
   // Toleransi 5 menit untuk jam perangkat kasir yang sedikit lebih maju dari server
-  occurred_at: Joi.date().iso().required().custom((value, helpers) =>
-    (value.getTime() > Date.now() + 5 * 60 * 1000 ? helpers.message('Waktu transaksi tidak boleh di masa depan') : value)),
-  items: Joi.array().items(Joi.object({
-    product_id: Joi.string().guid().required(),
-    qty: Joi.number().integer().min(1).max(1000).required(),
+  occurred_at: occurredAt.required(),
+  items: Joi.array().items(transactionItemSchema.keys({
     // harga yang dilihat kasir saat transaksi (penting untuk transaksi offline).
     // Jika tidak dikirim, server memakai harga produk saat ini.
     unit_price: price,
   })).min(1).max(100).required(),
+});
+export const transactionUpdateSchema = Joi.object({
+  payment_method: Joi.string().valid('tunai', 'qris', 'transfer').required(),
+  occurred_at: occurredAt.required(),
+  items: Joi.array().items(transactionItemSchema.keys({ unit_price: price.required() })).min(1).max(100).required(),
 });
 export const transactionBatchSchema = Joi.object({
   transactions: Joi.array().min(1).max(50).required(),
@@ -87,6 +98,7 @@ export const dateRangeQuery = Joi.object({
   to: Joi.date().iso(),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(500).default(100),
+  branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
 });
 
 export const chatSchema = Joi.object({

@@ -103,11 +103,15 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       if (next.stock === 0 && changes.is_active === undefined) {
         next.is_active = false;
       }
+      const stockChanged = changes.stock !== undefined ||
+        changes.stock_alfiamart1 !== undefined ||
+        changes.stock_alfiamart2 !== undefined;
+      if (changes.is_active !== undefined || stockChanged) next.auto_disabled_by_stock = false;
       const { rows } = await c.query(
         `UPDATE products 
-         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9, description=$10, is_active=$11, updated_at=now() 
+         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9, description=$10, is_active=$11, auto_disabled_by_stock=$12, updated_at=now()
          WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active]);
+        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);
@@ -127,7 +131,7 @@ router.delete('/:id', requireRole('owner'), validate(idParam, 'params'), async (
       const hasTx = (await c.query('SELECT 1 FROM transaction_items WHERE product_id = $1 LIMIT 1', [id])).rows.length > 0;
       if (hasTx) {
         // Jika ada transaksi, jangan hapus fisik agar integrity laporan kasir tetap utuh, tandai is_active = FALSE
-        await c.query('UPDATE products SET is_active = FALSE, updated_at = now() WHERE id = $1', [id]);
+        await c.query('UPDATE products SET is_active = FALSE, auto_disabled_by_stock = FALSE, updated_at = now() WHERE id = $1', [id]);
       } else {
         // Jika belum pernah ditransaksikan, hapus fisik sepenuhnya dari database
         await c.query('DELETE FROM price_history WHERE product_id = $1', [id]);
@@ -173,7 +177,7 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
           await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,NULL,$2,$3,'import')`, [id, r.price, req.user.id]);
           result.created += 1;
         } else {
-          await c.query('UPDATE products SET name=$2, category=$3, unit=$4, price=$5, is_active=TRUE, updated_at=now() WHERE id=$1',
+          await c.query('UPDATE products SET name=$2, category=$3, unit=$4, price=$5, is_active=TRUE, auto_disabled_by_stock=FALSE, updated_at=now() WHERE id=$1',
             [cur.id, r.name, r.category, r.unit, r.price]);
           if (cur.price !== r.price) {
             await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'import')`,
