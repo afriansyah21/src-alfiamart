@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Select from './Select.jsx';
 import { AlertCircle, BarChart3, RefreshCw, TrendingUp } from 'lucide-react';
 import { getSummary } from '../api/ai.js';
 import { errorMessage } from '../api/client.js';
@@ -16,10 +17,12 @@ const PERIODS = [
 
 function Metric({ label, value, detail }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-bold text-slate-900">{value}</p>
-      {detail ? <p className="mt-0.5 text-xs text-slate-500">{detail}</p> : null}
+    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3">
+      <p className="text-[11px] font-semibold text-slate-500 leading-tight">{label}</p>
+      <div>
+        <p className="mt-1 text-lg font-bold text-slate-900 whitespace-nowrap">{value}</p>
+        {detail ? <p className="mt-0.5 text-[11px] text-slate-500">{detail}</p> : null}
+      </div>
     </div>
   );
 }
@@ -37,7 +40,7 @@ function SalesFacts({ facts }) {
   return (
     <div className="space-y-4">
       {metrics.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5">
           {metrics.map(([label, value]) => <Metric key={label} label={label} value={value} />)}
         </div>
       ) : null}
@@ -156,21 +159,21 @@ export default function BusinessSummary() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start">
+        <div className="min-w-0">
           <label htmlFor="summary-type" className="label">Jenis ringkasan</label>
-          <select id="summary-type" className="field" value={type} onChange={(event) => setType(event.target.value)}>
+          <Select id="summary-type" value={type} onChange={(event) => setType(event.target.value)}>
             <option value="sales">Penjualan</option>
             <option value="price_changes">Perubahan harga</option>
-          </select>
+          </Select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="summary-period" className="label">Periode</label>
-          <select id="summary-period" className="field" value={period} onChange={(event) => setPeriod(event.target.value)}>
+          <Select id="summary-period" value={period} onChange={(event) => setPeriod(event.target.value)}>
             {PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </Select>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={loadSummary} disabled={loading}>
+        <button type="button" className="btn btn-secondary sm:mt-[25px]" onClick={loadSummary} disabled={loading}>
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           <span>{loading ? 'Memuat' : 'Segarkan'}</span>
         </button>

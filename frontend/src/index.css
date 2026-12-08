@@ -186,6 +186,31 @@ body { font-family: var(--font-sans); font-size: 14.5px; line-height: 1.5; -webk
 }
 .field:disabled { background: #F1F5F9; color: #94A3B8; }
 
+select.field {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.5rem;
+  cursor: pointer;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 16px 16px;
+  font-weight: 500;
+}
+select.field:hover:not(:disabled) {
+  border-color: #CBD5E1;
+  background-color: #F8FAFC;
+}
+select.field:focus {
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D6212A' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+select.field:disabled {
+  cursor: not-allowed;
+  background-color: #F1F5F9;
+}
+
 .label { display: block; font-weight: 600; font-size: 0.84rem; margin-bottom: 0.35rem; color: #1E293B; }
 .hint  { color: #64748B; font-size: 0.8rem; }
 .error-text { color: #DC2626; font-size: 0.83rem; }
