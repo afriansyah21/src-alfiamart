@@ -4,31 +4,31 @@ Gunanya: Express (Ammar) dan dasbor (Iqbal) bisa disambungkan ke layanan AI seka
 sebelum model intent Rafiq dan LLM siap. Bentuk jawabannya sudah sesuai kontrak; isinya contoh.
 
 Nanti diganti satu per satu tanpa mengubah kontrak:
-- stub_classify()   -> model intent + pengambil entitas (Rafiq)
-- build_chat_data() -> jalur per intent + klien data + LLM (Rafiq dan kamu)
-- build_summary()   -> klien data + pandas + LLM (kamu)
+- stub_classify()          -> SUDAH: classify() memakai model intent bila ada (app/intent_model.py)
+- build_chat_data()        -> SUDAH pindah ke app/chat_flow.py (tanya_produk, ubah_harga, tanya_panduan,
+                              di_luar_konteks). sample_reply_penjualan() menunggu data transaksi (Septian)
+- build_summary()          -> klien data + pandas + LLM (Septian)
 
 Produk dan angka diambil dari data contoh (seed) di repo. ID produk palsu.
 """
 import asyncio
 from datetime import datetime, timedelta
 from typing import Literal
-from uuid import UUID
 
 from .errors import ApiError
+from .intent_model import get_classifier
 from .periods import PeriodName, resolve_period
 from .schemas import (
-    BranchSales, ChatData, Intent, PriceChangeFacts, PriceChangeItem, PriceProposal, PriceRevert,
-    SalesFacts, Source, SummaryData, SummaryPeriod, TopProduct,
+    BranchSales, Intent, PriceChangeFacts, PriceChangeItem, SalesFacts, SummaryData, SummaryPeriod, TopProduct,
 )
 
 # Header X-Stub-Scenario untuk menguji penanganan gangguan di Express (aktif bila STUB_SCENARIOS=true).
 StubScenario = Literal["fallback", "no_data", "slow", "unavailable", "crash"]
 
-GULA_ID = UUID("9b1e4c7a-2f3d-4e5a-8b6c-1d2e3f4a5b6c")
-TELUR_ID = UUID("4c8d2e1f-7a6b-4c3d-9e8f-0a1b2c3d4e5f")
 FALLBACK_NOTE = " (Asisten AI sedang terbatas, jawaban ini dibuat otomatis.)"
 NO_DATA_REPLY = "Data belum bisa diambil saat ini. Coba lagi beberapa menit lagi."
+CLARIFY_REPLY = ("Maaf, saya belum yakin maksudnya. Apakah Anda ingin menanyakan harga atau stok, mengubah harga, "
+                 "melihat penjualan, atau menanyakan cara memakai aplikasi?")
 
 
 async def apply_failure_scenario(scenario: StubScenario | None) -> None:
@@ -57,51 +57,22 @@ def stub_classify(message: str) -> Intent:
     return "di_luar_konteks"
 
 
-def _wants_revert(message: str) -> bool:
-    text = message.lower()
-    return "batal" in text or "kembalikan" in text
+def classify(message: str) -> tuple[Intent, float]:
+    """Tebak intent: pakai model Rafiq bila sudah dimuat, kalau belum pakai aturan kata kunci.
+    Aturan kata kunci tidak punya probabilitas, jadi confidence-nya diisi 0.9 seperti sebelumnya."""
+    model = get_classifier()
+    if model is None:
+        return stub_classify(message), 0.9
+    return model.predict(message)
 
 
-def build_chat_data(message: str, channel: str, scenario: StubScenario | None) -> ChatData:
-    intent = stub_classify(message)
-    needs_data = intent in ("tanya_produk", "ubah_harga", "cek_penjualan", "analisis_bisnis")
-
-    if scenario == "no_data" and needs_data:
-        # Data dari Express gagal diambil: tetap jawab, tanpa angka (sesi 2c)
-        return ChatData(intent=intent, confidence=0.9, reply=NO_DATA_REPLY, fallback=True)
-
-    action = None
-    sources: list[Source] = []
-    if intent == "tanya_produk":
-        reply = "Harga Beras 5 kg saat ini Rp68.000 per karung. Stoknya: Alfiamart 1 ada 12, Alfiamart 2 ada 5."
-        sources = [Source(type="product", id="BRS-5KG", title="Beras 5 kg")]
-    elif intent == "ubah_harga" and _wants_revert(message):
-        reply = "Saya siapkan pembatalan perubahan harga Telur ayam 1 kg: dari Rp30.000 kembali ke Rp29.000."
-        action = PriceRevert(history_id=42, product_id=TELUR_ID, sku="TLR-1KG", name="Telur ayam 1 kg",
-                             current_price=30000, revert_to_price=29000)
-    elif intent == "ubah_harga":
-        reply = "Saya siapkan perubahan harga Gula pasir 1 kg dari Rp17.500 menjadi Rp18.000."
-        action = PriceProposal(product_id=GULA_ID, sku="GLA-1KG", name="Gula pasir 1 kg",
-                               old_price=17500, new_price=18000)
-    elif intent == "cek_penjualan":
-        reply = "Kemarin terjual 142 item senilai Rp3.100.000. Alfiamart 1 Rp1.900.000, Alfiamart 2 Rp1.200.000."
-    elif intent == "analisis_bisnis":
-        reply = ("Omzet minggu ini turun terutama karena penjualan rokok di Alfiamart 2 lebih rendah dari minggu lalu. "
-                 "Coba cek ketersediaan stok rokok di cabang tersebut.")
-    elif intent == "tanya_panduan":
-        reply = "Untuk impor produk, buka menu Produk, pilih Impor CSV, lalu unggah file sesuai contoh format."
-        sources = [Source(type="guide", id="panduan-impor-csv", title="Cara impor produk dari CSV")]
-    else:
-        reply = "Maaf, saya hanya bisa membantu urusan toko: harga, stok, penjualan, dan cara memakai aplikasi."
-
-    if action is not None:
-        # Telegram tidak bisa menampilkan kartu "Buka pratinjau" (sesi 2b)
-        reply += " Buka dasbor untuk memeriksa dan menyimpannya." if channel == "telegram" else " Silakan cek di pratinjau."
-
-    fallback = scenario == "fallback"
-    if fallback:
-        reply += FALLBACK_NOTE
-    return ChatData(intent=intent, confidence=0.9, reply=reply, action=action, sources=sources, fallback=fallback)
+def sample_reply_penjualan(intent: Intent) -> str:
+    """Jawaban CONTOH untuk cek_penjualan dan analisis_bisnis, dipakai hanya saat layanan memakai data contoh
+    (BACKEND_URL kosong). Akan diganti jawaban dari data transaksi asli (Septian)."""
+    if intent == "analisis_bisnis":
+        return ("Omzet minggu ini turun terutama karena penjualan rokok di Alfiamart 2 lebih rendah dari minggu lalu. "
+                "Coba cek ketersediaan stok rokok di cabang tersebut.")
+    return "Kemarin terjual 142 item senilai Rp3.100.000. Alfiamart 1 Rp1.900.000, Alfiamart 2 Rp1.200.000."
 
 
 _PERIOD_LABEL = {
