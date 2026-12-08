@@ -23,7 +23,7 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
 | `app/routers/chat.py` | `POST /v1/chat`: skenario uji `X-Stub-Scenario`, memanggil `build_chat_data`, log berisi `session_id` |
 | `app/routers/summaries.py` | `GET /v1/summaries`: angka dari `build_summary`, teks dari `tulis_ringkasan` |
 | `app/chat_flow.py` | Alur chat: `classify`, ambang confidence, jawaban per intent, `DataUnavailable` menjadi `fallback: true` |
-| `app/data_client.py` | `BackendData` (GET `/export/products` dan `/export/price-history`, header `X-Service-Key`) atau `SampleData` bila `BACKEND_URL`/`SERVICE_API_KEY` kosong |
+| `app/data_client.py` | `get_data_source` memilih satu dari tiga sumber: `BackendData` (GET `/export/products` dan `/export/price-history`, header `X-Service-Key`) bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi; `SampleData` (data contoh) bila salah satunya kosong dan `USE_SAMPLE_DATA=true`; `UnavailableData` (setiap pengambilan melempar `DataUnavailable`, owner mendapat "data belum bisa diambil") bila salah satunya kosong dan `USE_SAMPLE_DATA=false` |
 | `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `get_llm`). Tidak pernah melempar error; gagal = `text` None |
 | `app/guard.py` | Penjaga output LLM: `rapikan` (buang markdown, potong 1000 karakter), `angka_asing`, `angka_hilang` |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM yang lolos penjaga (`tulis_ringkasan`); pembantu `rupiah`, `nama_cabang` |
@@ -132,10 +132,12 @@ python -m uvicorn app.main:app --reload --port 8000   # Swagger: http://localhos
     `pasang` (intent dan data tiruan) di `tests/test_chat_flow.py`.
   - Lainnya: `_FakeGenai` (client SDK tiruan) di `tests/test_llm_client.py`, `ModelTiruan` dan fixture `pasang_model` di
     `tests/test_intent_model.py`.
-- `tests/conftest.py` mengisi variabel lingkungan sebelum `app` di-import (`load_dotenv()` tidak menimpa nilai yang sudah
-  ada): `INTERNAL_API_KEY` (nilai tes, hanya bila belum ada), `STUB_SCENARIOS=true`, `LLM_API_KEY` kosong (Gemini tidak
-  pernah dipanggil), `INTENT_MODEL_PATH` kosong (tes memakai aturan kata kunci; model asli diuji di
-  `tests/test_intent_model.py`), dan `BACKEND_URL` kosong (memakai `SampleData`).
+- `tests/conftest.py` mengisi SEMUA variabel lingkungan yang dibaca `app/config.py` secara eksplisit sebelum `app`
+  di-import (`load_dotenv()` tidak menimpa nilai yang sudah ada), jadi isi `.env` lokal tidak pernah ikut terbaca. Nilai
+  pentingnya: `INTERNAL_API_KEY=kunci-tes`, `STUB_SCENARIOS=true`, `LLM_API_KEY` kosong (Gemini tidak pernah dipanggil),
+  `INTENT_MODEL_PATH` kosong (tes memakai aturan kata kunci; model asli diuji di `tests/test_intent_model.py`), serta
+  `BACKEND_URL` dan `SERVICE_API_KEY` kosong dengan `USE_SAMPLE_DATA=true` (memakai `SampleData`). Variabel baru di
+  `app/config.py` wajib ditambahkan juga di sana.
 - Setiap perilaku baru diberi tes, termasuk jalur gagal: timeout, data kosong, dan teks LLM yang ditolak penjaga.
 
 ## 7. Git dan batas kerja agen

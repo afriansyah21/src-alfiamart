@@ -1,6 +1,7 @@
 """Sumber data untuk jawaban chatbot: produk dan riwayat harga.
 
-Ada tiga sumber, dengan method yang sama (get_data_source memilih salah satunya saat layanan menyala):
+Ada tiga sumber, dengan method yang sama (get_data_source memilih salah satunya saat layanan menyala, dan lifespan
+di app/main.py mencatat pilihannya dalam satu baris "Sumber data: ..."):
 - BackendData     : data asli dari Express (GET /export/products, GET /export/price-history) dengan header
                     X-Service-Key. Dipakai bila BACKEND_URL dan SERVICE_API_KEY diisi.
 - SampleData      : data contoh tetap. Dipakai bila keduanya kosong DAN USE_SAMPLE_DATA=true (laptop tanpa backend,
@@ -241,13 +242,10 @@ class UnavailableData:
 
 @lru_cache
 def get_data_source() -> BackendData | SampleData | UnavailableData:
+    """Pilih sumber data sekali (lru_cache). Sengaja tanpa log: lifespan di app/main.py mencatat sumber yang terpilih
+    tepat satu baris saat layanan menyala, tanpa nilai BACKEND_URL maupun SERVICE_API_KEY."""
     if settings.backend_url and settings.service_api_key:
-        logger.info("Data chatbot diambil dari %s", settings.backend_url)
         return BackendData(settings.backend_url, settings.service_api_key, settings.data_timeout_s)
     if settings.use_sample_data:
-        logger.warning("BACKEND_URL/SERVICE_API_KEY kosong dan USE_SAMPLE_DATA=true: chatbot memakai DATA CONTOH, "
-                       "bukan data toko")
         return SampleData()
-    logger.warning("BACKEND_URL/SERVICE_API_KEY kosong dan USE_SAMPLE_DATA=false: data toko TIDAK TERSEDIA, "
-                   "pertanyaan yang butuh data dijawab 'data belum bisa diambil'")
     return UnavailableData()

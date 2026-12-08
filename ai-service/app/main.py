@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.openapi.utils import get_openapi
 
 from .config import settings
-from .errors import register_error_handlers
+from .data_client import BackendData, SampleData, UnavailableData, get_data_source
+from .errors import pasang_saring_log_uvicorn, register_error_handlers
 from .intent_model import get_classifier
 from .llm_client import LLMClient, get_llm
 from .request_context import pasang_jejak_log
@@ -20,6 +21,9 @@ from .security import require_internal_key
 
 # Setiap baris log membawa trace: session_id untuk chat, "ringkasan-<type>-<period>" untuk ringkasan, "-" di luar itu.
 pasang_jejak_log()
+# Uvicorn mencatat ulang setiap error 500 dengan traceback dan isi pesan exception. Filter ini meringkasnya menjadi
+# satu baris (jenis + trace). Uvicorn mengatur logging-nya sebelum meng-import modul ini (lihat app/errors.py).
+pasang_saring_log_uvicorn()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s trace=%(trace)s %(message)s")
 # Pustaka HTTP mencatat setiap permintaan di level INFO (termasuk URL lengkap). Cukup peringatan dan error saja.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -41,6 +45,25 @@ Aturan global (sesi 5):
 logger = logging.getLogger("ai-service")
 
 
+def _catat_sumber_data() -> None:
+    """Satu baris log tentang sumber data, supaya .env yang salah isi langsung terlihat di log deploy.
+
+    Nilai BACKEND_URL dan SERVICE_API_KEY tidak pernah dicatat. Gagal di sini tidak menghentikan layanan:
+    get_data_source tidak menyimpan error di cache, jadi permintaan berikutnya mencoba lagi.
+    """
+    try:
+        sumber = get_data_source()
+    except Exception as e:  # noqa: BLE001
+        logger.error("Sumber data: gagal dipilih jenis=%s", type(e).__name__)
+        return
+    if isinstance(sumber, BackendData):
+        logger.info("Sumber data: backend")
+    elif isinstance(sumber, SampleData):
+        logger.info("Sumber data: data contoh (USE_SAMPLE_DATA=true)")
+    else:
+        logger.warning("Sumber data: tidak tersedia (%s)", UnavailableData.ALASAN)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Muat model intent saat menyala, supaya file rusak atau label salah langsung ketahuan di log,
@@ -51,6 +74,7 @@ async def lifespan(_app: FastAPI):
         logger.info("LLM aktif, model=%s, batas=%.0f detik", settings.llm_model, settings.llm_timeout_s)
     else:
         logger.warning("LLM NONAKTIF (LLM_API_KEY kosong): teks ringkasan memakai template")
+    _catat_sumber_data()
     yield
     await llm.aclose()  # tutup koneksi ke Gemini saat layanan berhenti
 

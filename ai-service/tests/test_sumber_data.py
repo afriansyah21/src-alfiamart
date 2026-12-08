@@ -8,8 +8,10 @@ import logging
 import re
 
 import pytest
+from fastapi.testclient import TestClient
 
 import app.data_client as data_client
+import app.main as main
 from app.chat_flow import MENYUSUL_REPLY
 from app.data_client import BackendData, DataUnavailable, SampleData, UnavailableData
 from app.llm_client import LLMResult
@@ -65,13 +67,42 @@ def test_tanpa_backend_lengkap_dan_tanpa_data_contoh_data_tidak_tersedia(sumber,
     src.forget_products()  # tidak melakukan apa-apa, tidak error
 
 
-def test_data_tidak_tersedia_diperingatkan_sekali_di_log(sumber, caplog):
-    caplog.set_level(logging.WARNING, logger="ai-service.data")
-    sumber(**TANPA_BACKEND, use_sample_data=False)
-    data_client.get_data_source()   # dari cache: tidak mencatat lagi
-    peringatan = [r for r in caplog.records if r.name == "ai-service.data" and r.levelno == logging.WARNING]
-    assert len(peringatan) == 1
-    assert "USE_SAMPLE_DATA=false" in peringatan[0].getMessage()
+# ---------- Log saat layanan menyala ----------
+
+def _baris_sumber_data(caplog) -> list[tuple[int, str]]:
+    return [(r.levelno, r.getMessage()) for r in caplog.records if r.getMessage().startswith("Sumber data:")]
+
+
+@pytest.mark.parametrize("pengaturan, level, baris", [
+    ({"backend_url": "http://backend.test/api/v1", "service_api_key": "kunci-layanan-rahasia"},
+     logging.INFO, "Sumber data: backend"),
+    ({**TANPA_BACKEND, "use_sample_data": True},
+     logging.INFO, "Sumber data: data contoh (USE_SAMPLE_DATA=true)"),
+    ({**TANPA_BACKEND, "use_sample_data": False},
+     logging.WARNING, "Sumber data: tidak tersedia (BACKEND_URL atau SERVICE_API_KEY belum diisi)"),
+])
+def test_startup_mencatat_sumber_data_tepat_sekali(sumber, caplog, pengaturan, level, baris):
+    caplog.set_level(logging.INFO)
+    sumber(**pengaturan)
+    with TestClient(main.app) as c:          # context manager: lifespan (startup dan shutdown) ikut berjalan
+        assert c.get("/health").status_code == 200
+        data_client.get_data_source()        # pemanggilan berikutnya tidak menambah baris log
+    assert _baris_sumber_data(caplog) == [(level, baris)]
+    # Pemilihan sumber sendiri tidak mencatat apa pun, jadi peringatan tidak muncul dua kali.
+    assert not [r for r in caplog.records if r.name == "ai-service.data"]
+    assert "backend.test" not in caplog.text and "kunci-layanan" not in caplog.text
+
+
+def test_startup_tetap_menyala_bila_sumber_data_gagal_dipilih(monkeypatch, caplog):
+    def rusak():
+        raise RuntimeError("RAHASIA-123")
+
+    monkeypatch.setattr(main, "get_data_source", rusak)
+    caplog.set_level(logging.INFO)
+    with TestClient(main.app) as c:
+        assert c.get("/health").status_code == 200
+    assert _baris_sumber_data(caplog) == [(logging.ERROR, "Sumber data: gagal dipilih jenis=RuntimeError")]
+    assert "RAHASIA-123" not in caplog.text
 
 
 # ---------- Chat tanpa backend ----------
