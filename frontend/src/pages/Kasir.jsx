@@ -46,6 +46,7 @@ export default function Kasir() {
   const [q, setQ]                   = useState('');
   const [cart, setCart]             = useState({});
   const [payment, setPayment]       = useState('tunai');
+  const [selectedBranch, setSelectedBranch] = useState(user?.role === 'owner' ? '' : user?.branch || '');
   const [outbox, setOutbox]         = useState([]);
   const [online, setOnline]         = useState(navigator.onLine);
   const [syncing, setSyncing]       = useState(false);
@@ -113,13 +114,15 @@ export default function Kasir() {
 
   /* ---- Kalkulasi Keranjang ---- */
   const byId  = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const isCabang2 = user?.username === 'alfiamartdua';
-  const branchStockKey = isCabang2 ? 'stock_alfiamart2' : 'stock_alfiamart1';
+  const isOwner = user?.role === 'owner';
+  const activeBranch = isOwner ? selectedBranch : user?.branch;
+  const branchStockKey = activeBranch ? `stock_${activeBranch}` : null;
+  const branchName = activeBranch === 'alfiamart2' ? 'Alfiamart 2' : activeBranch === 'alfiamart1' ? 'Alfiamart 1' : '';
+  const ownerNeedsBranch = isOwner && !activeBranch;
 
   const getAvailableStock = useCallback((p) => {
-    if (!p) return 0;
-    // Jika ada stok per cabang, gunakan stok cabang kasir saat ini; jika tidak, fallback ke stock
-    const stockVal = p[branchStockKey] !== undefined ? p[branchStockKey] : p.stock;
+    if (!p || !branchStockKey) return 0;
+    const stockVal = p[branchStockKey];
     return Math.max(0, Number(stockVal) || 0);
   }, [branchStockKey]);
 
@@ -161,6 +164,10 @@ export default function Kasir() {
 
   const submit = async () => {
     if (lines.length === 0) return;
+    if (ownerNeedsBranch) {
+      toast.error('Pilih cabang sebelum menyimpan transaksi.');
+      return;
+    }
     // Validasi stok sebelum submit
     for (const l of lines) {
       const p = byId.get(l.id);
@@ -173,6 +180,7 @@ export default function Kasir() {
     const now = new Date().toISOString();
     await putOutbox({
       client_id: uuid(), payment_method: payment, occurred_at: now, created_at: now, status: 'tertunda', total,
+      ...(isOwner ? { branch: selectedBranch } : {}),
       items: lines.map((l) => ({ product_id: l.id, name: l.name, qty: l.qty, unit_price: l.price })),
     });
     setCart({});
@@ -185,6 +193,12 @@ export default function Kasir() {
   const discard = async (t) => {
     if (!window.confirm('Buang transaksi ini dari perangkat? Data tidak dapat dikembalikan.')) return;
     await deleteOutbox(t.client_id); await reloadOutbox();
+  };
+  const changeBranch = (branch) => {
+    if (branch === selectedBranch) return;
+    if (Object.keys(cart).length && !window.confirm('Mengganti cabang akan mengosongkan keranjang. Lanjutkan?')) return;
+    setCart({});
+    setSelectedBranch(branch);
   };
 
   const needle   = q.trim().toLowerCase();
@@ -202,6 +216,9 @@ export default function Kasir() {
       {/* ── Status Bar Kasir & Sinkronisasi ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
         <div className="flex items-center gap-3">
+          <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-semibold text-[#334155]">
+            {branchName ? `Cabang: ${branchName}` : 'Pilih cabang'}
+          </span>
           <div className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
             online ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]' : 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
           }`}>
@@ -245,6 +262,26 @@ export default function Kasir() {
         </div>
       </div>
 
+      {isOwner && (
+        <section className="flex flex-col gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <label htmlFor="pos-branch" className="font-semibold text-[#78350F]">Cabang transaksi owner</label>
+            <p className="mt-0.5 text-xs text-[#92400E]">Stok dan transaksi akan menggunakan cabang yang dipilih.</p>
+          </div>
+          <select
+            id="pos-branch"
+            className="field sm:max-w-xs"
+            value={selectedBranch}
+            onChange={(event) => changeBranch(event.target.value)}
+            required
+          >
+            <option value="">Pilih cabang…</option>
+            <option value="alfiamart1">Alfiamart 1</option>
+            <option value="alfiamart2">Alfiamart 2</option>
+          </select>
+        </section>
+      )}
+
       {/* ── Grid Utama Kasir: Panel Produk & Keranjang Desktop ── */}
       <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
 
@@ -263,7 +300,11 @@ export default function Kasir() {
             />
           </div>
 
-          {products.length === 0 ? (
+          {ownerNeedsBranch ? (
+            <div className="rounded-xl border border-dashed border-[#FCD34D] bg-white p-8 text-center text-sm text-[#92400E]">
+              Pilih cabang terlebih dahulu untuk melihat stok yang tersedia.
+            </div>
+          ) : products.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white py-16 text-center">
               <Package size={44} className="mb-2 text-[#CBD5E1]" />
               <p className="font-semibold text-[#0F172A]">
@@ -486,7 +527,7 @@ export default function Kasir() {
             <button
               type="button"
               className="btn btn-primary w-full h-12 text-base font-bold shadow-sm"
-              disabled={lines.length === 0}
+              disabled={lines.length === 0 || ownerNeedsBranch}
               onClick={submit}
             >
               Simpan Transaksi

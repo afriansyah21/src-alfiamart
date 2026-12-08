@@ -24,11 +24,43 @@ const call = async (method, path, { token, body, headers = {} } = {}) => {
   return { status: res.status, json: text ? JSON.parse(text) : null };
 };
 
+const createTestProduct = async (label, stock1 = 10, stock2 = 10) => {
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
+  const response = await call('POST', '/products', {
+    token: ownerToken,
+    body: {
+      sku: `${label}-${suffix}`,
+      name: `${label} ${suffix}`,
+      price: 5000,
+      stock_alfiamart1: stock1,
+      stock_alfiamart2: stock2,
+    },
+  });
+  assert.equal(response.status, 201);
+  return response.json.data;
+};
+
+const transactionPayload = (items, extra = {}) => ({
+  client_id: randomUUID(),
+  payment_method: 'tunai',
+  occurred_at: new Date(Date.now() - 60_000).toISOString(),
+  items,
+  ...extra,
+});
+
+const branchStocks = async (productId) => {
+  const { rows: [product] } = await pool.query(
+    'SELECT stock_alfiamart1, stock_alfiamart2, stock FROM products WHERE id = $1',
+    [productId]
+  );
+  return [product.stock_alfiamart1, product.stock_alfiamart2, product.stock];
+};
+
 before(async () => {
   await pool.query(fs.readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
   await pool.query('TRUNCATE chat_messages, chat_sessions, transaction_items, transactions, price_history, products, users RESTART IDENTITY CASCADE');
   const hash = await bcrypt.hash('rahasia123', 4);
-  await pool.query(`INSERT INTO users (name,email,password_hash,role) VALUES ('Owner','owner@t.id',$1,'owner'),('Kasir','kasir@t.id',$1,'kasir'),('Owner 2','owner2@t.id',$1,'owner')`, [hash]);
+  await pool.query(`INSERT INTO users (name,email,password_hash,role,branch) VALUES ('Owner','owner@t.id',$1,'owner',NULL),('Kasir','kasir@t.id',$1,'kasir','alfiamart1'),('Owner 2','owner2@t.id',$1,'owner',NULL)`, [hash]);
   askAiChatMock = async (body) => ({
       status: 'ok',
       data: {
@@ -68,6 +100,80 @@ before(async () => {
 });
 after(async () => { server.close(); await pool.end(); });
 
+test('auth returns assigned branch for cashiers and null for owners', async () => {
+  const ownerLogin = await call('POST', '/auth/login', {
+    body: { username: 'owner@t.id', password: 'rahasia123' },
+  });
+  assert.equal(ownerLogin.json.data.user.branch, null);
+  const ownerMe = await call('GET', '/auth/me', { token: ownerToken });
+  assert.equal(ownerMe.json.data.branch, null);
+
+  const cashierLogin = await call('POST', '/auth/login', {
+    body: { username: 'kasir@t.id', password: 'rahasia123' },
+  });
+  assert.equal(cashierLogin.json.data.user.branch, 'alfiamart1');
+  const cashierMe = await call('GET', '/auth/me', { token: cashierLogin.json.data.token });
+  assert.equal(cashierMe.json.data.branch, 'alfiamart1');
+});
+
+test('schema rerun backfills legacy account and transaction branches', async () => {
+  const branchColumn = await pool.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'branch'`
+  );
+  if (branchColumn.rows.length === 0) {
+    assert.fail('schema should add users.branch before legacy branch backfill can be tested');
+  }
+
+  const hash = await bcrypt.hash('rahasia123', 4);
+  const { rows: [legacyCashier] } = await pool.query(
+    `INSERT INTO users (name, username, email, password_hash, role, branch)
+     VALUES ('Kasir Cabang 2 Lama', 'alfiamartdua', NULL, $1, 'kasir', 'alfiamart2')
+     RETURNING id`,
+    [hash]
+  );
+  const { rows: [legacyTransaction] } = await pool.query(
+    `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at)
+     VALUES ($1, $2, 'alfiamart2', 'tunai', 0, now()) RETURNING id`,
+    [randomUUID(), legacyCashier.id]
+  );
+
+  await pool.query('ALTER TABLE users ALTER COLUMN branch DROP NOT NULL');
+  await pool.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_branch_role_check');
+  await pool.query('ALTER TABLE transactions ALTER COLUMN branch DROP NOT NULL');
+  await pool.query('ALTER TABLE transactions DROP CONSTRAINT IF EXISTS transactions_branch_check');
+  await pool.query("UPDATE users SET branch = NULL WHERE email = 'kasir@t.id'");
+  await pool.query('UPDATE users SET branch = NULL WHERE id = $1', [legacyCashier.id]);
+  await pool.query('UPDATE transactions SET branch = NULL WHERE id = $1', [legacyTransaction.id]);
+
+  const schema = fs.readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8');
+  await pool.query(schema);
+
+  const branch1 = await pool.query("SELECT branch FROM users WHERE email = 'kasir@t.id'");
+  const branch2 = await pool.query('SELECT branch FROM users WHERE id = $1', [legacyCashier.id]);
+  const transactionBranch = await pool.query(
+    'SELECT branch FROM transactions WHERE id = $1',
+    [legacyTransaction.id]
+  );
+  assert.equal(branch1.rows[0].branch, 'alfiamart1');
+  assert.equal(branch2.rows[0].branch, 'alfiamart2');
+  assert.equal(transactionBranch.rows[0].branch, 'alfiamart2');
+
+  await pool.query(schema);
+  const branchAfterRerun = await pool.query(
+    'SELECT branch FROM transactions WHERE id = $1',
+    [legacyTransaction.id]
+  );
+  assert.equal(branchAfterRerun.rows[0].branch, 'alfiamart2');
+  const branch2Login = await call('POST', '/auth/login', {
+    body: { username: 'alfiamartdua', password: 'rahasia123' },
+  });
+  assert.equal(branch2Login.json.data.user.branch, 'alfiamart2');
+
+  await pool.query('DELETE FROM transactions WHERE id = $1', [legacyTransaction.id]);
+  await pool.query('DELETE FROM users WHERE id = $1', [legacyCashier.id]);
+});
+
 test('login gagal dengan kata sandi salah', async () => {
   const r = await call('POST', '/auth/login', { body: { username: 'owner@t.id', password: 'salah' } });
   assert.equal(r.status, 401);
@@ -96,6 +202,8 @@ test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async ()
   const r = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Beras 5 kg', category: 'Sembako', price: 68000 } });
   assert.equal(r.status, 201);
   beras = r.json.data;
+  assert.equal(beras.image_url, null);
+  assert.equal(beras.description, null);
   const dup = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Lain', price: 1000 } });
   assert.equal(dup.status, 409);
   assert.equal(dup.json.error.code, 'SKU_EXISTS');
@@ -157,6 +265,7 @@ test('transaksi: total dihitung server, harga snapshot tersimpan', async () => {
     items: [{ product_id: minyak.id, qty: 2 }, { product_id: bras.id, qty: 1, unit_price: 70000 }],
   } });
   assert.equal(r.status, 201);
+  assert.equal(r.json.data.branch, 'alfiamart1');
   assert.equal(r.json.data.total, 2 * 18000 + 70000);
   assert.equal(r.json.data.items.length, 2);
 });
@@ -236,7 +345,7 @@ test('waktu transaksi: toleransi jam perangkat 5 menit, masa depan ditolak', asy
 
 test('stok cabang: berkurang sesuai cabang kasir, stok kurang ditolak, habis = nonaktif', async () => {
   const hash = await bcrypt.hash('rahasia123', 4);
-  await pool.query(`INSERT INTO users (name,username,password_hash,role) VALUES ('Kasir 2','alfiamartdua',$1,'kasir')`, [hash]);
+  await pool.query(`INSERT INTO users (name,username,password_hash,role,branch) VALUES ('Kasir 2','alfiamartdua',$1,'kasir','alfiamart2')`, [hash]);
   const login = await call('POST', '/auth/login', { body: { username: 'AlfiamartDua', password: 'rahasia123' } });
   assert.equal(login.status, 200);
   const cabang2Token = login.json.data.token;
@@ -257,6 +366,308 @@ test('stok cabang: berkurang sesuai cabang kasir, stok kurang ditolak, habis = n
   assert.equal((await sell(cabang2Token, 1)).json.error.code, 'INSUFFICIENT_STOCK');
   assert.equal((await sell(kasirToken, 3)).status, 201);
   assert.deepEqual(await stokNow(), [0, 0, 0, false]);
+});
+
+test('cashier create and history are restricted to assigned branch', async () => {
+  const hash = await bcrypt.hash('rahasia123', 4);
+  const suffix = randomUUID();
+  await pool.query(
+    `INSERT INTO users (name, username, email, password_hash, role, branch)
+     VALUES ('Kasir Cabang 1 Lain', $1, $2, $3, 'kasir', 'alfiamart1')`,
+    [`kasir-satu-${suffix}`, `kasir-satu-${suffix}@t.id`, hash]
+  );
+  const peerLogin = await call('POST', '/auth/login', {
+    body: { username: `kasir-satu-${suffix}`, password: 'rahasia123' },
+  });
+  assert.equal(peerLogin.status, 200);
+  const peerToken = peerLogin.json.data.token;
+  const branch2Login = await call('POST', '/auth/login', {
+    body: { username: 'alfiamartdua', password: 'rahasia123' },
+  });
+  assert.equal(branch2Login.status, 200);
+  const branch2Token = branch2Login.json.data.token;
+  const product = await createTestProduct('akses-kasir', 10, 10);
+
+  const cashierSale = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }], { branch: 'alfiamart2' }),
+  });
+  assert.equal(cashierSale.status, 201);
+  assert.equal(cashierSale.json.data.branch, 'alfiamart1');
+
+  const peerSale = await call('POST', '/transactions', {
+    token: peerToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(peerSale.status, 201);
+  assert.equal(peerSale.json.data.branch, 'alfiamart1');
+
+  const branch2Sale = await call('POST', '/transactions', {
+    token: branch2Token,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(branch2Sale.status, 201);
+  assert.equal(branch2Sale.json.data.branch, 'alfiamart2');
+
+  const history = await call('GET', '/transactions?branch=alfiamart2', { token: kasirToken });
+  assert.equal(history.status, 200);
+  assert.ok(history.json.data.some((transaction) => transaction.id === cashierSale.json.data.id));
+  assert.ok(history.json.data.some((transaction) => transaction.id === peerSale.json.data.id));
+  assert.ok(history.json.data.every((transaction) => transaction.branch === 'alfiamart1'));
+  assert.equal((await call('GET', `/transactions/${peerSale.json.data.id}`, { token: kasirToken })).status, 200);
+  assert.equal((await call('GET', `/transactions/${branch2Sale.json.data.id}`, { token: kasirToken })).status, 404);
+  assert.equal((await call('GET', `/transactions/${cashierSale.json.data.id}`, { token: branch2Token })).status, 404);
+
+  const replay = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }], {
+      client_id: branch2Sale.json.data.client_id,
+    }),
+  });
+  assert.equal(replay.status, 404);
+  assert.equal((await call('PUT', `/transactions/${cashierSale.json.data.id}`, {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  })).status, 403);
+  assert.equal((await call('DELETE', `/transactions/${cashierSale.json.data.id}`, {
+    token: kasirToken,
+  })).status, 403);
+  assert.deepEqual(await branchStocks(product.id), [8, 9, 17]);
+});
+
+test('owner can filter history and read either branch', async () => {
+  const product = await createTestProduct('riwayat-owner');
+  const branch1Sale = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  const branch2Login = await call('POST', '/auth/login', {
+    body: { username: 'alfiamartdua', password: 'rahasia123' },
+  });
+  const branch2Sale = await call('POST', '/transactions', {
+    token: branch2Login.json.data.token,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(branch1Sale.status, 201);
+  assert.equal(branch2Sale.status, 201);
+
+  const filtered = await call('GET', '/transactions?branch=alfiamart2', { token: ownerToken });
+  assert.equal(filtered.status, 200);
+  assert.ok(filtered.json.data.some((transaction) => transaction.id === branch2Sale.json.data.id));
+  assert.ok(filtered.json.data.every((transaction) => transaction.branch === 'alfiamart2'));
+  for (const sale of [branch1Sale, branch2Sale]) {
+    const detail = await call('GET', `/transactions/${sale.json.data.id}`, { token: ownerToken });
+    assert.equal(detail.status, 200);
+    assert.equal(detail.json.data.branch, sale.json.data.branch);
+  }
+});
+
+test('owner edit adjusts stock and recalculates total', async () => {
+  const rice = await createTestProduct('edit-beras', 10, 10);
+  const oil = await createTestProduct('edit-minyak', 10, 10);
+  const sugar = await createTestProduct('edit-gula', 10, 10);
+  const created = await call('POST', '/transactions', {
+    token: ownerToken,
+    body: transactionPayload([
+      { product_id: rice.id, qty: 2, unit_price: 3000 },
+      { product_id: oil.id, qty: 1, unit_price: 2000 },
+    ], { branch: 'alfiamart1' }),
+  });
+  assert.equal(created.status, 201);
+
+  const occurredAt = new Date(Date.now() - 120_000).toISOString();
+  const edited = await call('PUT', `/transactions/${created.json.data.id}`, {
+    token: ownerToken,
+    body: {
+      payment_method: 'qris',
+      occurred_at: occurredAt,
+      items: [
+        { product_id: rice.id, qty: 3, unit_price: 4000 },
+        { product_id: sugar.id, qty: 2, unit_price: 1000 },
+      ],
+      branch: 'alfiamart2',
+    },
+  });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.json.data.branch, 'alfiamart1');
+  assert.equal(edited.json.data.payment_method, 'qris');
+  assert.equal(edited.json.data.total, 14_000);
+  assert.equal(new Date(edited.json.data.occurred_at).toISOString(), occurredAt);
+  assert.deepEqual(
+    edited.json.data.items.map((item) => [item.product_id, item.qty, item.unit_price, item.subtotal]),
+    [[rice.id, 3, 4000, 12000], [sugar.id, 2, 1000, 2000]]
+  );
+  assert.deepEqual(await branchStocks(rice.id), [7, 10, 17]);
+  assert.deepEqual(await branchStocks(oil.id), [10, 10, 20]);
+  assert.deepEqual(await branchStocks(sugar.id), [8, 10, 18]);
+});
+
+test('insufficient stock rolls back edit', async () => {
+  const rice = await createTestProduct('rollback-beras', 2, 10);
+  const oil = await createTestProduct('rollback-minyak', 1, 10);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([
+      { product_id: rice.id, qty: 1, unit_price: 3000 },
+      { product_id: oil.id, qty: 1, unit_price: 2000 },
+    ]),
+  });
+  assert.equal(created.status, 201);
+  const original = created.json.data;
+  const attempted = await call('PUT', `/transactions/${original.id}`, {
+    token: ownerToken,
+    body: {
+      payment_method: 'transfer',
+      occurred_at: new Date(Date.now() - 180_000).toISOString(),
+      items: [
+        { product_id: rice.id, qty: 2, unit_price: 4000 },
+        { product_id: oil.id, qty: 2, unit_price: 1000 },
+      ],
+    },
+  });
+  assert.equal(attempted.status, 400);
+  assert.deepEqual(await branchStocks(rice.id), [1, 10, 11]);
+  assert.deepEqual(await branchStocks(oil.id), [0, 10, 10]);
+  const unchanged = await call('GET', `/transactions/${original.id}`, { token: ownerToken });
+  assert.deepEqual(unchanged.json.data, original);
+});
+
+test('cancellation restores stock once and blocks later edits', async () => {
+  const product = await createTestProduct('cancel-stok', 5, 10);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 2 }]),
+  });
+  assert.equal(created.status, 201);
+  assert.deepEqual(await branchStocks(product.id), [3, 10, 13]);
+
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+  assert.ok(cancelled.json.data.cancelled_at);
+  assert.ok(cancelled.json.data.cancelled_by);
+  assert.deepEqual(await branchStocks(product.id), [5, 10, 15]);
+
+  const repeated = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(repeated.status, 200);
+  assert.equal(repeated.json.data.cancelled_at, cancelled.json.data.cancelled_at);
+  assert.deepEqual(await branchStocks(product.id), [5, 10, 15]);
+
+  const edit = await call('PUT', `/transactions/${created.json.data.id}`, {
+    token: ownerToken,
+    body: {
+      payment_method: 'tunai',
+      occurred_at: new Date(Date.now() - 120_000).toISOString(),
+      items: [{ product_id: product.id, qty: 1, unit_price: 5000 }],
+    },
+  });
+  assert.equal(edit.status, 409);
+  const detail = await call('GET', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(detail.json.data.cancelled_at, cancelled.json.data.cancelled_at);
+  assert.deepEqual(await branchStocks(product.id), [5, 10, 15]);
+});
+
+test('cancellation reactivates a product disabled by its last sale', async () => {
+  const product = await createTestProduct('cancel-stok-terakhir', 1, 0);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(created.status, 201);
+  const soldOut = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.equal(soldOut.json.data.is_active, false);
+
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+  const restored = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.deepEqual(
+    [restored.json.data.stock_alfiamart1, restored.json.data.stock_alfiamart2, restored.json.data.is_active],
+    [1, 0, true]
+  );
+});
+
+test('cancellation does not reactivate a product manually disabled by owner', async () => {
+  const product = await createTestProduct('cancel-nonaktif-manual', 1, 0);
+  const created = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }]),
+  });
+  assert.equal(created.status, 201);
+  const disabled = await call('PATCH', `/products/${product.id}`, {
+    token: ownerToken,
+    body: { is_active: false },
+  });
+  assert.equal(disabled.status, 200);
+
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+  const restored = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.deepEqual(
+    [restored.json.data.stock_alfiamart1, restored.json.data.stock_alfiamart2, restored.json.data.is_active],
+    [1, 0, false]
+  );
+});
+
+test('exports omit cancelled transactions by default and expose them for audit', async () => {
+  const product = await createTestProduct('export-batal');
+  const created = await call('POST', '/transactions', {
+    token: ownerToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }], { branch: 'alfiamart2' }),
+  });
+  assert.equal(created.status, 201);
+  const cancelled = await call('DELETE', `/transactions/${created.json.data.id}`, { token: ownerToken });
+  assert.equal(cancelled.status, 200);
+
+  const headers = { 'X-Service-Key': process.env.SERVICE_API_KEY };
+  const regular = await call('GET', '/export/transactions', { headers });
+  assert.equal(regular.status, 200);
+  assert.ok(regular.json.data.every((row) => row.transaction_id !== created.json.data.id));
+
+  const audit = await call('GET', '/export/transactions?include_cancelled=true', { headers });
+  assert.equal(audit.status, 200);
+  const rows = audit.json.data.filter((row) => row.transaction_id === created.json.data.id);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].branch, 'alfiamart2');
+  assert.ok(rows[0].cancelled_at);
+  assert.ok(rows[0].cancelled_by);
+});
+
+test('owner batch accepts per-transaction branches while cashier batch ignores spoofed branches', async () => {
+  const product = await createTestProduct('batch-cabang', 5, 5);
+  const ownerClientIds = [randomUUID(), randomUUID()];
+  const ownerBatch = await call('POST', '/transactions/batch', {
+    token: ownerToken,
+    body: {
+      transactions: ownerClientIds.map((client_id, index) => transactionPayload(
+        [{ product_id: product.id, qty: 1 }],
+        { client_id, branch: index === 0 ? 'alfiamart1' : 'alfiamart2' }
+      )),
+    },
+  });
+  assert.deepEqual(ownerBatch.json.data.summary, { synced: 2, duplicate: 0, failed: 0 });
+  const ownerBranches = await pool.query(
+    'SELECT client_id, branch FROM transactions WHERE client_id = ANY($1::uuid[])',
+    [ownerClientIds]
+  );
+  const branchesById = new Map(ownerBranches.rows.map((row) => [row.client_id, row.branch]));
+  assert.deepEqual(
+    ownerClientIds.map((clientId) => branchesById.get(clientId)),
+    ['alfiamart1', 'alfiamart2']
+  );
+
+  const cashierClientId = randomUUID();
+  const cashierBatch = await call('POST', '/transactions/batch', {
+    token: kasirToken,
+    body: {
+      transactions: [transactionPayload(
+        [{ product_id: product.id, qty: 1 }],
+        { client_id: cashierClientId, branch: 'alfiamart2' }
+      )],
+    },
+  });
+  assert.deepEqual(cashierBatch.json.data.summary, { synced: 1, duplicate: 0, failed: 0 });
+  const cashierBranch = await pool.query('SELECT branch FROM transactions WHERE client_id = $1', [cashierClientId]);
+  assert.equal(cashierBranch.rows[0].branch, 'alfiamart1');
+  assert.deepEqual(await branchStocks(product.id), [3, 4, 7]);
 });
 
 let chatSessionId;

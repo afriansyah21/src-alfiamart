@@ -8,6 +8,7 @@ import StokCabang from './pages/StokCabang.jsx';
 import Katalog from './pages/Katalog.jsx';
 import KelolaKatalog from './pages/KelolaKatalog.jsx';
 import Asisten from './pages/Asisten.jsx';
+import TransactionHistory from './pages/TransactionHistory.jsx';
 
 function Protected({ roles, children }) {
   const { user, loading } = useAuth();
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/asisten" element={<Protected roles={['owner']}><Asisten /></Protected>} />
         <Route path="/kasir" element={<Kasir />} />
         <Route path="/stok-cabang" element={<StokCabang />} />
+        <Route path="/riwayat-transaksi" element={<Protected roles={['owner', 'kasir']}><TransactionHistory /></Protected>} />
       </Route>
       <Route path="/katalog" element={<Katalog />} />
       <Route path="*" element={<Navigate to={user ? (user.role === 'owner' ? '/produk' : '/kasir') : '/login'} replace />} />

@@ -24,6 +24,7 @@ export async function syncOutbox() {
             client_id: t.client_id,
             payment_method: t.payment_method,
             occurred_at: t.occurred_at,
+            ...(t.branch ? { branch: t.branch } : {}),
             items: t.items.map(({ product_id, qty, unit_price }) => ({ product_id, qty, unit_price })),
           })),
         });

@@ -14,6 +14,7 @@ const exportQuery = Joi.object({
   to: Joi.date().iso(),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(5000).default(1000),
+  include_cancelled: Joi.boolean().default(false),
 });
 
 router.get('/products', async (_req, res, next) => {
@@ -30,8 +31,8 @@ router.get('/products', async (_req, res, next) => {
 // Satu baris per item transaksi (format datar siap untuk pandas)
 router.get('/transactions', validate(exportQuery, 'query'), async (req, res, next) => {
   try {
-    const { from, to, page, limit } = req.valid.query;
-    const where = [];
+    const { from, to, page, limit, include_cancelled: includeCancelled } = req.valid.query;
+    const where = includeCancelled ? [] : ['t.cancelled_at IS NULL'];
     const params = [];
     if (from) { params.push(from); where.push(`t.occurred_at >= $${params.length}`); }
     if (to) { params.push(to); where.push(`t.occurred_at <= $${params.length}`); }
@@ -41,8 +42,8 @@ router.get('/transactions', validate(exportQuery, 'query'), async (req, res, nex
     params.push(limit, (page - 1) * limit);
     const { rows } = await query(
       `SELECT t.id AS transaction_id, t.occurred_at, t.payment_method,
-              t.cashier_id, u.name AS cashier_name,
-              CASE WHEN u.username = 'alfiamartdua' THEN 'alfiamart2' ELSE 'alfiamart1' END AS branch,
+              t.cashier_id, u.name AS cashier_name, t.branch,
+              t.cancelled_at, t.cancelled_by,
               i.product_id, p.sku, i.product_name, p.category, i.unit_price, i.qty, i.subtotal
        FROM transaction_items i
        JOIN transactions t ON t.id = i.transaction_id
