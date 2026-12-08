@@ -6,6 +6,8 @@
 Jangan pernah memasukkan potongan kode, API key, atau pesan error mentah Python ke sini.
 """
 import logging
+import traceback
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -39,6 +41,16 @@ _HTTP_ERRORS = {
 }
 
 
+def lokasi_error(exc: BaseException) -> str:
+    """Rantai lokasi dari traceback, terluar ke terdalam: 'routers/chat.py:27 chat > app/stub.py:41 apply_...'.
+
+    Hanya nama file (dua bagian terakhir path), nomor baris, dan nama fungsi. Isi pesan exception, baris kode,
+    dan nilai variabel sengaja tidak diambil, karena bisa memuat data (mis. ValidationError pydantic).
+    """
+    return " > ".join(f"{'/'.join(Path(f.filename).parts[-2:])}:{f.lineno} {f.name}"
+                      for f in traceback.extract_tb(exc.__traceback__))
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def on_api_error(_request: Request, exc: ApiError):
@@ -59,6 +71,8 @@ def register_error_handlers(app: FastAPI) -> None:
         return error_response(exc.status_code, code, message)
 
     @app.exception_handler(Exception)
-    async def on_unexpected_error(_request: Request, _exc: Exception):
-        logger.exception("Error tak terduga")  # detail lengkap hanya masuk log
+    async def on_unexpected_error(_request: Request, exc: Exception):
+        # Bukan logger.exception: itu ikut mencatat isi pesan exception (CLAUDE.md aturan 10).
+        # Jejak (session_id) ikut tercatat lewat atribut trace di setiap record log.
+        logger.error("Error tak terduga jenis=%s lokasi=%s", type(exc).__name__, lokasi_error(exc))
         return error_response(500, "INTERNAL_ERROR", "Terjadi kesalahan pada layanan AI")

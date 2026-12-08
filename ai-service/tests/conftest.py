@@ -3,15 +3,25 @@ import os
 
 # Diisi sebelum app diimpor, karena config.py membaca .env saat start.
 # load_dotenv() tidak menimpa variabel yang sudah ada, jadi nilai di bawah ini menang atas .env di laptop.
-os.environ.setdefault("INTERNAL_API_KEY", "kunci-tes")
+# SEMUA variabel yang dibaca app/config.py diisi di sini (bukan setdefault), supaya isi .env lokal tidak pernah
+# ikut terbaca. Variabel baru di config.py wajib ditambahkan juga di sini.
+os.environ["INTERNAL_API_KEY"] = "kunci-tes"
 os.environ["STUB_SCENARIOS"] = "true"
 # Tes TIDAK BOLEH memanggil Gemini asli (kuota harian bisa habis hanya karena testing).
 os.environ["LLM_API_KEY"] = ""
+os.environ["LLM_MODEL"] = "gemini-3.5-flash-lite"
+os.environ["LLM_THINKING"] = "minimal"
+os.environ["LLM_TIMEOUT_SECONDS"] = "8"
 # Tes kontrak memakai aturan kata kunci (stub), supaya hasilnya sama walaupun di laptop sudah ada file model.
 # Model asli diuji terpisah di test_intent_model.py.
 os.environ["INTENT_MODEL_PATH"] = ""
+os.environ["INTENT_THRESHOLD"] = "0.6"
 # Tes memakai data contoh (app/data_client.py: SampleData), tidak pernah memanggil backend asli.
 os.environ["BACKEND_URL"] = ""
+os.environ["SERVICE_API_KEY"] = ""
+os.environ["USE_SAMPLE_DATA"] = "true"
+os.environ["DATA_TIMEOUT_SECONDS"] = "5"
+os.environ["FAQ_URL"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

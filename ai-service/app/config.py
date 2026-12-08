@@ -26,6 +26,7 @@ class Settings:
     intent_threshold: float
     backend_url: str
     service_api_key: str
+    use_sample_data: bool
     data_timeout_s: float
     faq_url: str
 
@@ -59,11 +60,16 @@ def load_settings() -> Settings:
         intent_model_path=os.getenv("INTENT_MODEL_PATH", "model/intent_model.joblib").strip(),
         # Di bawah nilai ini, bot bertanya balik alih-alih menebak (usulan DS: 0,6).
         intent_threshold=threshold,
-        # Alamat API Express, mis. http://localhost:3000/api/v1. Kosong = chatbot memakai data contoh.
+        # Alamat API Express, mis. http://localhost:3000/api/v1. Kosong = data contoh atau data tidak tersedia,
+        # tergantung USE_SAMPLE_DATA (lihat app/data_client.py: get_data_source).
         backend_url=os.getenv("BACKEND_URL", "").strip().rstrip("/"),
         # Sama dengan SERVICE_API_KEY di .env backend (header X-Service-Key untuk /export/*).
         service_api_key=os.getenv("SERVICE_API_KEY", "").strip(),
-        # Batas ambil data dari Express (kontrak: 5 detik, karena Express hanya menunggu 15 detik).
+        # Bawaan MATI (fail-closed): tanpa backend, layanan menjawab "data belum bisa diambil" alih-alih
+        # menampilkan angka contoh seolah-olah data toko. Isi true hanya di laptop bila backend tidak dijalankan.
+        use_sample_data=_flag("USE_SAMPLE_DATA", "false"),
+        # Batas TOTAL ambil data dari Express dalam satu permintaan, termasuk percobaan ulang
+        # (kontrak: 5 detik, karena Express hanya menunggu 15 detik).
         data_timeout_s=float(os.getenv("DATA_TIMEOUT_SECONDS", "5")),
         # Tautan dokumen FAQ untuk intent tanya_panduan. Boleh kosong.
         faq_url=os.getenv("FAQ_URL", "").strip(),

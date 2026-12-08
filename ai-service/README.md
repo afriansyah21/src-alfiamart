@@ -3,8 +3,9 @@
 **Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Chat untuk `tanya_produk`, `ubah_harga`,
 `tanya_panduan`, dan `di_luar_konteks` sudah memakai data produk asli dari Express bila `BACKEND_URL` diisi (lihat
 [Jawaban chat per intent](#jawaban-chat-per-intent)). Jawaban `cek_penjualan`, `analisis_bisnis`, dan angka ringkasan
-masih contoh, tetapi teks ringkasan sudah ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai
-(`fallback: true`).
+belum memakai data asli: angka contoh hanya muncul di mode data contoh (`USE_SAMPLE_DATA=true`, lihat
+[Sumber data](#sumber-data)). Teks ringkasan ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template
+dipakai (`fallback: true`).
 Intent pesan sudah ditebak **model intent** (TF-IDF + Logistic Regression, akurasi test 82,8%) bila `model/intent_model.joblib` ada.
 Penjelasan model, hasil evaluasi, dan cara melatih ulang ada di [`training/README.md`](training/README.md).
 
@@ -24,6 +25,9 @@ python -m uvicorn app.main:app --reload --port 8000
 
 Di Windows 11, selalu jalankan lewat `python -m` (Smart App Control bisa memblokir `pip.exe`, `pytest.exe`, dan `uvicorn.exe`).
 
+Bila backend Express tidak ikut dijalankan di laptop, isi `USE_SAMPLE_DATA=true` di `.env` supaya chatbot memakai data
+contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" (lihat [Sumber data](#sumber-data)).
+
 - Cek hidup: http://localhost:8000/health (`llm: aktif` berarti kunci Gemini terpasang)
 - Dokumentasi dan uji coba (Swagger): http://localhost:8000/docs. Klik endpoint, lalu "Try it out", isi kolom `x-internal-key` dengan nilai `INTERNAL_API_KEY` di `.env`.
 - Tes otomatis: `python -m pytest`. Tes memakai LLM tiruan dan **tidak pernah memanggil Gemini asli**, supaya kuota harian tidak habis.
@@ -38,7 +42,8 @@ Di Windows 11, selalu jalankan lewat `python -m` (Smart App Control bisa memblok
 | `app/security.py` | Pemeriksaan `X-Internal-Key` | Sesi 5 |
 | `app/periods.py` | Nama periode (`kemarin`, `minggu_lalu`, ...) menjadi rentang waktu WIB | Sesi 3 |
 | `app/chat_flow.py` | Alur `/v1/chat`: tebak intent, ambil data, susun jawaban per intent | AE-1 |
-| `app/data_client.py` | Data produk dan riwayat harga dari Express (`/export/*`), atau data contoh bila `BACKEND_URL` kosong | – |
+| `app/data_client.py` | Data produk dan riwayat harga dari Express (`/export/*`), data contoh, atau "data tidak tersedia" (lihat [Sumber data](#sumber-data)) | – |
+| `app/request_context.py` | Jejak log (`trace`) dan anggaran waktu ambil data untuk satu permintaan | – |
 | `app/product_match.py` | Mencocokkan tulisan owner ("gula") dengan nama produk ("Gula pasir 1 kg") | AE-1 |
 | `app/stub.py` | Aturan kata kunci, jawaban contoh penjualan, dan simulasi gangguan. **Bagian yang nanti diganti** | – |
 | `app/routers/chat.py` | `POST /v1/chat` | Sesi 2 |
@@ -106,22 +111,42 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 
 AI tidak pernah mengubah harga: owner menyimpan usulan lewat pratinjau di dasbor.
 
+## Sumber data
+
 Variabel `.env` untuk data asli:
 
 | Variabel | Contoh | Keterangan |
 |---|---|---|
-| `BACKEND_URL` | `http://localhost:3000/api/v1` | Kosong = chatbot memakai **data contoh**, dan log memberi peringatan saat menyala |
+| `BACKEND_URL` | `http://localhost:3000/api/v1` | Alamat API Express untuk `/export/*` |
 | `SERVICE_API_KEY` | – | Sama dengan `SERVICE_API_KEY` di `.env` backend. Jangan di-commit |
-| `DATA_TIMEOUT_SECONDS` | `5` | Batas ambil data. Gagal atau lambat = jawaban `fallback: true` tanpa angka |
+| `USE_SAMPLE_DATA` | `false` | `true` = pakai **data contoh** bila `BACKEND_URL`/`SERVICE_API_KEY` kosong. Hanya untuk laptop tanpa backend; **jangan `true` di server**. Bawaan `false` |
+| `DATA_TIMEOUT_SECONDS` | `5` | Batas **total** ambil data dalam satu permintaan, termasuk satu kali ulang. Gagal atau lambat = jawaban `fallback: true` tanpa angka |
 | `FAQ_URL` | – | Tautan dokumen FAQ untuk `tanya_panduan` |
 
-Daftar produk disimpan sementara selama 60 detik, jadi harga yang baru diubah bisa terlihat di chatbot paling lama
-1 menit kemudian. Klien data baru berisi produk dan riwayat harga; data transaksi ditambahkan di `app/data_client.py`.
+Sumber data dipilih sekali, saat data pertama kali dibutuhkan, dan dicatat di log:
+
+| Kondisi | Sumber | Akibat untuk owner |
+|---|---|---|
+| `BACKEND_URL` dan `SERVICE_API_KEY` terisi | **Backend** (`BackendData`) | Harga, stok, dan usulan harga dari data toko. Ringkasan sementara `facts: null` sampai ringkasan dari data asli selesai |
+| Salah satu kosong, `USE_SAMPLE_DATA=true` | **Data contoh** (`SampleData`) | Harga, stok, penjualan, dan ringkasan memakai angka contoh. Log memberi peringatan |
+| Salah satu kosong, `USE_SAMPLE_DATA=false` (bawaan) | **Data tidak tersedia** (`UnavailableData`) | `tanya_produk` dan `ubah_harga` dijawab "Data belum bisa diambil" (`fallback: true`, tanpa angka); `cek_penjualan` dan `analisis_bisnis` dijawab "sedang disiapkan"; ringkasan `facts: null`, `fallback: true`. Log memberi peringatan |
+
+Aturan pengambilan data dari Express:
+
+- Semua pengambilan data dalam satu permintaan berbagi batas `DATA_TIMEOUT_SECONDS` (5 detik), termasuk percobaan ulang.
+- Timeout, status 5xx, atau 429 diulang **satu kali** bila sisa waktu masih minimal 1 detik. Status 4xx lain dan
+  balasan yang formatnya salah tidak diulang.
+- Daftar produk disimpan sementara selama 10 detik untuk pertanyaan harga dan stok. Usulan ubah harga selalu mengambil
+  data segar, jadi harga lama di usulan selalu harga terbaru.
+
+Klien data baru berisi produk dan riwayat harga; data transaksi ditambahkan di `app/data_client.py`.
 
 ## Aturan
 
 - `.env` tidak boleh di-commit (sudah ada di `.gitignore`). Bagikan `INTERNAL_API_KEY` ke Ammar lewat chat pribadi.
-- Di server publik, isi `STUB_SCENARIOS=false`.
+- Di server publik, isi `STUB_SCENARIOS=false` dan `USE_SAMPLE_DATA=false`.
+- Setiap baris log membawa `trace=`: `session_id` untuk chat, `ringkasan-<type>-<period>` untuk ringkasan. Isi pesan
+  owner, prompt, jawaban LLM, kunci, dan isi pesan exception tidak dicatat.
 - Mengubah `app/schemas.py` berarti mengubah kontrak. Menambah field opsional aman; mengganti nama atau menghapus field harus disepakati dulu dengan Ammar.
 - CORS sengaja tidak diaktifkan: layanan ini hanya dipanggil Express, tidak pernah dari browser.
 
