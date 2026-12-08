@@ -97,9 +97,10 @@ Sumber: `app/config.py` dan `.env.example`. Jangan pernah menulis nilai asli kun
 | `LLM_TIMEOUT_SECONDS` | Batas LLM dalam detik, ditegakkan dengan `asyncio.wait_for` | `8` |
 | `INTENT_MODEL_PATH` | Lokasi model intent, relatif ke `ai-service/`. Kosong atau file tidak ada = aturan kata kunci | `model/intent_model.joblib` |
 | `INTENT_THRESHOLD` | Ambang confidence 0 sampai 1; di bawahnya bot bertanya balik | `0.6` |
-| `BACKEND_URL` | Alamat API Express untuk `/export/*`. Kosong = data contoh (`SampleData`) | kosong |
-| `SERVICE_API_KEY` | Header `X-Service-Key` ke Express, sama dengan `.env` backend. Kosong = data contoh | kosong |
-| `DATA_TIMEOUT_SECONDS` | Batas ambil data dari Express dalam detik | `5` |
+| `BACKEND_URL` | Alamat API Express untuk `/export/*`. Kosong = `SampleData` atau `UnavailableData`, tergantung `USE_SAMPLE_DATA` | kosong |
+| `SERVICE_API_KEY` | Header `X-Service-Key` ke Express, sama dengan `.env` backend. Kosong = sama dengan `BACKEND_URL` kosong | kosong |
+| `USE_SAMPLE_DATA` | `true` = data contoh (`SampleData`) bila `BACKEND_URL`/`SERVICE_API_KEY` kosong; `false` = `UnavailableData` (jawaban "data belum bisa diambil", ringkasan `facts: null`). Hanya `true` di laptop, jangan di server | `false` |
+| `DATA_TIMEOUT_SECONDS` | Batas total ambil data dari Express dalam satu permintaan, termasuk satu kali ulang | `5` |
 | `FAQ_URL` | Tautan dokumen FAQ untuk `tanya_panduan` | kosong |
 
 ## 5. Perintah

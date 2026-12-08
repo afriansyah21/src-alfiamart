@@ -5,6 +5,11 @@ google-genai>=3.7,<4
 # Model intent (AE-1). Versi saat training dan saat server berjalan harus sama, karena file .joblib
 # dari versi scikit-learn lain bisa gagal dimuat. Setelah training, kunci versinya di sini (lihat training/README.md).
 scikit-learn==1.9.1
+# Dependensi scikit-learn yang ikut menentukan pemuatan model/intent_model.joblib (array numpy, matriks scipy,
+# format pickle joblib). Dikunci ke versi yang teruji di laptop dan di Render; ubah hanya bersama training ulang.
+numpy==2.5.5
+scipy==1.18.1
+joblib==1.6.0
 # Klien HTTP untuk mengambil data produk dari Express (app/data_client.py)
 httpx>=0.27
 

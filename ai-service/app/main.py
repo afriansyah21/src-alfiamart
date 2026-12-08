@@ -13,11 +13,17 @@ from .config import settings
 from .errors import register_error_handlers
 from .intent_model import get_classifier
 from .llm_client import LLMClient, get_llm
+from .request_context import pasang_jejak_log
 from .routers import chat, summaries
 from .schemas import HealthData, HealthResponse
 from .security import require_internal_key
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# Setiap baris log membawa trace: session_id untuk chat, "ringkasan-<type>-<period>" untuk ringkasan, "-" di luar itu.
+pasang_jejak_log()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s trace=%(trace)s %(message)s")
+# Pustaka HTTP mencatat setiap permintaan di level INFO (termasuk URL lengkap). Cukup peringatan dan error saja.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 DESCRIPTION = """
 Layanan AI untuk chatbot dan ringkasan dasbor owner. **Status: stub** (jawaban contoh sesuai kontrak), kecuali teks ringkasan yang sudah ditulis LLM (Gemini) dari angka contoh.
