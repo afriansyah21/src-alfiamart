@@ -15,14 +15,14 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
     const { username, password } = req.valid.body;
     // Mendukung login dengan username maupun email
     const { rows } = await query(
-      'SELECT id, name, username, email, role, branch, password_hash FROM users WHERE lower(coalesce(username, \'\')) = lower($1) OR lower(coalesce(email, \'\')) = lower($1)',
+      'SELECT id, name, username, email, role, branch, password_hash, token_version FROM users WHERE lower(coalesce(username, \'\')) = lower($1) OR lower(coalesce(email, \'\')) = lower($1)',
       [username]
     );
     const user = rows[0];
     // Pesan sengaja sama agar tidak membocorkan apakah username terdaftar
     if (!user || !(await bcrypt.compare(password, user.password_hash))) throw unauthorized('Username atau kata sandi salah');
     const token = jwt.sign(
-      { role: user.role, name: user.name, username: user.username, branch: user.branch },
+      { role: user.role, name: user.name, username: user.username, branch: user.branch, tv: user.token_version ?? 1 },
       config.jwtSecret,
       { subject: user.id, expiresIn: config.jwtExpiresIn }
     );

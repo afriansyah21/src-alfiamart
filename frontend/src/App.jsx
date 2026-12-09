@@ -8,6 +8,7 @@ import StokCabang from './pages/StokCabang.jsx';
 import Katalog from './pages/Katalog.jsx';
 import KelolaKatalog from './pages/KelolaKatalog.jsx';
 import Asisten from './pages/Asisten.jsx';
+import Akun from './pages/Akun.jsx';
 import TransactionHistory from './pages/TransactionHistory.jsx';
 
 function Protected({ roles, children }) {
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/produk" element={<Protected roles={['owner']}><Products /></Protected>} />
             <Route path="/kelola-katalog" element={<Protected roles={['owner']}><KelolaKatalog /></Protected>} />
             <Route path="/asisten" element={<Protected roles={['owner']}><Asisten /></Protected>} />
+            <Route path="/akun" element={<Protected roles={['owner']}><Akun /></Protected>} />
             <Route path="/kasir" element={<Kasir />} />
             <Route path="/stok-cabang" element={<StokCabang />} />
             <Route path="/riwayat-transaksi" element={<Protected roles={['owner', 'kasir']}><TransactionHistory /></Protected>} />

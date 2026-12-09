@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles, History } from 'lucide-react';
+import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles, History, UserCog } from 'lucide-react';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -79,13 +79,22 @@ export default function Layout() {
 
           {/* User Profile & Logout */}
           <div className="flex items-center gap-3">
-            <div className="hidden lg:flex flex-col text-right">
-              <span className="text-xs font-bold text-white leading-tight">{user.name}</span>
-              <span className="text-[11px] text-white/80 capitalize flex items-center justify-end gap-1">
-                <ShieldCheck size={12} className="text-[#FFC72C]" />
-                {user.role === 'owner' ? 'Owner / Pengelola' : 'Petugas Kasir'}
-              </span>
-            </div>
+            {user.role !== 'owner' && (
+              <div className="hidden lg:flex flex-col text-right">
+                <span className="text-xs font-bold text-white leading-tight">{user.name}</span>
+                <span className="text-[11px] text-white/80 capitalize flex items-center justify-end gap-1">
+                  <ShieldCheck size={12} className="text-[#FFC72C]" />
+                  Petugas Kasir
+                </span>
+              </div>
+            )}
+
+            {user.role === 'owner' && (
+              <NavLink to="/akun" className={desktopNavClass}>
+                <UserCog size={17} />
+                <span>Akun</span>
+              </NavLink>
+            )}
 
             <button
               type="button"

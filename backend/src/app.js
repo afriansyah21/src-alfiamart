@@ -3,6 +3,7 @@ import cors from 'cors';
 import { config } from './config.js';
 import { errorHandler, notFound } from './errors.js';
 import authRouter from './routes/auth.js';
+import usersRouter from './routes/users.js';
 import productsRouter, { catalogRouter, priceHistoryRouter } from './routes/products.js';
 import transactionsRouter from './routes/transactions.js';
 import exportsRouter from './routes/exports.js';
@@ -20,6 +21,7 @@ export function createApp(options = {}) {
   const api = express.Router();
   api.get('/health', (_req, res) => res.json({ success: true, data: { status: 'ok' } }));
   api.use('/auth', authRouter);
+  api.use('/users', usersRouter);
   api.use('/catalog', catalogRouter);
   api.use('/products', productsRouter);
   api.use('/price-history', priceHistoryRouter);
