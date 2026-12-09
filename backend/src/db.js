@@ -7,7 +7,19 @@ export const pool = new pg.Pool({
   ssl: config.databaseSsl ? { rejectUnauthorized: false } : false,
 });
 
-export const query = (text, params) => pool.query(text, params);
+const TRANSIENT_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03']);
+
+export async function query(text, params) {
+  try {
+    return await pool.query(text, params);
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (TRANSIENT_CODES.has(err?.code) || msg.includes('Connection terminated')) {
+      return await pool.query(text, params);
+    }
+    throw err;
+  }
+}
 
 export async function withTransaction(fn) {
   const client = await pool.connect();

@@ -5,6 +5,7 @@ import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox } from '../off
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
+import Select from '../components/Select.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import {
   Search, ShoppingCart, Wifi, WifiOff, RefreshCw, Send,
@@ -115,7 +116,9 @@ export default function Kasir() {
   /* ---- Kalkulasi Keranjang ---- */
   const byId  = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const isOwner = user?.role === 'owner';
-  const activeBranch = isOwner ? selectedBranch : user?.branch;
+  const activeBranch = isOwner
+    ? selectedBranch
+    : (user?.branch || (user?.username === 'alfiamartdua' ? 'alfiamart2' : 'alfiamart1'));
   const branchStockKey = activeBranch ? `stock_${activeBranch}` : null;
   const branchName = activeBranch === 'alfiamart2' ? 'Alfiamart 2' : activeBranch === 'alfiamart1' ? 'Alfiamart 1' : '';
   const ownerNeedsBranch = isOwner && !activeBranch;
@@ -268,17 +271,16 @@ export default function Kasir() {
             <label htmlFor="pos-branch" className="font-semibold text-[#78350F]">Cabang transaksi owner</label>
             <p className="mt-0.5 text-xs text-[#92400E]">Stok dan transaksi akan menggunakan cabang yang dipilih.</p>
           </div>
-          <select
+          <Select
             id="pos-branch"
-            className="field sm:max-w-xs"
+            className="sm:w-56"
             value={selectedBranch}
             onChange={(event) => changeBranch(event.target.value)}
-            required
           >
             <option value="">Pilih cabang…</option>
             <option value="alfiamart1">Alfiamart 1</option>
             <option value="alfiamart2">Alfiamart 2</option>
-          </select>
+          </Select>
         </section>
       )}
 
