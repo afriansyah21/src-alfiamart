@@ -76,13 +76,40 @@ wrangling, notebook berisi angka toko) **tidak di-commit**; `.gitignore` di `dat
 
 ## Deploy ke Streamlit Community Cloud
 
-1. Buka <https://share.streamlit.io>, login dengan akun GitHub yang punya akses ke repo `src-alfiamart`.
-2. **Create app** → pilih repo, branch (`development` setelah PR di-merge), dan *Main file path*
-   `data-science/dashboard/app.py`.
-3. **Advanced settings** → Python **3.12**. Tidak perlu *secrets*.
+Deploy butuh izin **admin** di repo GitHub. Repo tim `afriansyah21/src-alfiamart` adalah repo akun pribadi, jadi
+kolaborator tidak bisa deploy dari sana. Karena itu dasbor di-deploy dari **fork** `fadhillah714/src-alfiamart`,
+branch `dev_fadhil`.
+
+1. Buka <https://share.streamlit.io>, login dengan akun GitHub pemilik fork.
+2. **Create app** → *Deploy a public app from GitHub*: repository `fadhillah714/src-alfiamart`, branch `dev_fadhil`,
+   *Main file path* `data-science/dashboard/app.py`, *App URL* nama pendek (mis. `src-alfiamart-dasbor`).
+3. **Advanced settings** → Python **3.12**. Versi Python tidak bisa diganti setelah deploy kecuali app dihapus dan
+   di-deploy ulang. Tidak perlu *secrets*.
 4. Deploy. `requirements.txt` di folder ini dibaca otomatis.
 
 Catatan: aplikasi gratis akan tertidur bila lama tidak dibuka. Buka dasbor beberapa menit sebelum demo.
+
+### Kebiasaan push: selalu ke dua tempat
+
+Streamlit hanya membaca **fork**. Push ke repo tim saja tidak meng-update dasbor yang online, dan PR ke `development`
+juga tidak memengaruhinya.
+
+Sekali saja, di laptop yang belum punya remote `fork`:
+
+```bash
+git remote add fork https://github.com/fadhillah714/src-alfiamart.git
+```
+
+Setiap selesai commit di `dev_fadhil`:
+
+```bash
+git push origin dev_fadhil   # repo tim, untuk PR ke development
+git push fork dev_fadhil     # fork, dasbor online ter-deploy ulang otomatis dalam beberapa menit
+```
+
+Kalau push ke `fork` ditolak karena riwayatnya berbeda (misalnya riwayat `dev_fadhil` di repo tim dirapikan), cek dulu
+bahwa fork tidak punya commit sendiri, lalu jalankan `git fetch fork` dan `git push --force-with-lease fork dev_fadhil`.
+Fork hanya diisi dari laptop ini, jadi menimpanya aman. Jangan pakai cara ini untuk `origin`.
 
 ## Integrasi ke web app (iframe)
 
