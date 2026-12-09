@@ -31,7 +31,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 DESCRIPTION = """
-Layanan AI untuk chatbot dan ringkasan dasbor owner. **Status:** bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi, chat (`tanya_produk`, `ubah_harga`) dan ringkasan (`/v1/summaries`) memakai data asli dari backend Express; angka dihitung kode dan teks ringkasan ditulis LLM (Gemini), atau template bila LLM gagal. Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka. `cek_penjualan` dan `analisis_bisnis` di chat belum memakai data asli.
+Layanan AI untuk chatbot dan ringkasan dasbor owner. **Status:** bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi, chat (`tanya_produk`, `ubah_harga`, `cek_penjualan`, `analisis_bisnis`) dan ringkasan (`/v1/summaries`) memakai data asli dari backend Express; angka dihitung kode dan teks ringkasan serta jawaban penjualan ditulis LLM (Gemini), atau template bila LLM gagal. Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka.
 
 Aturan global (sesi 5):
 - Hanya dipanggil oleh back-end Express, tidak pernah langsung dari browser. Karena itu CORS sengaja tidak diaktifkan.
@@ -90,7 +90,7 @@ async def lifespan(_app: FastAPI):
         # Di latar belakang: startup dan /health tidak menunggu pemanasan selesai.
         tugas_pemanasan = asyncio.create_task(pemanasan(llm), name="llm-pemanasan")
     else:
-        logger.warning("LLM NONAKTIF (LLM_API_KEY kosong): teks ringkasan memakai template")
+        logger.warning("LLM NONAKTIF (LLM_API_KEY kosong): teks ringkasan dan jawaban chat penjualan memakai template")
     _catat_sumber_data()
     try:
         yield

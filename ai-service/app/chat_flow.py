@@ -8,7 +8,8 @@
                 ├─ tanya_panduan   ─► link dokumen FAQ (tanpa data, tanpa LLM)
                 ├─ di_luar_konteks ─► penolakan sopan
                 │   (pengaman topik: tebakan lain tanpa kata khas intentnya juga ditolak, lihat domain_guard.py)
-                └─ cek_penjualan, analisis_bisnis ─► MENYUSUL (Septian): perlu data transaksi + LLM
+                └─ cek_penjualan, analisis_bisnis ─► data transaksi ─► angka dari kode, kalimat LLM lewat penjaga
+                    (jawab_penjualan.py; LLM gagal/ditolak = template, fallback: true; data contoh = jawaban contoh)
 
 Prinsip:
 - AI tidak pernah mengubah harga. AI hanya mengusulkan; owner menyimpan lewat pratinjau di dasbor.
@@ -22,6 +23,7 @@ from .config import settings
 from .data_client import DataUnavailable, Product, get_data_source
 from .domain_guard import TOLAK_TOPIK_REPLY, ada_kata_dagang, lolos_topik
 from .entities import extract_entities
+from .jawab_penjualan import jawab_penjualan
 from .product_match import match_products
 from .ringkasan import nama_cabang, rupiah
 from .schemas import ChatData, PriceProposal, PriceRevert, Source
@@ -33,8 +35,6 @@ logger = logging.getLogger("ai-service.chat")
 
 MAKS_DAFTAR = 5   # produk yang disebut dalam satu jawaban
 TOLAK_REPLY = "Maaf, saya hanya bisa membantu urusan toko: harga, stok, penjualan, dan cara memakai aplikasi."
-MENYUSUL_REPLY = ("Ringkasan penjualan lewat chat sedang disiapkan. Untuk sementara, lihat menu Riwayat Transaksi "
-                  "di dasbor.")
 
 
 @dataclass
@@ -43,6 +43,7 @@ class Jawaban:
     action: PriceProposal | PriceRevert | None = None
     sources: list[Source] = field(default_factory=list)
     luar_konteks: bool = False   # True = pengaman topik menilai pesan ini bukan urusan toko
+    fallback: bool = False       # True = teks template karena LLM gagal atau ditolak penjaga (jawaban penjualan)
 
 
 def _sumber(p: Product) -> Source:
@@ -176,12 +177,17 @@ async def build_chat_data(message: str, channel: str, scenario: StubScenario | N
             hasil = _tanya_panduan()
         elif intent == "di_luar_konteks":
             hasil = Jawaban(TOLAK_REPLY)
-        elif get_data_source().is_sample:
-            # cek_penjualan dan analisis_bisnis: jawaban contoh hanya saat memakai data contoh
-            hasil = Jawaban(sample_reply_penjualan(intent))
         else:
-            # Dengan data asli, jangan tampilkan angka contoh seolah-olah angka toko.
-            hasil = Jawaban(MENYUSUL_REPLY)
+            # cek_penjualan dan analisis_bisnis. Sumber diambil sekali, supaya pemeriksaan is_sample dan jawabannya
+            # memakai sumber yang sama.
+            sumber = get_data_source()
+            if sumber.is_sample:
+                # jawaban contoh hanya saat memakai data contoh
+                hasil = Jawaban(sample_reply_penjualan(intent))
+            else:
+                # Data asli: angka dari kode, kalimat dari LLM lewat penjaga (app/jawab_penjualan.py)
+                penjualan = await jawab_penjualan(intent, message, sumber)
+                hasil = Jawaban(penjualan.reply, fallback=penjualan.fallback)
     except DataUnavailable as e:
         logger.warning("Data chatbot tidak bisa diambil (%s): intent=%s", e, intent)
         return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
@@ -196,6 +202,6 @@ async def build_chat_data(message: str, channel: str, scenario: StubScenario | N
         reply += " Buka dasbor untuk memeriksa dan menyimpannya." if channel == "telegram" else " Silakan cek di pratinjau."
     fallback = scenario == "fallback"
     if fallback:
-        reply += FALLBACK_NOTE
+        reply += FALLBACK_NOTE   # hanya skenario uji; template penjualan sudah diberi label "Jawaban cadangan" oleh UI
     return ChatData(intent=intent, confidence=confidence, reply=reply, action=hasil.action,
-                    sources=hasil.sources, fallback=fallback)
+                    sources=hasil.sources, fallback=fallback or hasil.fallback)
