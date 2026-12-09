@@ -4,7 +4,7 @@ import { rupiah } from '../format.js';
 import { getStoredBanners } from '../banners.js';
 import ProductImage from '../components/ProductImage.jsx';
 import Modal from '../components/Modal.jsx';
-import { Search, Package, AlertCircle, ChevronLeft, ChevronRight, Tag, ShoppingBag, Sparkles, Store } from 'lucide-react';
+import { Search, Package, AlertCircle, ChevronLeft, ChevronRight, Tag, ShoppingBag, Sparkles, Store, MapPin, ExternalLink } from 'lucide-react';
 
 const LIMIT = 24;
 
@@ -78,6 +78,14 @@ export default function Katalog() {
               <img src="/putih.png" alt="Logo SRC Alfiamart" className="h-8 w-auto max-w-[110px] object-contain -translate-y-0.5" />
               <span className="text-base font-extrabold tracking-tight leading-none">SRC Alfiamart</span>
             </div>
+            <button
+              type="button"
+              onClick={() => document.getElementById('lokasi-toko')?.scrollIntoView({ behavior: 'smooth' })}
+              className="flex items-center gap-2 rounded-xl border border-white/40 bg-black/25 px-4 py-2 text-sm font-bold text-white shadow-xs transition-all hover:bg-black/40 cursor-pointer"
+            >
+              <MapPin size={18} className="text-white shrink-0" />
+              <span className="text-white">Lokasi Toko</span>
+            </button>
           </div>
 
           {/* Kolom Cari Putih Bersih */}
@@ -394,6 +402,45 @@ export default function Katalog() {
               </div>
             </div>
           )}
+        </section>
+
+        {/* ── Lokasi Toko (Maps sesuai cabang terpilih) ── */}
+        <section id="lokasi-toko" className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#D6212A]">
+                <MapPin size={20} />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-[#0F172A]">
+                  Lokasi {branch === 'alfiamart1' ? 'SRC Alfiamart 1' : 'SRC Alfiamart 2'}
+                </h2>
+                <p className="text-xs text-[#64748B]">Kec. Adipala, Kab. Cilacap</p>
+              </div>
+            </div>
+            <a
+              href={branch === 'alfiamart1' ? 'https://maps.app.goo.gl/cYGRvTjzypDuBV7Q9' : 'https://maps.app.goo.gl/7SRTrP5dr6An99wY6'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-sm self-start sm:self-auto"
+            >
+              <ExternalLink size={14} />
+              <span>Buka di Google Maps</span>
+            </a>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] h-64 sm:h-72">
+            <iframe
+              title={`Peta Lokasi ${branch === 'alfiamart1' ? 'Alfiamart 1' : 'Alfiamart 2'}`}
+              src={
+                branch === 'alfiamart1'
+                  ? 'https://www.google.com/maps?q=Src+alfia%2Fnur,+Jl.+Diponegoro+No.21,+Glempangpasir,+Adipala,+Cilacap+53271&output=embed'
+                  : 'https://www.google.com/maps?q=Alfiamart+2+@-7.6817574,109.2426295&ll=-7.6817574,109.2426295&z=17&output=embed'
+              }
+              className="h-full w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
         </section>
       </main>
 
