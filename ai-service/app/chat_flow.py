@@ -7,6 +7,7 @@
                 │   (batal/kembalikan) ─► riwayat harga ─► usulan pembatalan (PriceRevert)
                 ├─ tanya_panduan   ─► link dokumen FAQ (tanpa data, tanpa LLM)
                 ├─ di_luar_konteks ─► penolakan sopan
+                │   (pengaman topik: tebakan lain tanpa kata khas intentnya juga ditolak, lihat domain_guard.py)
                 └─ cek_penjualan, analisis_bisnis ─► MENYUSUL (Septian): perlu data transaksi + LLM
 
 Prinsip:
@@ -19,6 +20,7 @@ from dataclasses import dataclass, field
 
 from .config import settings
 from .data_client import DataUnavailable, Product, get_data_source
+from .domain_guard import TOLAK_TOPIK_REPLY, ada_kata_dagang, lolos_topik
 from .entities import extract_entities
 from .product_match import match_products
 from .ringkasan import nama_cabang, rupiah
@@ -40,6 +42,7 @@ class Jawaban:
     reply: str
     action: PriceProposal | PriceRevert | None = None
     sources: list[Source] = field(default_factory=list)
+    luar_konteks: bool = False   # True = pengaman topik menilai pesan ini bukan urusan toko
 
 
 def _sumber(p: Product) -> Source:
@@ -60,6 +63,10 @@ def _daftar(produk: list[Product], dengan_harga: bool) -> str:
 async def _tanya_produk(message: str) -> Jawaban:
     produk = await get_data_source().products()
     cocok = match_products(message, produk)
+    if not cocok and not ada_kata_dagang(message):
+        # Tidak ada produk yang cocok DAN tidak ada kata urusan barang ("jam berapa sekarang di Tokyo?"):
+        # kemungkinan besar bukan pertanyaan produk, jadi ditolak, bukan dijawab "produk belum ada".
+        return Jawaban(TOLAK_TOPIK_REPLY, luar_konteks=True)
     if not cocok:
         return Jawaban("Maaf, produk itu belum ada di daftar produk toko. Coba tulis nama produknya lebih lengkap, "
                        'misalnya "harga gula pasir 1 kg".')
@@ -149,6 +156,12 @@ async def build_chat_data(message: str, channel: str, scenario: StubScenario | N
         # misalnya menyiapkan usulan ubah harga padahal owner hanya bertanya.
         return ChatData(intent=intent, confidence=confidence, reply=CLARIFY_REPLY)
 
+    if not lolos_topik(intent, message):
+        # Pengaman topik (app/domain_guard.py): model yakin, tetapi pesan tidak memuat satu pun kata khas intent itu,
+        # misalnya "gimana cara ganti oli motor?" yang ditebak tanya_panduan. Ditolak dengan sopan.
+        logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", intent)
+        return ChatData(intent="di_luar_konteks", confidence=confidence, reply=TOLAK_TOPIK_REPLY)
+
     needs_data = intent in ("tanya_produk", "ubah_harga", "cek_penjualan", "analisis_bisnis")
     if scenario == "no_data" and needs_data:
         # Simulasi data dari Express gagal diambil: tetap jawab, tanpa angka (sesi 2c)
@@ -172,6 +185,10 @@ async def build_chat_data(message: str, channel: str, scenario: StubScenario | N
     except DataUnavailable as e:
         logger.warning("Data chatbot tidak bisa diambil (%s): intent=%s", e, intent)
         return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
+
+    if hasil.luar_konteks:
+        logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", intent)
+        return ChatData(intent="di_luar_konteks", confidence=confidence, reply=hasil.reply)
 
     reply = hasil.reply
     if hasil.action is not None:
