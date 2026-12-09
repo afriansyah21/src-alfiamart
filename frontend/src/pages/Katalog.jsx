@@ -69,10 +69,10 @@ export default function Katalog() {
   const pages = Math.max(1, Math.ceil(data.total / LIMIT));
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-transparent">
       {/* ── Bilah Atas Merah & Pencarian ── */}
       <header className="top-bar">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 pb-3.5 pt-3">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pb-3.5 pt-3">
           <div className="mb-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-white">
               <img src="/putih.png" alt="Logo SRC Alfiamart" className="h-8 w-auto max-w-[110px] object-contain -translate-y-0.5" />
@@ -105,7 +105,7 @@ export default function Katalog() {
       </header>
 
       {/* ── Konten Utama ── */}
-      <main className="mx-auto max-w-[1440px] px-4 sm:px-6 py-6 space-y-6">
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6 space-y-6">
 
         {/* ── Pilihan Cabang Toko (Alfiamart 1 & Alfiamart 2) ── */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-2xs">

@@ -23,7 +23,7 @@ export default function App() {
   const { user } = useAuth();
   return (
     <>
-      <div className="pointer-events-none fixed bottom-0 left-0 z-20 overflow-hidden select-none" aria-hidden="true">
+      <div className="pointer-events-none fixed bottom-0 left-0 z-0 overflow-hidden select-none" aria-hidden="true">
         <img
           src="/merah.png"
           alt=""
