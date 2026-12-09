@@ -13,6 +13,7 @@ import pytest
 
 import app.chat_flow as chat_flow
 from app.data_client import BackendData, DataUnavailable, PriceChange, Product
+from app.stub import NO_DATA_REPLY
 from tests.conftest import KEY
 
 SESSION = "3f6c2a10-8b1e-4c7a-9e52-0d4f1a7b9c11"
@@ -33,6 +34,10 @@ class DataTiruan:
     async def price_history(self, product_id):
         milik = [r for r in self.riwayat if r.product_id == product_id]
         return sorted(milik, key=lambda r: (r.changed_at, r.id), reverse=True)
+
+    async def transactions(self, start, end):
+        # Data tiruan ini tidak punya transaksi: jawaban penjualan dari data asli menjadi NO_DATA_REPLY.
+        raise DataUnavailable("data transaksi tiruan tidak ada")
 
 
 @pytest.fixture
@@ -175,7 +180,7 @@ def test_cek_penjualan_dengan_data_asli_tidak_memakai_angka_contoh(client, pasan
     pasang("cek_penjualan", is_sample=False)
     data = kirim(client, "omzet kemarin brp")
     assert "Rp" not in data["reply"]
-    assert "sedang disiapkan" in data["reply"]
+    assert data["reply"] == NO_DATA_REPLY and data["fallback"] is True
 
 
 def test_data_gagal_diambil_menjadi_fallback(client, pasang):
