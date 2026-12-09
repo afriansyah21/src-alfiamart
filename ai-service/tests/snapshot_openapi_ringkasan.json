@@ -1,0 +1,492 @@
+{
+  "components": {
+    "BranchSales": {
+      "properties": {
+        "revenue": {
+          "minimum": 0.0,
+          "title": "Revenue",
+          "type": "integer"
+        },
+        "total_items": {
+          "minimum": 0.0,
+          "title": "Total Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revenue",
+        "total_items"
+      ],
+      "title": "BranchSales",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "properties": {
+        "code": {
+          "description": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | MODEL_UNAVAILABLE | INTERNAL_ERROR",
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Details"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorDetail": {
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "message"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "properties": {
+        "error": {
+          "$ref": "#/components/schemas/ErrorBody"
+        },
+        "success": {
+          "const": false,
+          "default": false,
+          "title": "Success",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "PriceChangeFacts": {
+      "properties": {
+        "changes_count": {
+          "minimum": 0.0,
+          "title": "Changes Count",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/PriceChangeItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "changes_count"
+      ],
+      "title": "PriceChangeFacts",
+      "type": "object"
+    },
+    "PriceChangeItem": {
+      "properties": {
+        "changed_at": {
+          "format": "date-time",
+          "title": "Changed At",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "new_price": {
+          "minimum": 0.0,
+          "title": "New Price",
+          "type": "integer"
+        },
+        "old_price": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null untuk produk yang baru ditambahkan",
+          "title": "Old Price"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "new_price",
+        "changed_at"
+      ],
+      "title": "PriceChangeItem",
+      "type": "object"
+    },
+    "SalesFacts": {
+      "properties": {
+        "by_branch": {
+          "additionalProperties": {
+            "$ref": "#/components/schemas/BranchSales"
+          },
+          "propertyNames": {
+            "enum": [
+              "alfiamart1",
+              "alfiamart2"
+            ]
+          },
+          "title": "By Branch",
+          "type": "object"
+        },
+        "revenue": {
+          "description": "Omzet dalam rupiah",
+          "minimum": 0.0,
+          "title": "Revenue",
+          "type": "integer"
+        },
+        "revenue_change_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Dibanding periode sebelumnya; null bila tidak bisa dihitung",
+          "title": "Revenue Change Pct"
+        },
+        "top_products": {
+          "items": {
+            "$ref": "#/components/schemas/TopProduct"
+          },
+          "title": "Top Products",
+          "type": "array"
+        },
+        "total_items": {
+          "minimum": 0.0,
+          "title": "Total Items",
+          "type": "integer"
+        },
+        "transactions": {
+          "minimum": 0.0,
+          "title": "Transactions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "transactions",
+        "total_items",
+        "revenue"
+      ],
+      "title": "SalesFacts",
+      "type": "object"
+    },
+    "SummaryData": {
+      "properties": {
+        "facts": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/SalesFacts"
+            },
+            {
+              "$ref": "#/components/schemas/PriceChangeFacts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Angka untuk program; null bila data belum bisa diambil",
+          "title": "Facts"
+        },
+        "fallback": {
+          "default": false,
+          "title": "Fallback",
+          "type": "boolean"
+        },
+        "generated_at": {
+          "description": "Kapan ringkasan dibuat (ringkasan disimpan di cache)",
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "period": {
+          "$ref": "#/components/schemas/SummaryPeriod"
+        },
+        "text": {
+          "description": "Kalimat ringkasan untuk owner",
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "sales",
+            "price_changes"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "period",
+        "facts",
+        "text",
+        "generated_at"
+      ],
+      "title": "SummaryData",
+      "type": "object"
+    },
+    "SummaryPeriod": {
+      "properties": {
+        "from": {
+          "description": "Awal periode, WIB",
+          "format": "date-time",
+          "title": "From",
+          "type": "string"
+        },
+        "name": {
+          "enum": [
+            "hari_ini",
+            "kemarin",
+            "7_hari_terakhir",
+            "minggu_ini",
+            "minggu_lalu",
+            "bulan_ini",
+            "bulan_lalu"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "to": {
+          "description": "Akhir periode, WIB (inklusif)",
+          "format": "date-time",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "from",
+        "to"
+      ],
+      "title": "SummaryPeriod",
+      "type": "object"
+    },
+    "SummaryResponse": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/SummaryData"
+        },
+        "success": {
+          "const": true,
+          "default": true,
+          "title": "Success",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "SummaryResponse",
+      "type": "object"
+    },
+    "TopProduct": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "qty": {
+          "minimum": 0.0,
+          "title": "Qty",
+          "type": "integer"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "qty"
+      ],
+      "title": "TopProduct",
+      "type": "object"
+    }
+  },
+  "path": {
+    "get": {
+      "operationId": "summaries_v1_summaries_get",
+      "parameters": [
+        {
+          "description": "Jenis ringkasan",
+          "in": "query",
+          "name": "type",
+          "required": true,
+          "schema": {
+            "description": "Jenis ringkasan",
+            "enum": [
+              "sales",
+              "price_changes"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Periode yang sudah lewat, dihitung dalam WIB",
+          "in": "query",
+          "name": "period",
+          "required": false,
+          "schema": {
+            "default": "kemarin",
+            "description": "Periode yang sudah lewat, dihitung dalam WIB",
+            "enum": [
+              "hari_ini",
+              "kemarin",
+              "7_hari_terakhir",
+              "minggu_ini",
+              "minggu_lalu",
+              "bulan_ini",
+              "bulan_lalu"
+            ],
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Khusus pengujian: fallback, no_data, slow, unavailable, crash",
+          "in": "header",
+          "name": "x-stub-scenario",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fallback",
+                  "no_data",
+                  "slow",
+                  "unavailable",
+                  "crash"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Khusus pengujian: fallback, no_data, slow, unavailable, crash",
+            "title": "X-Stub-Scenario"
+          }
+        },
+        {
+          "description": "Kunci rahasia antara Express dan layanan AI",
+          "in": "header",
+          "name": "x-internal-key",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kunci rahasia antara Express dan layanan AI",
+            "title": "X-Internal-Key"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryResponse"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "VALIDATION_ERROR: request tidak sesuai kontrak"
+        },
+        "401": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "UNAUTHORIZED: X-Internal-Key tidak ada atau salah"
+        },
+        "500": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "INTERNAL_ERROR: bug tak terduga"
+        },
+        "503": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "MODEL_UNAVAILABLE: model intent belum siap"
+        }
+      },
+      "summary": "Ringkasan untuk dasbor",
+      "tags": [
+        "ringkasan"
+      ]
+    }
+  }
+}
