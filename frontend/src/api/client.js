@@ -3,7 +3,7 @@ import axios from 'axios';
 export const TOKEN_KEY = 'src_token';
 
 // Dev: '/api/v1' lewat proxy Vite. Produksi: isi VITE_API_URL.
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api/v1', timeout: 15000 });
+const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api/v1', timeout: 30000 });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
