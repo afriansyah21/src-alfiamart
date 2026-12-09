@@ -2,14 +2,15 @@
 
 Prinsip (kontrak bagian 2): angka dihitung kode, LLM hanya menulis.
 Bila LLM gagal, atau jawabannya tidak lolos penjaga, teks template tetap dipakai dan fallback = true.
+Teks template untuk data asli disusun teks_template() dari fakta yang sama, tanpa LLM.
 """
 import json
 import logging
 import re
 
-from .guard import angka_asing, angka_hilang, rapikan
+from .guard import angka_asing, angka_hilang, potong, rapikan
 from .llm_client import LLMClient
-from .schemas import SalesFacts, SummaryData, SummaryPeriod
+from .schemas import PriceChangeItem, SalesFacts, SummaryData, SummaryPeriod
 
 logger = logging.getLogger("ai-service.ringkasan")
 
@@ -47,12 +48,33 @@ def nama_cabang(kode: str) -> str:
     return f"Alfiamart {cocok.group(1)}" if cocok else kode
 
 
-def label_periode(p: SummaryPeriod) -> str:
+def tanggal_periode(p: SummaryPeriod) -> str:
+    """'8 Desember 2026', atau '1 Desember 2026 sampai 8 Desember 2026' untuk periode lebih dari sehari."""
     awal, akhir = p.from_, p.to
     tanggal = lambda d: f"{d.day} {_BULAN[d.month - 1]} {d.year}"  # noqa: E731
     if awal.date() == akhir.date():
-        return f"{_LABEL[p.name]}, {tanggal(awal)}"
-    return f"{_LABEL[p.name]}, {tanggal(awal)} sampai {tanggal(akhir)}"
+        return tanggal(awal)
+    return f"{tanggal(awal)} sampai {tanggal(akhir)}"
+
+
+def label_periode(p: SummaryPeriod) -> str:
+    """'kemarin, 8 Desember 2026'"""
+    return f"{_LABEL[p.name]}, {tanggal_periode(p)}"
+
+
+def _perubahan(i: PriceChangeItem) -> str:
+    """'Gula pasir 1 kg: Rp17.000 menjadi Rp18.000' ('produk baru' bila old_price null)."""
+    lama = rupiah(i.old_price) if i.old_price is not None else "produk baru"
+    return f"{i.name}: {lama} menjadi {rupiah(i.new_price)}"
+
+
+def _gabung(bagian: list[str], sisa: int = 0) -> str:
+    """'a dan b', 'a, b, dan c', atau 'a, b, dan 3 lainnya' (gaya yang sama dengan daftar produk di chat)."""
+    if sisa > 0:
+        return ", ".join(bagian) + f", dan {sisa} lainnya"
+    if len(bagian) <= 2:
+        return " dan ".join(bagian)
+    return ", ".join(bagian[:-1]) + ", dan " + bagian[-1]
 
 
 def siapkan_fakta(data: SummaryData) -> tuple[dict, set[str], str] | None:
@@ -81,9 +103,7 @@ def siapkan_fakta(data: SummaryData) -> tuple[dict, set[str], str] | None:
     if f.changes_count == 0:
         return None
     items = f.items[:8]  # cukup 8 perubahan pertama supaya prompt dan jawaban tetap pendek
-    fakta = {"periode": periode, "jumlah_perubahan": str(f.changes_count), "perubahan": [
-        f"{i.name}: {rupiah(i.old_price) if i.old_price is not None else 'produk baru'} menjadi {rupiah(i.new_price)}"
-        for i in items]}
+    fakta = {"periode": periode, "jumlah_perubahan": str(f.changes_count), "perubahan": [_perubahan(i) for i in items]}
     if f.changes_count > len(items):
         fakta["catatan"] = f"{f.changes_count - len(items)} perubahan lain tidak dicantumkan"
     tugas = ("Tulis ringkasan perubahan harga dari DATA di atas. Wajib menyebut jumlah perubahan "
@@ -96,6 +116,45 @@ def teks_tanpa_data(data: SummaryData) -> str:
     if isinstance(data.facts, SalesFacts):
         return f"Belum ada transaksi untuk {periode}."
     return f"Tidak ada perubahan harga untuk {periode}."
+
+
+MAKS_PERUBAHAN_TEMPLATE = 5   # produk yang disebut di teks template perubahan harga
+
+
+def teks_template(data: SummaryData) -> str:
+    """Teks ringkasan dari fakta tanpa LLM: dipakai bila LLM nonaktif, gagal, atau ditolak penjaga.
+
+    Contoh: "Kemarin (8 Desember 2026) ada 3 transaksi dengan 19 item terjual, omzet Rp120.000, naik 20,0% dibanding
+    periode sebelumnya. Alfiamart 1 Rp72.500 dan Alfiamart 2 Rp47.500. Terlaris: Kopi sachet (10 terjual)."
+    Data kosong memakai teks_tanpa_data. Hanya untuk fakta yang ada (facts tidak None).
+    """
+    f = data.facts
+    kosong = f.transactions == 0 if isinstance(f, SalesFacts) else f.changes_count == 0
+    if kosong:   # aturan yang sama dengan siapkan_fakta
+        return teks_tanpa_data(data)
+    judul = f"{_LABEL[data.period.name].capitalize()} ({tanggal_periode(data.period)})"
+
+    if isinstance(f, SalesFacts):
+        teks = (f"{judul} ada {f.transactions} transaksi dengan {f.total_items} item terjual, "
+                f"omzet {rupiah(f.revenue)}")
+        if f.revenue_change_pct is not None:
+            if f.revenue_change_pct == 0:
+                teks += ", sama dengan periode sebelumnya"
+            else:
+                arah = "naik" if f.revenue_change_pct > 0 else "turun"
+                teks += f", {arah} {persen(f.revenue_change_pct)} dibanding periode sebelumnya"
+        teks += "."
+        if f.by_branch:
+            teks += " " + _gabung([f"{nama_cabang(k)} {rupiah(v.revenue)}" for k, v in f.by_branch.items()]) + "."
+        if f.top_products:
+            teratas = f.top_products[0]
+            teks += f" Terlaris: {teratas.name} ({teratas.qty} terjual)."
+        return potong(teks, 1000)
+
+    disebut = f.items[:MAKS_PERUBAHAN_TEMPLATE]
+    teks = (f"{judul} ada {f.changes_count} perubahan harga. "
+            + _gabung([_perubahan(i) for i in disebut], sisa=f.changes_count - len(disebut)) + ".")
+    return potong(teks, 1000)
 
 
 async def tulis_ringkasan(llm: LLMClient, data: SummaryData) -> SummaryData:
@@ -117,7 +176,8 @@ async def tulis_ringkasan(llm: LLMClient, data: SummaryData) -> SummaryData:
     teks = rapikan(hasil.text)
     asing, hilang = angka_asing(teks, sumber), angka_hilang(teks, wajib)
     if asing or hilang:
-        logger.warning("ringkasan ditolak penjaga type=%s angka_asing=%s angka_hilang=%s",
-                       data.type, sorted(asing), sorted(hilang))
+        # Hanya jumlahnya: dengan data asli, nilai angka itu adalah angka bisnis (omzet, harga) dari jawaban LLM.
+        logger.warning("ringkasan ditolak penjaga type=%s angka_asing=%d angka_hilang=%d",
+                       data.type, len(asing), len(hilang))
         return data.model_copy(update={"fallback": True})
     return data.model_copy(update={"text": teks, "fallback": False})

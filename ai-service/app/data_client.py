@@ -1,24 +1,28 @@
-"""Sumber data untuk jawaban chatbot: produk dan riwayat harga.
+"""Sumber data untuk chatbot dan ringkasan: produk, riwayat harga, dan item transaksi.
 
 Ada tiga sumber, dengan method yang sama (get_data_source memilih salah satunya saat layanan menyala, dan lifespan
 di app/main.py mencatat pilihannya dalam satu baris "Sumber data: ..."):
-- BackendData     : data asli dari Express (GET /export/products, GET /export/price-history) dengan header
-                    X-Service-Key. Dipakai bila BACKEND_URL dan SERVICE_API_KEY diisi.
-- SampleData      : data contoh tetap. Dipakai bila keduanya kosong DAN USE_SAMPLE_DATA=true (laptop tanpa backend,
-                    dan tes otomatis).
-- UnavailableData : keduanya kosong dan USE_SAMPLE_DATA=false (bawaan). Setiap pengambilan data melempar
-                    DataUnavailable, jadi owner mendapat "data belum bisa diambil", bukan angka contoh yang tampak
-                    seperti data toko.
+- BackendData     : data asli dari Express (GET /export/products, /export/price-history, /export/transactions) dengan
+                    header X-Service-Key. Dipakai bila BACKEND_URL dan SERVICE_API_KEY diisi.
+- SampleData      : data contoh tetap. Dipakai bila BACKEND_URL atau SERVICE_API_KEY kosong (cukup salah satunya) DAN
+                    USE_SAMPLE_DATA=true (laptop tanpa backend, dan tes otomatis). Tidak punya data transaksi:
+                    ringkasan di mode ini tetap memakai angka contoh dari build_summary (app/stub.py).
+- UnavailableData : BACKEND_URL atau SERVICE_API_KEY kosong (cukup salah satunya) dan USE_SAMPLE_DATA=false (bawaan).
+                    Setiap pengambilan data melempar DataUnavailable, jadi owner mendapat "data belum bisa diambil",
+                    bukan angka contoh yang tampak seperti data toko.
 
-Klien ini sengaja kecil: baru produk dan riwayat harga, untuk intent tanya_produk dan ubah_harga.
-Data transaksi untuk cek_penjualan dan analisis_bisnis menyusul (Septian), dengan menambah method baru di sini.
+Pemakai:
+- products, price_history       : chat tanya_produk dan ubah_harga (app/chat_flow.py)
+- transactions, price_changes   : mesin fakta ringkasan (app/fakta.py). Diambil berhalaman, lengkap untuk satu periode.
 
 Aturan (CLAUDE.md aturan 2 dan 5):
 - Semua pengambilan data dalam SATU permintaan berbagi anggaran DATA_TIMEOUT_SECONDS (bawaan 5 detik), termasuk
-  percobaan ulang, karena Express hanya menunggu 15 detik. Anggaran dimulai di router (app/request_context.py).
+  percobaan ulang dan semua halaman, karena Express hanya menunggu 15 detik. Anggaran dimulai di router
+  (app/request_context.py).
 - Ulang SATU kali hanya untuk timeout, 5xx, atau 429, dan hanya bila sisa anggaran masih cukup.
 - Gagal mengambil data bukan error: pemanggil menangkap DataUnavailable lalu menjawab dengan fallback: true.
-- Log hanya memuat path, status, jenis error, dan nomor percobaan. Kunci dan isi data tidak pernah dicatat.
+- Log hanya memuat path, status, jenis error, dan nomor percobaan. Kunci dan isi data tidak pernah dicatat. Pesan
+  DataUnavailable juga hanya memuat jenis error, bukan nilai dari data.
 """
 import asyncio
 import logging
@@ -26,11 +30,13 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 
 from .config import settings
+from .periods import WIB
 from .request_context import data_deadline
 
 logger = logging.getLogger("ai-service.data")
@@ -39,6 +45,11 @@ BAGIAN_PERCOBAAN_PERTAMA = 0.6  # percobaan pertama memakai paling banyak 60% si
 SISA_MINIMAL_ULANG_S = 1.0      # ulang hanya bila sisa anggaran masih >= 1 detik; kurang dari itu hampir pasti gagal lagi
 JEDA_ULANG_S = 0.2              # jeda singkat sebelum ulang, memberi Express waktu pulih dari 5xx atau 429
 CACHE_PRODUK_S = 10             # daftar produk boleh dipakai ulang selama 10 detik (data referensi, baca-saja)
+BATAS_PER_HALAMAN = 5000        # limit per halaman /export/transactions dan /export/price-history (maksimal Express)
+MAKS_HALAMAN = 20               # batas aman: lebih dari ini = DataUnavailable, bukan fakta dari data sebagian
+
+CABANG = ("alfiamart1", "alfiamart2")
+SUMBER_HARGA = ("manual", "import", "revert")
 
 
 class DataUnavailable(Exception):
@@ -51,6 +62,18 @@ class _BisaDiulang(Exception):
     def __init__(self, keterangan: str):
         super().__init__(keterangan)
         self.keterangan = keterangan
+
+
+class _Halaman(list):
+    """Isi `data` satu balasan /export/* (list biasa), ditambah `meta` (dict; kosong bila Express tidak mengirimnya).
+
+    Berupa list supaya pemanggil lama (products, price_history) tidak perlu berubah; pengambilan berhalaman membaca
+    meta.total dari sini.
+    """
+
+    def __init__(self, data: list, meta: dict):
+        super().__init__(data)
+        self.meta = meta
 
 
 @dataclass(frozen=True)
@@ -74,6 +97,104 @@ class PriceChange:
     changed_at: str         # ISO 8601 dari database, cukup untuk diurutkan
 
 
+@dataclass(frozen=True)
+class SaleItem:
+    """Satu item transaksi yang tidak dibatalkan. Field lain dari export (kasir, metode bayar, kategori, harga satuan,
+    data pembatalan) sengaja tidak disimpan: tidak dipakai untuk fakta."""
+
+    transaction_id: UUID
+    occurred_at: datetime   # sadar zona waktu
+    branch: Literal["alfiamart1", "alfiamart2"]
+    product_id: UUID
+    sku: str
+    name: str               # product_name: salinan nama saat transaksi
+    qty: int
+    subtotal: int           # rupiah
+
+
+@dataclass(frozen=True)
+class PriceChangeRow:
+    """Satu baris riwayat harga untuk ringkasan perubahan harga. changed_by sengaja tidak disimpan."""
+
+    id: int
+    product_id: UUID
+    sku: str
+    name: str
+    old_price: int | None   # None = baris pembuatan produk
+    new_price: int
+    source: Literal["manual", "import", "revert"]
+    reverted: bool
+    changed_at: datetime    # sadar zona waktu
+
+
+# ---------- Pemeriksa isi baris ----------
+# Melempar KeyError, TypeError, atau ValueError TANPA nilai dari data; pemanggil mengubahnya menjadi DataUnavailable
+# yang hanya memuat jenis error (pesan ValueError bawaan Python bisa memuat nilai, mis. int('abc')).
+
+def _teks(r: dict, kunci: str) -> str:
+    nilai = r[kunci]
+    if not isinstance(nilai, str) or not nilai.strip():
+        raise TypeError
+    return nilai
+
+
+def _bulat(r: dict, kunci: str, minimal: int = 0) -> int:
+    nilai = r[kunci]
+    if isinstance(nilai, bool) or not isinstance(nilai, int):
+        raise TypeError
+    if nilai < minimal:
+        raise ValueError
+    return nilai
+
+
+def _waktu(r: dict, kunci: str) -> datetime:
+    waktu = datetime.fromisoformat(_teks(r, kunci))
+    if waktu.tzinfo is None:   # tanpa zona waktu tidak bisa dibandingkan dengan periode WIB
+        raise ValueError
+    return waktu
+
+
+def _pilihan(r: dict, kunci: str, boleh: tuple[str, ...]) -> str:
+    nilai = _teks(r, kunci)
+    if nilai not in boleh:
+        raise ValueError
+    return nilai
+
+
+def _id_riwayat(r: dict) -> int:
+    """BIGSERIAL dikirim Express sebagai teks ("42"), jadi angka bulat dan teks berisi digit sama-sama diterima."""
+    nilai = r["id"]
+    if isinstance(nilai, str) and nilai.isascii() and nilai.isdigit():
+        return int(nilai)
+    if isinstance(nilai, bool) or not isinstance(nilai, int):
+        raise TypeError
+    return nilai
+
+
+def _item_penjualan(r: dict) -> SaleItem:
+    return SaleItem(
+        transaction_id=UUID(_teks(r, "transaction_id")), occurred_at=_waktu(r, "occurred_at"),
+        branch=_pilihan(r, "branch", CABANG), product_id=UUID(_teks(r, "product_id")), sku=_teks(r, "sku"),
+        name=_teks(r, "product_name"), qty=_bulat(r, "qty", minimal=1), subtotal=_bulat(r, "subtotal"),
+    )
+
+
+def _baris_perubahan_harga(r: dict) -> PriceChangeRow:
+    reverted = r["reverted"]
+    if not isinstance(reverted, bool):
+        raise TypeError
+    return PriceChangeRow(
+        id=_id_riwayat(r), product_id=UUID(_teks(r, "product_id")), sku=_teks(r, "sku"), name=_teks(r, "name"),
+        old_price=None if r["old_price"] is None else _bulat(r, "old_price"), new_price=_bulat(r, "new_price"),
+        source=_pilihan(r, "source", SUMBER_HARGA), reverted=reverted, changed_at=_waktu(r, "changed_at"),
+    )
+
+
+def _iso_wib(waktu: datetime) -> str:
+    """Batas from/to untuk Express: ISO 8601 WIB dengan milidetik, mis. 2026-12-08T23:59:59.999+07:00."""
+    return waktu.astimezone(WIB).isoformat(timespec="milliseconds")
+
+
 # ---------- Data asli dari Express ----------
 
 class BackendData:
@@ -88,7 +209,7 @@ class BackendData:
         self.cache_s = cache_s
         self._produk: tuple[float, list[Product]] | None = None  # (waktu diambil, isi)
 
-    async def _sekali(self, path: str, params: dict | None, batas_s: float) -> list[dict]:
+    async def _sekali(self, path: str, params: dict | None, batas_s: float) -> _Halaman:
         """Satu percobaan GET. Gangguan sementara menjadi _BisaDiulang, sisanya DataUnavailable."""
         try:
             async with httpx.AsyncClient(timeout=batas_s, transport=self.transport) as client:
@@ -108,13 +229,15 @@ class BackendData:
             raise DataUnavailable(f"{path} gagal: {type(e).__name__}") from e
         if not isinstance(body, dict) or not body.get("success") or not isinstance(body.get("data"), list):
             raise DataUnavailable(f"{path} membalas format yang tidak dikenal")
-        return body["data"]
+        meta = body.get("meta")
+        return _Halaman(body["data"], meta if isinstance(meta, dict) else {})
 
-    async def _get(self, path: str, params: dict | None = None) -> list[dict]:
+    async def _get(self, path: str, params: dict | None = None) -> _Halaman:
         """GET dengan batas TOTAL dan paling banyak satu kali ulang (CLAUDE.md aturan 5).
 
         Anggaran dibaca dari data_deadline, jadi beberapa pemanggilan dalam satu permintaan berbagi 5 detik yang sama.
         Di luar permintaan (mis. dari tes), anggarannya timeout_s untuk pemanggilan ini saja.
+        Hasilnya list baris `data`, dengan `meta` dari balasan Express di atribut .meta.
         """
         batas_akhir = data_deadline.get()
         if batas_akhir is None:
@@ -182,6 +305,42 @@ class BackendData:
         milik = [b for b in baris if b.product_id == product_id]
         return sorted(milik, key=lambda b: (b.changed_at, b.id), reverse=True)
 
+    async def _semua_halaman(self, path: str, start: datetime, end: datetime) -> list[dict]:
+        """Semua baris dengan start <= waktu <= end (inklusif di kedua ujung), halaman demi halaman.
+
+        Berhenti bila baris yang terkumpul >= meta.total atau sebuah halaman berisi kurang dari limit. Lebih dari
+        MAKS_HALAMAN halaman = DataUnavailable, karena fakta tidak boleh dihitung dari data sebagian. Setiap halaman
+        lewat _get, jadi semua halaman (dan percobaan ulangnya) berbagi satu anggaran waktu permintaan.
+        """
+        per_halaman = BATAS_PER_HALAMAN
+        dasar = {"from": _iso_wib(start), "to": _iso_wib(end), "limit": per_halaman}
+        baris: list[dict] = []
+        for halaman in range(1, MAKS_HALAMAN + 1):
+            isi = await self._get(path, {**dasar, "page": halaman})
+            baris.extend(isi)
+            total = isi.meta.get("total")
+            sudah_semua = isinstance(total, int) and not isinstance(total, bool) and len(baris) >= total
+            if len(isi) < per_halaman or sudah_semua:
+                return baris
+        logger.warning("data terlalu banyak path=%s halaman_maks=%d", path, MAKS_HALAMAN)
+        raise DataUnavailable(f"{path} lebih dari {MAKS_HALAMAN} halaman")
+
+    async def transactions(self, start: datetime, end: datetime) -> list[SaleItem]:
+        """Item transaksi yang tidak dibatalkan dengan start <= occurred_at <= end, urut occurred_at naik."""
+        baris = await self._semua_halaman("/export/transactions", start, end)
+        try:
+            return [_item_penjualan(r) for r in baris]
+        except (KeyError, TypeError, ValueError) as e:
+            raise DataUnavailable(f"data transaksi tidak lengkap: {type(e).__name__}") from e
+
+    async def price_changes(self, start: datetime, end: datetime) -> list[PriceChangeRow]:
+        """Semua baris riwayat harga dengan start <= changed_at <= end, urut changed_at naik."""
+        baris = await self._semua_halaman("/export/price-history", start, end)
+        try:
+            return [_baris_perubahan_harga(r) for r in baris]
+        except (KeyError, TypeError, ValueError) as e:
+            raise DataUnavailable(f"data riwayat harga tidak lengkap: {type(e).__name__}") from e
+
 
 # ---------- Data contoh ----------
 
@@ -209,6 +368,7 @@ RIWAYAT_CONTOH = [
 
 class SampleData:
     is_sample = True
+    ALASAN_TANPA_TRANSAKSI = "data contoh tidak punya data transaksi dan riwayat harga per periode"
 
     async def products(self, fresh: bool = False) -> list[Product]:
         return list(PRODUK_CONTOH)
@@ -219,6 +379,13 @@ class SampleData:
     async def price_history(self, product_id: UUID) -> list[PriceChange]:
         milik = [b for b in RIWAYAT_CONTOH if b.product_id == product_id]
         return sorted(milik, key=lambda b: (b.changed_at, b.id), reverse=True)
+
+    async def transactions(self, start: datetime, end: datetime) -> list[SaleItem]:
+        # Ringkasan di mode data contoh memakai build_summary (app/stub.py), bukan method ini.
+        raise DataUnavailable(self.ALASAN_TANPA_TRANSAKSI)
+
+    async def price_changes(self, start: datetime, end: datetime) -> list[PriceChangeRow]:
+        raise DataUnavailable(self.ALASAN_TANPA_TRANSAKSI)
 
 
 # ---------- Data tidak tersedia ----------
@@ -237,6 +404,12 @@ class UnavailableData:
         pass
 
     async def price_history(self, product_id: UUID) -> list[PriceChange]:
+        raise DataUnavailable(self.ALASAN)
+
+    async def transactions(self, start: datetime, end: datetime) -> list[SaleItem]:
+        raise DataUnavailable(self.ALASAN)
+
+    async def price_changes(self, start: datetime, end: datetime) -> list[PriceChangeRow]:
         raise DataUnavailable(self.ALASAN)
 
 

@@ -18,28 +18,31 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
 
 | File / folder | Tanggung jawab |
 |---|---|
-| `app/main.py` | Membuat aplikasi, `GET /health`, router `/v1` dengan pemeriksaan kunci, memuat model intent dan LLM saat menyala, membuang 422 dari Swagger |
+| `app/main.py` | Membuat aplikasi, `GET /health`, router `/v1` dengan pemeriksaan kunci, membuang 422 dari Swagger. Lifespan: memuat model intent dan LLM, mencatat panjang dan 3 karakter pertama `LLM_API_KEY` serta sumber data, menjalankan `pemanasan` Gemini di latar belakang (`asyncio.create_task`, tidak menahan startup), dan membatalkannya sebelum klien LLM ditutup |
 | `app/schemas.py` | **Kontrak API dalam bentuk kode**: semua request, response, error, dan label `Intent` |
 | `app/routers/chat.py` | `POST /v1/chat`: skenario uji `X-Stub-Scenario`, memanggil `build_chat_data`, log berisi `session_id` |
-| `app/routers/summaries.py` | `GET /v1/summaries`: angka dari `build_summary`, teks dari `tulis_ringkasan` |
+| `app/routers/summaries.py` | `GET /v1/summaries` menurut sumber data: skenario uji dan `SampleData` memakai angka contoh `build_summary`; `BackendData` memakai fakta dari `app/fakta.py` dengan teks `teks_template` sebagai cadangan; teks LLM lewat `tulis_ringkasan`; `UnavailableData` atau `DataUnavailable` menjadi `facts: null`, `fallback: true`, tanpa LLM. Log tanpa angka bisnis |
 | `app/chat_flow.py` | Alur chat: `classify`, ambang confidence, jawaban per intent, `DataUnavailable` menjadi `fallback: true` |
-| `app/data_client.py` | `get_data_source` memilih satu dari tiga sumber: `BackendData` (GET `/export/products` dan `/export/price-history`, header `X-Service-Key`) bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi; `SampleData` (data contoh) bila salah satunya kosong dan `USE_SAMPLE_DATA=true`; `UnavailableData` (setiap pengambilan melempar `DataUnavailable`, owner mendapat "data belum bisa diambil") bila salah satunya kosong dan `USE_SAMPLE_DATA=false` |
-| `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `get_llm`). Tidak pernah melempar error; gagal = `text` None |
+| `app/data_client.py` | `get_data_source` memilih satu dari tiga sumber: `BackendData` (GET `/export/products`, `/export/price-history`, dan `/export/transactions`, header `X-Service-Key`) bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi; `SampleData` (data contoh) bila salah satunya kosong dan `USE_SAMPLE_DATA=true`; `UnavailableData` (setiap pengambilan melempar `DataUnavailable`, owner mendapat "data belum bisa diambil") bila salah satunya kosong dan `USE_SAMPLE_DATA=false`. Untuk chat: `products` (cache 10 detik) dan `price_history`. Untuk ringkasan: `transactions` (`SaleItem`) dan `price_changes` (`PriceChangeRow`), diambil berhalaman (limit 5000, paling banyak 20 halaman, satu anggaran waktu); `SampleData` dan `UnavailableData` melempar `DataUnavailable` untuk keduanya |
+| `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `get_llm`, `pemanasan`). Tidak pernah melempar error; gagal = `text` None. Kategori konfigurasi mencatat pesan error Google (maksimal 200 karakter). `timeout_s` opsional hanya untuk `pemanasan` (batas 20 detik) |
 | `app/guard.py` | Penjaga output LLM: `rapikan` (buang markdown, potong 1000 karakter), `angka_asing`, `angka_hilang` |
-| `app/ringkasan.py` | Fakta dari kode menjadi teks LLM yang lolos penjaga (`tulis_ringkasan`); pembantu `rupiah`, `nama_cabang` |
+| `app/ringkasan.py` | Fakta dari kode menjadi teks: `teks_template` (tanpa LLM) dan `tulis_ringkasan` (teks LLM yang lolos penjaga; gagal atau ditolak = teks yang ada, `fallback: true`); pembantu `rupiah`, `persen`, `nama_cabang`, `label_periode`, `tanggal_periode` |
+| `app/fakta.py` | Mesin fakta dari data asli: `fakta_penjualan`, `fakta_perubahan_harga`, dan pengambilnya `ambil_fakta_penjualan` (periode utama dan pembanding bersamaan) serta `ambil_fakta_perubahan_harga`. Tidak bergantung pada router, karena dipakai juga oleh chat `cek_penjualan` |
+| `app/request_context.py` | Konteks satu permintaan (ContextVar): `trace` di setiap baris log (`pasang_jejak_log`) dan anggaran waktu ambil data `data_deadline` (`mulai_permintaan`) |
 | `app/stub.py` | `classify` (model atau aturan kata kunci `stub_classify`), jawaban contoh, `build_summary` (angka contoh), skenario gangguan |
-| `app/periods.py` | Nama periode menjadi rentang waktu WIB (`resolve_period`, `now_wib`) |
+| `app/periods.py` | Nama periode menjadi rentang waktu WIB (`resolve_period`, `now_wib`) dan periode pembanding untuk persen perubahan omzet (`periode_pembanding`) |
 | `app/errors.py` | Amplop error, `ApiError`, mengganti 422 bawaan FastAPI menjadi 400 `VALIDATION_ERROR` |
 | `app/security.py` | `require_internal_key`: cek header `X-Internal-Key` dengan `secrets.compare_digest` |
 | `app/config.py` | Membaca `.env` menjadi `settings`; menolak menyala bila `INTERNAL_API_KEY` kosong atau masih teks contoh |
 | `app/intent_model.py` ¹ | Memuat `model/intent_model.joblib`, menebak intent + confidence; gagal menyala bila label beda dengan kontrak |
 | `app/entities.py` ¹ | Pengambil entitas (produk, harga, periode, cabang) dengan kamus + regex |
 | `app/product_match.py` ¹ | Mencocokkan tulisan owner ("gula") dengan nama produk ("Gula pasir 1 kg") |
+| `app/domain_guard.py` ¹ | Pengaman topik sesudah model intent (`lolos_topik`, `ada_kata_dagang`): pesan tanpa kata khas intentnya ditolak sebagai `di_luar_konteks` |
 | `app/__init__.py`, `app/routers/__init__.py` | Penanda paket Python (kosong) |
 | `model/` ¹ | `intent_model.joblib`, model hasil training yang dimuat saat layanan menyala |
 | `training/` ¹ | `train_intent.py`, `evaluasi_entitas.py`, `hasil_training.md` (dibuat otomatis), `README.md` |
 | `eksperimen/` | Latihan Gemini langkah 1-3. Memanggil Gemini asli secara langsung; bukan bagian layanan |
-| `tests/` | Tes pytest: kontrak, alur chat dan klien data, klien LLM, ringkasan, periode, config, model intent, entitas, pencocokan produk |
+| `tests/` | Tes pytest: kontrak, alur chat dan klien data, klien transaksi berhalaman, mesin fakta, ringkasan (data contoh dan backend), klien LLM dan pemanasan, periode, config, sumber data, log, model intent, entitas, pencocokan produk, pengaman topik. Data uji bersama (data uji 2 dan 3, handler `MockTransport`) di `tests/data_uji.py`; potret skema OpenAPI `/v1/summaries` di `tests/snapshot_openapi_ringkasan.json` |
 
 ¹ Modul AE-1: dibuat Rafiq; perubahan dikoordinasikan dengannya.
 
@@ -75,7 +78,8 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
 9. Jawaban untuk owner: bahasa Indonesia, teks biasa tanpa markdown (tanpa huruf tebal, miring, atau bullet), maksimal
    1000 karakter.
 10. Keamanan: jangan membaca, menampilkan, menyalin, atau commit `.env` dan kunci apa pun. Log tidak boleh memuat isi pesan
-    owner, prompt, jawaban LLM, atau kunci. Log error tidak boleh memuat isi pesan exception yang bisa berisi data (misalnya
+    owner, prompt, jawaban LLM, atau kunci; satu-satunya pengecualian adalah panjang `LLM_API_KEY` dan 3 karakter
+    pertamanya di log startup (`app/main.py`), untuk mengenali kunci yang terpotong. Log error tidak boleh memuat isi pesan exception yang bisa berisi data (misalnya
     `ValidationError` pydantic); cukup jenis error dan lokasinya. Pembandingan kunci memakai `secrets.compare_digest`.
 11. Variabel lingkungan baru wajib ditambahkan ke `app/config.py` dan `.env.example`, dengan nilai contoh yang aman dan
     komentar penjelasan. Ikuti pola yang ada:

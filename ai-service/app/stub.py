@@ -7,7 +7,7 @@ Nanti diganti satu per satu tanpa mengubah kontrak:
 - stub_classify()          -> SUDAH: classify() memakai model intent bila ada (app/intent_model.py)
 - build_chat_data()        -> SUDAH pindah ke app/chat_flow.py (tanya_produk, ubah_harga, tanya_panduan,
                               di_luar_konteks). sample_reply_penjualan() menunggu data transaksi (Septian)
-- build_summary()          -> klien data + pandas + LLM (Septian)
+- build_summary()          -> SUDAH untuk data asli: app/fakta.py + LLM; tetap dipakai untuk data contoh dan skenario uji
 
 Produk dan angka diambil dari data contoh (seed) di repo. ID produk palsu.
 """

@@ -1,7 +1,17 @@
-fastapi>=0.115,<1
-uvicorn[standard]>=0.30
-python-dotenv>=1.0
-google-genai>=3.7,<4
+# Versi di bawah ini DIBEKUKAN untuk demo 10-11 Des 2026 (sama dengan yang terpasang dan teruji di .venv laptop).
+# Tanpa kunci, Render memasang versi terbaru saat build (9 Des: google-genai 3.8.0, berbeda dengan 3.7.0 di laptop).
+# Filter log uvicorn (app/errors.py, L3b) bergantung pada teks pesan "Exception in ASGI application" uvicorn versi ini.
+# Jangan mengubah versi yang sudah dikunci; naikkan hanya setelah demo, bersama menjalankan ulang semua tes.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-dotenv==1.2.4
+google-genai==3.7.0
+# Dependensi fastapi yang ikut dibekukan, karena fastapi hanya meminta rentang (starlette>=1.6.0, pydantic>=2.9.0), jadi
+# keduanya bisa naik di Render walau fastapi dikunci. pydantic menentukan validasi request, bentuk JSON response, dan
+# skema OpenAPI (kontrak dengan Express); starlette menentukan penanganan error dan lifespan (app/errors.py, app/main.py).
+# pydantic sendiri mengunci pydantic-core ke satu versi, jadi pydantic-core ikut terkunci lewat baris ini.
+pydantic==2.14.4
+starlette==1.10.0
 # Model intent (AE-1). Versi saat training dan saat server berjalan harus sama, karena file .joblib
 # dari versi scikit-learn lain bisa gagal dimuat. Setelah training, kunci versinya di sini (lihat training/README.md).
 scikit-learn==1.9.1
@@ -10,6 +20,6 @@ scikit-learn==1.9.1
 numpy==2.5.5
 scipy==1.18.1
 joblib==1.6.0
-# Klien HTTP untuk mengambil data produk dari Express (app/data_client.py)
-httpx>=0.27
+# Klien HTTP untuk mengambil data dari Express (app/data_client.py). Dibekukan untuk demo, lihat catatan di atas.
+httpx==0.28.1
 
