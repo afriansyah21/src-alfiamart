@@ -10,15 +10,21 @@ Pilih di sidebar:
 | Sumber | Isi | Tab yang terisi |
 |---|---|---|
 | **Data asli** (hanya di laptop) | file `penjualan_*_sd_*.csv` dan `stok_*.csv` terbaru di `data/clean/`, hasil [wrangling](../wrangling/) dari laporan program kasir | Ringkasan, Tren & hari ramai, Prediksi, Pola belanja, Stok (kualitas catatan stok), Saran |
-| **Data simulasi** | [`data/dummy/`](../data/dummy/README.md), berformat sama dengan export aplikasi, ditandai di dasbor | semua tab |
+| **Data demo** (bawaan di dasbor yang di-deploy) | [`data/demo/`](../data/demo/README.md), simulasi 1 Okt - 21 Des 2026, sama dengan data yang dimuat ke database demo aplikasi web | semua tab (tab Harga hanya untuk perubahan yang sudah berjalan 7 hari) |
+| **Simulasi 6 bulan** | [`data/dummy/`](../data/dummy/README.md), data uji metode analisis (1 Jun - 30 Nov 2026) | semua tab |
 | **Upload file** | export aplikasi atau CSV hasil wrangling (lihat di bawah) | sesuai isi file |
+
+Data demo dan simulasi 6 bulan berformat sama dengan export aplikasi dan selalu ditandai SIMULASI di dasbor. Saat demo,
+dasbor memakai **Data demo** supaya angkanya cocok dengan kartu ringkasan dan chat di aplikasi web. Transaksi yang
+dibuat di aplikasi saat demo tidak ikut tampil, karena dasbor membaca file, bukan database.
 
 Laporan kasir per nota tidak mencatat produk, cabang, jam, dan metode bayar, jadi tab Produk dan Harga hanya terisi
 dari data simulasi atau export aplikasi.
 
 **Data asli tidak masuk repo.** CSV hasil wrangling diabaikan `.gitignore`, jadi pilihan **Data asli** hanya muncul
-saat dasbor dijalankan di laptop yang punya file itu. Dasbor yang di-deploy hanya berisi data simulasi. Untuk demo
-dengan data asli, jalankan dasbor di laptop (`streamlit run ...`), jangan upload ke dasbor yang di-deploy.
+(dan menjadi bawaan) saat dasbor dijalankan di laptop yang punya file itu. Dasbor yang di-deploy hanya berisi data
+simulasi. Untuk demo dengan data asli, jalankan dasbor di laptop (`streamlit run ...`), jangan upload ke dasbor yang
+di-deploy.
 
 ## Pertanyaan bisnis
 
@@ -37,14 +43,17 @@ yang sama ([analisis/analitik.py](../analisis/analitik.py)), jadi angkanya selal
 
 ## Menjalankan di laptop
 
-Dari root repo. Venv dibuat di luar folder repo supaya tidak ikut ter-commit.
+Dari root repo, dengan Python 3.12. Venv dibuat di luar folder repo supaya tidak ikut ter-commit. Selalu lewat
+`python -m`, karena Smart App Control di Windows bisa memblokir `pip.exe` dan `streamlit.exe`.
 
 ```bash
 python -m venv ../venv-dasbor
 ..\venv-dasbor\Scripts\activate        # macOS/Linux: source ../venv-dasbor/bin/activate
-pip install -r data-science/dashboard/requirements.txt
-streamlit run data-science/dashboard/app.py
+python -m pip install -r data-science/dashboard/requirements.txt
+python -m streamlit run data-science/dashboard/app.py    # terbuka di http://localhost:8501
 ```
+
+Berikutnya tidak perlu membuat venv dan install lagi: cukup aktifkan venv, lalu jalankan baris terakhir.
 
 ## File yang bisa di-upload
 
