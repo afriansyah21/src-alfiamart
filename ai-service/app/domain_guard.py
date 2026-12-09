@@ -44,7 +44,8 @@ KATA_APLIKASI = {
     "bot", "chatbot", "asisten", "notifikasi", "grafik", "lemot", "error",
     # perintah aplikasi yang sering ditanyakan caranya
     "harga", "hrg", "produk", "barang", "stok", "transaksi", "trx", "cabang", "cab", "struk", "bayar", "pembayaran",
-    "qris", "tunai", "transfer", "batal", "batalkan", "batalin", "hapus", "tambah", "laporan",
+    "qris", "tunai", "transfer", "batal", "batalkan", "batalin", "dibatalkan", "dibatalin", "hapus", "tambah", "laporan",
+    "perubahan", "nota", "pelanggan",
 }
 
 TOLAK_TOPIK_REPLY = ("Maaf, sepertinya itu di luar urusan toko. Saya bisa membantu harga dan stok produk, perubahan "

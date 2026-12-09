@@ -29,6 +29,10 @@ class Settings:
     use_sample_data: bool
     data_timeout_s: float
     faq_url: str
+    rag_enabled: bool
+    embedding_model: str
+    embedding_dim: int
+    rag_min_score: float
 
 
 def load_settings() -> Settings:
@@ -45,6 +49,9 @@ def load_settings() -> Settings:
     threshold = float(os.getenv("INTENT_THRESHOLD", "0.6"))
     if not 0 <= threshold <= 1:
         raise RuntimeError('"INTENT_THRESHOLD" harus di antara 0 dan 1')
+    rag_min_score = float(os.getenv("RAG_MIN_SCORE", "0.7"))
+    if not 0 <= rag_min_score <= 1:
+        raise RuntimeError('"RAG_MIN_SCORE" harus di antara 0 dan 1')
     return Settings(
         internal_api_key=key,
         # Bawaan MATI (fail-closed): skenario uji hanya menyala bila sengaja diisi true.
@@ -73,6 +80,17 @@ def load_settings() -> Settings:
         data_timeout_s=float(os.getenv("DATA_TIMEOUT_SECONDS", "5")),
         # Tautan dokumen FAQ untuk intent tanya_panduan. Boleh kosong.
         faq_url=os.getenv("FAQ_URL", "").strip(),
+        # RAG FAQ untuk intent tanya_panduan (app/rag.py). Bawaan MATI: tanya_panduan tetap membalas tautan FAQ
+        # sampai sengaja dinyalakan. Saat menyala, pertanyaan tanya_panduan dikirim ke Gemini (pengecualian privasi
+        # yang disepakati tim; intent lain tetap tidak mengirim pesan owner).
+        rag_enabled=_flag("RAG_ENABLED", "false"),
+        # ID model embedding Gemini. Harus sama dengan model yang dipakai training/bangun_index_faq.py.
+        embedding_model=os.getenv("EMBEDDING_MODEL", "gemini-embedding-2").strip(),
+        # Panjang vektor embedding (model mendukung pemendekan/MRL). Harus sama dengan index.
+        embedding_dim=int(os.getenv("EMBEDDING_DIM", "768")),
+        # Skor kemiripan minimum (0 sampai 1). Di bawahnya, bot membalas tautan FAQ, bukan jawaban RAG.
+        # 0,7 dipilih dari training/hasil_rag.md: semua pertanyaan FAQ uji tetap dijawab.
+        rag_min_score=rag_min_score,
     )
 
 
