@@ -5,7 +5,7 @@
                 ├─ tanya_produk    ─► data produk     ─► harga dan stok
                 ├─ ubah_harga      ─► data produk     ─► usulan harga (PriceProposal)
                 │   (batal/kembalikan) ─► riwayat harga ─► usulan pembatalan (PriceRevert)
-                ├─ tanya_panduan   ─► link dokumen FAQ (tanpa data, tanpa LLM)
+                ├─ tanya_panduan   ─► RAG FAQ (app/rag.py) bila RAG_ENABLED=true; tidak ketemu/nonaktif = link FAQ
                 ├─ di_luar_konteks ─► penolakan sopan
                 │   (pengaman topik: tebakan lain tanpa kata khas intentnya juga ditolak, lihat domain_guard.py)
                 └─ cek_penjualan, analisis_bisnis ─► data transaksi ─► angka dari kode, kalimat LLM lewat penjaga
@@ -25,6 +25,7 @@ from .domain_guard import TOLAK_TOPIK_REPLY, ada_kata_dagang, lolos_topik
 from .entities import extract_entities
 from .jawab_penjualan import jawab_penjualan
 from .product_match import match_products
+from .rag import get_rag
 from .ringkasan import nama_cabang, rupiah
 from .schemas import ChatData, PriceProposal, PriceRevert, Source
 from .stub import (
@@ -139,13 +140,24 @@ async def _ubah_harga(message: str) -> Jawaban:
 
 # ---------- tanya_panduan ----------
 
-def _tanya_panduan() -> Jawaban:
-    # Keputusan tim: intent ini hanya penunjuk arah ke dokumen FAQ, tanpa RAG atau LLM.
+def _link_faq(fallback: bool = False) -> Jawaban:
     if settings.faq_url:
         teks = f"Panduan memakai aplikasi ada di dokumen FAQ: {settings.faq_url}"
     else:
         teks = "Panduan memakai aplikasi ada di dokumen FAQ toko. Minta tautannya ke tim pengembang."
-    return Jawaban(teks, sources=[Source(type="guide", id="faq", title="Panduan penggunaan aplikasi")])
+    return Jawaban(teks, sources=[Source(type="guide", id="faq", title="Panduan penggunaan aplikasi")], fallback=fallback)
+
+
+async def _tanya_panduan(message: str) -> Jawaban:
+    # RAG FAQ (AE-4) bila dinyalakan dan index-nya cocok; bila tidak, penunjuk arah ke dokumen FAQ seperti sebelumnya.
+    rag = get_rag()
+    if rag is None:
+        return _link_faq()
+    hasil = await rag.jawab(message)
+    if hasil.teks is None:
+        # Tidak ada potongan FAQ yang cukup mirip (fallback false), atau embedding gagal (fallback true)
+        return _link_faq(fallback=hasil.fallback)
+    return Jawaban(hasil.teks, sources=hasil.sources, fallback=hasil.fallback)
 
 
 # ---------- Pintu utama ----------
@@ -174,7 +186,7 @@ async def build_chat_data(message: str, channel: str, scenario: StubScenario | N
         elif intent == "ubah_harga":
             hasil = await _ubah_harga(message)
         elif intent == "tanya_panduan":
-            hasil = _tanya_panduan()
+            hasil = await _tanya_panduan(message)
         elif intent == "di_luar_konteks":
             hasil = Jawaban(TOLAK_REPLY)
         else:

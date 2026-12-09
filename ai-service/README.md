@@ -110,7 +110,7 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 | `tanya_produk` | `/export/products` | Harga dan stok per cabang. Bila beberapa produk cocok ("gula"), semuanya ditampilkan |
 | `ubah_harga` | `/export/products` | `price_proposal` (harga lama dari database, harga baru dari pesan). Bertanya balik bila produk tidak ketemu, lebih dari satu produk cocok, atau harga tidak disebut. Peringatan bila perubahan lebih dari 50% |
 | `ubah_harga` dengan "batal"/"kembalikan" | `/export/price-history` | `price_revert` untuk perubahan **terakhir yang belum dibatalkan**, sama dengan aturan `POST /price-history/{id}/revert` |
-| `tanya_panduan` | – | Tautan `FAQ_URL` (tanpa RAG/LLM) |
+| `tanya_panduan` | `knowledge/faq/*.md` | Bila `RAG_ENABLED=true`: jawaban dari potongan FAQ yang paling mirip (RAG, `app/rag.py`), dengan `sources` potongan yang dipakai. Tidak ketemu, nonaktif, atau gagal: tautan `FAQ_URL` |
 | `di_luar_konteks` | – | Penolakan sopan |
 | `cek_penjualan`, `analisis_bisnis` | `/export/transactions` | Omzet, transaksi, perubahan, per cabang, dan produk terlaris dari data asli; analisis dan prediksi ditambah pembanding dan saran (lihat [Chat penjualan dari data asli](#chat-penjualan-dari-data-asli)). Dengan data contoh: jawaban contoh |
 
@@ -126,7 +126,11 @@ Variabel `.env` untuk data asli:
 | `SERVICE_API_KEY` | – | Sama dengan `SERVICE_API_KEY` di `.env` backend. Jangan di-commit |
 | `USE_SAMPLE_DATA` | `false` | `true` = pakai **data contoh** bila `BACKEND_URL`/`SERVICE_API_KEY` kosong. Hanya untuk laptop tanpa backend; **jangan `true` di server**. Bawaan `false` |
 | `DATA_TIMEOUT_SECONDS` | `5` | Batas **total** ambil data dalam satu permintaan, termasuk satu kali ulang. Gagal atau lambat = jawaban `fallback: true` tanpa angka |
-| `FAQ_URL` | – | Tautan dokumen FAQ untuk `tanya_panduan` |
+| `FAQ_URL` | – | Tautan dokumen FAQ untuk `tanya_panduan` (cadangan RAG) |
+| `RAG_ENABLED` | `false` | `true` = `tanya_panduan` dijawab RAG FAQ. Butuh `LLM_API_KEY` dan `knowledge/faq_index.npz` |
+| `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
+| `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
+| `RAG_MIN_SCORE` | `0.7` | Skor kemiripan minimum; di bawahnya bot membalas tautan FAQ |
 
 Sumber data dipilih sekali, saat data pertama kali dibutuhkan, dan dicatat di log:
 

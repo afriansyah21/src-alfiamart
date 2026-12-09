@@ -13,6 +13,7 @@ from app.domain_guard import ada_kata_aplikasi, ada_kata_dagang, lolos_topik
     ("tanya_panduan", "gimana cara impor csv?"),
     ("tanya_panduan", "status gagal di kasir artinya apa"),
     ("tanya_panduan", "cara ubah harga gimana?"),
+    ("tanya_panduan", "kenapa cuma perubahan terakhir yang bisa dibatalin"),
 ])
 def test_pertanyaan_toko_lolos(intent, pesan):
     assert lolos_topik(intent, pesan)
