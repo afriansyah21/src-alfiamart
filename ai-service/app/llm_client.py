@@ -1,7 +1,8 @@
 """Satu-satunya pintu ke LLM (Gemini) di layanan AI.
 
 Aturan modul ini (hasil eksperimen langkah 2 dan 3):
-- Semua panggilan LLM lewat sini. File lain tidak boleh meng-import google.genai.
+- Semua panggilan LLM lewat sini, termasuk embedding untuk RAG FAQ (embed()). File lain tidak boleh meng-import
+  google.genai.
 - Batas waktu ditegakkan di sini dengan asyncio.wait_for. JANGAN isi timeout di http_options:
   SDK mengubahnya menjadi header X-Server-Timeout, dan server Gemini menolak nilai di bawah 10 detik.
 - Tidak pernah melempar error ke pemanggil. Gagal = text None + kategori, lalu pemanggil memakai template.
@@ -42,6 +43,17 @@ class LLMResult:
     @property
     def ok(self) -> bool:
         return self.text is not None
+
+
+@dataclass(frozen=True)
+class EmbedResult:
+    values: list[float] | None  # None berarti gagal; RAG memakai jalur cadangan
+    category: str               # sama dengan LLMResult.category
+    seconds: float
+
+    @property
+    def ok(self) -> bool:
+        return self.values is not None
 
 
 def classify_error(e: BaseException) -> str:
@@ -143,6 +155,38 @@ class LLMClient:
         logger.info("llm ok%s detik=%.2f token_masuk=%s token_keluar=%s", _jejak(trace), seconds,
                     getattr(usage, "prompt_token_count", None), getattr(usage, "candidates_token_count", None))
         return LLMResult(text, "ok", seconds)
+
+    async def embed(self, text: str, *, model: str, dimensi: int, timeout_s: float) -> EmbedResult:
+        """Ubah satu teks menjadi vektor embedding (dipakai RAG FAQ, app/rag.py).
+
+        Satu teks per panggilan, supaya hasilnya pasti satu vektor (model embedding multimodal bisa menggabungkan
+        beberapa bagian menjadi satu vektor). Aturan sama dengan write(): batas waktu lewat asyncio.wait_for, tanpa
+        percobaan ulang, tidak pernah melempar error, dan isi teks tidak dicatat di log.
+        """
+        if not self.enabled:
+            return EmbedResult(None, "nonaktif", 0.0)
+        start = time.perf_counter()
+        try:
+            response = await asyncio.wait_for(
+                self._client.aio.models.embed_content(
+                    model=model, contents=text, config=types.EmbedContentConfig(output_dimensionality=dimensi)
+                ),
+                timeout=timeout_s,
+            )
+            embeddings = response.embeddings or []
+            if len(embeddings) != 1 or not embeddings[0].values:
+                raise ValueError(f"jumlah embedding {len(embeddings)}, seharusnya 1")
+            values = [float(v) for v in embeddings[0].values]
+        except Exception as e:  # noqa: BLE001 - sengaja semua: RAG punya jalur cadangan
+            seconds = time.perf_counter() - start
+            category = "konfigurasi" if isinstance(e, ValueError) else classify_error(e)
+            pesan = f" pesan={pesan_konfigurasi(e)}" if category == "konfigurasi" else ""
+            logger.warning("embedding gagal kategori=%s jenis=%s kode=%s detik=%.2f%s",
+                           category, type(e).__name__, getattr(e, "code", None), seconds, pesan)
+            return EmbedResult(None, category, seconds)
+        seconds = time.perf_counter() - start
+        logger.info("embedding ok detik=%.2f dimensi=%d", seconds, len(values))
+        return EmbedResult(values, "ok", seconds)
 
     async def aclose(self) -> None:
         if self._client is not None:
