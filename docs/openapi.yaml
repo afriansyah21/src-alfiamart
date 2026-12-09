@@ -174,9 +174,25 @@ paths:
       parameters:
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: branch, in: query, schema: { type: string, enum: [alfiamart1, alfiamart2] } }
+        - { name: payment_method, in: query, schema: { type: string, enum: [tunai, qris, transfer] } }
         - { name: page, in: query, schema: { type: integer } }
         - { name: limit, in: query, schema: { type: integer } }
       responses: { "200": { description: ok } }
+  /transactions/export:
+    get:
+      summary: "Ekspor transaksi owner dengan item, mengikuti filter dan pagination"
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: branch, in: query, schema: { type: string, enum: [alfiamart1, alfiamart2] } }
+        - { name: payment_method, in: query, schema: { type: string, enum: [tunai, qris, transfer] } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500, default: 100 } }
+      responses:
+        "200": { description: "Array transaksi dengan items berisi product_id, product_name, unit_price, qty, subtotal; mencakup transaksi dibatalkan" }
+        "403": { description: Hanya owner }
   /transactions/batch:
     post:
       summary: "Sinkronisasi offline: maksimal 50 transaksi. Hasil per transaksi: synced | duplicate | failed"
