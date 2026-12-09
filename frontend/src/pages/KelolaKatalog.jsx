@@ -392,7 +392,7 @@ export default function KelolaKatalog() {
             <div>
               <label className="label">Gambar Banner (1120 × 256 px, maks. 300 KB)</label>
               <p className="hint text-[11px] mb-2">
-                Otomatis crop ke rasio bingkai (tanpa stretch) &amp; dikompres hingga ≤ 300 KB.
+                Otomatis crop ke rasio bingkai &amp; dikompres hingga ≤ 300 KB.
               </p>
               <div className="space-y-2">
                 <input
