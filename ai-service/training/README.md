@@ -38,7 +38,10 @@ saya dan Fadhillah menghapus `keluhan`, lalu menggantinya dengan `analisis_bisni
 | `app/intent_model.py` | Memuat file model dan menebak intent + confidence |
 | `app/entities.py` | Pengambil entitas: produk, harga, periode, cabang (aturan + regex, tanpa model) |
 | `app/stub.py` | Fungsi `classify()`: pakai model bila ada, kalau belum pakai aturan kata kunci |
-| `tests/test_intent_model.py`, `tests/test_entities.py` | Tes otomatis untuk dua bagian di atas |
+| `app/domain_guard.py` | Pengaman topik sesudah model intent (lihat bagian *Uji pertanyaan di luar konteks*) |
+| `training/uji_luar_konteks.py` | Uji 15 pertanyaan di luar konteks, hasil ke `training/hasil_luar_konteks.md` |
+| `training/evaluasi_pengaman.py` | Mengukur kalimat urusan toko yang ikut tertolak pengaman topik |
+| `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py` | Tes otomatis untuk bagian di atas |
 
 ## Cara kerja singkat
 
@@ -51,7 +54,10 @@ classify()  ── model/intent_model.joblib ada? ──► ya  : model TF-IDF +
    ▼
 confidence < 0,6 ? ──► ya  : bot bertanya balik ("Maaf, saya belum yakin maksudnya...")
    │
-   └─► tidak: jawaban sesuai intent (app/chat_flow.py)
+   ▼
+pengaman topik    ──► pesan tidak memuat kata khas intentnya: ditolak sebagai di_luar_konteks
+   │
+   └─► lolos: jawaban sesuai intent (app/chat_flow.py)
 ```
 
 `extract_entities()` dipakai di `app/chat_flow.py` untuk mengambil harga baru (`ubah_harga`) dan cabang (`tanya_produk`).
@@ -134,6 +140,52 @@ Dari hasil itu, ada beberapa hal yang saya temukan:
 - Ketepatan produk 100% karena daftar produknya sama dengan yang dipakai membuat dataset. Pada produk asli, nama di
   database ("Gula pasir 1 kg") bisa berbeda dari tulisan owner ("gula"), jadi angkanya akan lebih rendah.
 
+## Uji pertanyaan di luar konteks (AE-5)
+
+Saya menguji 15 pertanyaan di luar urusan toko yang tidak ada di dataset maupun challenge set, lewat alur chat yang
+sama dengan `/v1/chat` (`python training/uji_luar_konteks.py`, hasil lengkap di `training/hasil_luar_konteks.md`).
+Tujuh di antaranya sengaja "menjebak": memakai kata seperti "harga", "cara", atau "omzet", padahal topiknya bukan
+urusan toko.
+
+### Hasil pertama: model saja
+
+| Hasil | Jumlah |
+|---|---:|
+| Ditolak dengan sopan | 5 dari 15 |
+| Bertanya balik karena model ragu | 4 dari 15 |
+| Salah dijawab sebagai urusan toko | 6 dari 15 |
+
+Dari kesalahannya, saya melihat model masih bergantung pada kata kunci: "jam berapa" dianggap `tanya_produk`,
+"kapan pemilu" dianggap `cek_penjualan`, dan "gimana cara ganti oli" dianggap `tanya_panduan`.
+
+### Perbaikan: pengaman topik
+
+Saya menambahkan pengaman topik (`app/domain_guard.py`) yang berjalan sesudah model intent. Untuk `cek_penjualan`,
+`analisis_bisnis`, dan `tanya_panduan`, pesan harus memuat minimal satu kata khas intent itu (misalnya omzet, stok,
+aplikasi, impor). Untuk `tanya_produk`, aturan ini hanya berlaku bila tidak ada produk yang cocok. Bila tidak ada,
+pesan ditolak dengan sopan. Pengaman juga mengenali typo satu huruf ("osmet") dan akhiran "-nya" ("untungnya").
+Daftar katanya saya susun dari isi dataset dan challenge set, bukan dari 15 pertanyaan uji.
+
+Efek sampingnya saya ukur dengan `python training/evaluasi_pengaman.py`: dari 1.080 kalimat urusan toko di dataset
+dan challenge set, hanya 1 yang ikut tertolak (kalimat dengan typo pada kata pendek, "notta").
+
+### Hasil sesudah pengaman
+
+| Hasil | Jumlah |
+|---|---:|
+| Ditolak dengan sopan | 9 dari 15 (5 oleh model, 4 oleh pengaman) |
+| Bertanya balik karena model ragu | 4 dari 15 |
+| Salah dijawab sebagai urusan toko | 2 dari 15 |
+
+Target project plan (minimal 10 pertanyaan ditolak dengan sopan) belum sepenuhnya tercapai: 9 ditolak dan 4 lagi
+dijawab dengan pertanyaan klarifikasi, sehingga 13 dari 15 tidak dijawab sebagai urusan toko. Dua yang masih salah:
+"Berapa harga rumah di Bekasi?" (bot menjawab produk belum ada) dan "Tolong buatin caption Instagram buat jualan"
+(kata "jualan" adalah kata dagang yang sah).
+
+Karena pengaman ini saya buat setelah melihat hasil 15 pertanyaan tersebut, hasil sesudah pengaman bukan lagi uji
+independen. Langkah berikutnya: menguji ulang dengan pertanyaan baru yang ditulis anggota tim lain, dan menambah
+contoh `di_luar_konteks` di dataset bersama DS.
+
 ## Keterbatasan
 
 Keterbatasan yang saya ketahui sampai sekarang:
@@ -144,6 +196,10 @@ Keterbatasan yang saya ketahui sampai sekarang:
   dengan data train saja, bukan dari model yang dipasang.
 - Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
   "kalau minggu lalu?" bisa salah ditebak.
+- Pengaman topik adalah aturan kata, bukan pemahaman makna. Pertanyaan di luar konteks yang memuat kata dagang
+  ("harga rumah", "caption buat jualan") masih lolos.
+- Hasil uji di luar konteks sesudah pengaman dihitung pada 15 pertanyaan yang sama dengan yang dipakai untuk
+  menyusun pengaman, jadi angkanya sedikit optimis.
 
 ## Cara melatih ulang model
 
@@ -154,6 +210,8 @@ Jalankan dari folder `ai-service`:
 python -m pip install -r requirements-dev.txt
 python training/train_intent.py --tuning      # sekitar 1-3 menit
 python training/evaluasi_entitas.py           # ketepatan pengambil entitas
+python training/evaluasi_pengaman.py          # kalimat toko yang ikut tertolak pengaman topik
+python training/uji_luar_konteks.py           # uji 15 pertanyaan di luar konteks
 python -m pytest
 ```
 
@@ -178,6 +236,8 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 - Tes kontrak (`tests/test_contract.py`) tetap memakai aturan kata kunci (`INTENT_MODEL_PATH=""` di `tests/conftest.py`),
   supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`.
 - Bentuk respons `/v1/chat` tidak berubah. Yang berubah: `confidence` sekarang probabilitas asli dari model.
+- Bila pengaman topik menolak pesan, `intent` di respons menjadi `di_luar_konteks`, sedangkan `confidence` tetap
+  confidence asli dari tebakan model. Log mencatat `pengaman topik: tebakan model ... diganti di_luar_konteks`.
 
 ## Pekerjaan berikutnya
 
@@ -189,4 +249,6 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 | Menguji ulang model pada challenge set tulisan tim, lalu memperbarui angka di README ini | Rafiq |
 | Menyamakan kamus produk/periode/cabang di `app/entities.py` bila generator DS berubah | Rafiq, Fadhillah |
 | Mencoba model embedding e5-small bila ada server dengan RAM cukup | Rafiq, Septian |
-| Fitur Tambahan AE-4 dan AE-5: RAG, prompt terstruktur, uji 10 pertanyaan di luar konteks, model sentimen | Rafiq |
+| Uji ulang pertanyaan di luar konteks dengan pertanyaan baru tulisan anggota tim lain | Rafiq, anggota FS |
+| Menambah contoh `di_luar_konteks` yang memakai kata "berapa", "kapan", "cara" di dataset, lalu melatih ulang | Fadhillah, Rafiq |
+| Fitur Tambahan AE-4 dan AE-5: RAG, prompt terstruktur, model sentimen | Rafiq, Septian |
