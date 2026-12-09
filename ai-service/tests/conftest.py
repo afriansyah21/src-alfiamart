@@ -22,6 +22,11 @@ os.environ["SERVICE_API_KEY"] = ""
 os.environ["USE_SAMPLE_DATA"] = "true"
 os.environ["DATA_TIMEOUT_SECONDS"] = "5"
 os.environ["FAQ_URL"] = ""
+# RAG FAQ mati di tes umum; perilakunya diuji terpisah di test_rag.py dengan embedding dan LLM tiruan.
+os.environ["RAG_ENABLED"] = "false"
+os.environ["EMBEDDING_MODEL"] = "gemini-embedding-2"
+os.environ["EMBEDDING_DIM"] = "768"
+os.environ["RAG_MIN_SCORE"] = "0.6"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -15,6 +15,7 @@ from .data_client import BackendData, SampleData, UnavailableData, get_data_sour
 from .errors import pasang_saring_log_uvicorn, register_error_handlers
 from .intent_model import get_classifier
 from .llm_client import LLMClient, get_llm, pemanasan
+from .rag import catat_status_rag
 from .request_context import pasang_jejak_log
 from .routers import chat, summaries
 from .schemas import HealthData, HealthResponse
@@ -92,6 +93,7 @@ async def lifespan(_app: FastAPI):
     else:
         logger.warning("LLM NONAKTIF (LLM_API_KEY kosong): teks ringkasan dan jawaban chat penjualan memakai template")
     _catat_sumber_data()
+    catat_status_rag()   # RAG FAQ: aktif, atau alasan nonaktif (tanpa memanggil API)
     try:
         yield
     finally:
