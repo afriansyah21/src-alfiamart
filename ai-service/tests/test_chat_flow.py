@@ -25,7 +25,7 @@ class DataTiruan:
     def __init__(self, produk, riwayat=(), gagal=False, is_sample=False):
         self.produk, self.riwayat, self.gagal, self.is_sample = list(produk), list(riwayat), gagal, is_sample
 
-    async def products(self):
+    async def products(self, fresh=False):
         if self.gagal:
             raise DataUnavailable("backend mati")
         return self.produk
