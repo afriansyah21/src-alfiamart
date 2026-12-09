@@ -6,7 +6,7 @@ import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
-import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Eye, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 
 const LIMIT = 20;
 const BRANCH_NAMES = { alfiamart1: 'Alfiamart 1', alfiamart2: 'Alfiamart 2' };
@@ -52,6 +52,7 @@ export default function TransactionHistory() {
   const [busy, setBusy] = useState(false);
   const [newProductId, setNewProductId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
+  const [exporting, setExporting] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +63,7 @@ export default function TransactionHistory() {
           from: dateBoundary(from),
           to: dateBoundary(to, true),
           branch: isOwner ? branch || undefined : undefined,
+          payment_method: paymentMethod || undefined,
           page,
           limit: LIMIT,
         },
@@ -197,6 +199,51 @@ export default function TransactionHistory() {
     }
   };
 
+  const exportTransactions = async (format) => {
+    setExporting(format);
+    try {
+      const filters = {
+        from: from || undefined,
+        to: to || undefined,
+        branch: branch || undefined,
+        payment_method: paymentMethod || undefined,
+      };
+      const transactions = [];
+      let total = Infinity;
+      for (let exportPage = 1; transactions.length < total; exportPage += 1) {
+        const response = await api.get('/transactions/export', {
+          params: {
+            ...filters,
+            from: dateBoundary(from),
+            to: dateBoundary(to, true),
+            page: exportPage,
+            limit: 500,
+          },
+        });
+        transactions.push(...response.data.data);
+        total = response.data.meta.total;
+        if (response.data.data.length === 0) break;
+      }
+
+      if (transactions.length === 0) {
+        toast.error('Tidak ada transaksi untuk diekspor pada filter ini.');
+        return;
+      }
+
+      const { buildTransactionsCsv, buildTransactionsPdf, downloadExport, exportFilename } = await import('../utils/export.js');
+      if (format === 'csv') {
+        downloadExport(buildTransactionsCsv(transactions), exportFilename('transaksi', 'csv'), 'text/csv;charset=utf-8');
+      } else {
+        downloadExport(await buildTransactionsPdf(transactions, filters), exportFilename('transaksi', 'pdf'), 'application/pdf');
+      }
+      toast.success(`${transactions.length} transaksi berhasil diekspor.`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setExporting('');
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(data.meta.total / LIMIT));
   const editTotal = editForm?.items.reduce(
     (total, item) => total + Number(item.qty || 0) * Number(item.unit_price || 0),
@@ -205,13 +252,27 @@ export default function TransactionHistory() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#E2E8F0] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Riwayat Transaksi</h1>
-        <p className="mt-1 text-sm text-[#64748B]">
-          {isOwner
-            ? 'Lihat, ubah, atau batalkan transaksi dari kedua cabang.'
-            : `Riwayat transaksi ${BRANCH_NAMES[user.branch] || 'cabang Anda'} (hanya baca).`}
-        </p>
+      <div className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Riwayat Transaksi</h1>
+          <p className="mt-1 text-sm text-[#64748B]">
+            {isOwner
+              ? 'Lihat, ubah, atau batalkan transaksi dari kedua cabang.'
+              : `Riwayat transaksi ${BRANCH_NAMES[user.branch] || 'cabang Anda'} (hanya baca).`}
+          </p>
+        </div>
+        {isOwner && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-secondary btn-sm" disabled={!!exporting || loading} onClick={() => exportTransactions('csv')}>
+              <Download size={15} />
+              {exporting === 'csv' ? 'Menyiapkan CSV…' : 'Ekspor CSV'}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={!!exporting || loading} onClick={() => exportTransactions('pdf')}>
+              <FileText size={15} />
+              {exporting === 'pdf' ? 'Menyiapkan PDF…' : 'Ekspor PDF'}
+            </button>
+          </div>
+        )}
       </div>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs" aria-label="Filter riwayat transaksi">
@@ -259,7 +320,7 @@ export default function TransactionHistory() {
             <p className="text-sm text-[#B91C1C]">{loadError}</p>
             <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={load}>Coba lagi</button>
           </div>
-        ) : (paymentMethod ? data.rows.filter((r) => r.payment_method === paymentMethod) : data.rows).length === 0 ? (
+        ) : data.rows.length === 0 ? (
           <p className="p-8 text-center text-sm text-[#64748B]">Belum ada transaksi pada filter ini.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -276,7 +337,7 @@ export default function TransactionHistory() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
-                {(paymentMethod ? data.rows.filter((r) => r.payment_method === paymentMethod) : data.rows).map((transaction) => (
+                {data.rows.map((transaction) => (
                   <tr key={transaction.id} className="hover:bg-[#F8FAFC]">
                     <td className="whitespace-nowrap px-4 py-3">{dateTime(transaction.occurred_at)}</td>
                     <td className="px-4 py-3">{BRANCH_NAMES[transaction.branch] || transaction.branch}</td>
