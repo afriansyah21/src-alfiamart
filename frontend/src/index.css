@@ -262,6 +262,22 @@ select.field:disabled {
   top: 0;
   z-index: 30;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.top-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/Pola Batik Merah Putih Ornamental.png");
+  background-size: cover;
+  background-position: center 20%;
+  opacity: 0.09;
+  pointer-events: none;
+  z-index: 0;
+}
+.top-bar > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* ------------------------------------------------------------------ */
