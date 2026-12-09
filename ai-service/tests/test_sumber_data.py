@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 
 import app.data_client as data_client
 import app.main as main
-from app.chat_flow import MENYUSUL_REPLY
 from app.data_client import BackendData, DataUnavailable, SampleData, UnavailableData
 from app.llm_client import LLMResult
 from app.stub import NO_DATA_REPLY, sample_reply_penjualan
@@ -131,9 +130,10 @@ def test_penjualan_tanpa_backend_bukan_jawaban_contoh(client, sumber, pesan, int
     sumber(**TANPA_BACKEND, use_sample_data=False)
     data = kirim(client, pesan)
     assert data["intent"] == intent
-    assert data["reply"] == MENYUSUL_REPLY
+    assert data["reply"] == NO_DATA_REPLY
+    assert data["fallback"] is True
     assert data["reply"] != sample_reply_penjualan(intent)
-    assert "Rp" not in data["reply"]
+    assert not re.search(r"\d", data["reply"])
 
 
 # ---------- Ringkasan tanpa data contoh ----------

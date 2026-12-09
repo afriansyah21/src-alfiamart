@@ -3,6 +3,8 @@
 Prinsip (kontrak bagian 2): angka dihitung kode, LLM hanya menulis.
 Bila LLM gagal, atau jawabannya tidak lolos penjaga, teks template tetap dipakai dan fallback = true.
 Teks template untuk data asli disusun teks_template() dari fakta yang sama, tanpa LLM.
+Jawaban chat penjualan (app/jawab_penjualan.py) memakai ulang siapkan_fakta, teks_template, dan pembantu teks di sini,
+supaya angka dan bunyi kalimatnya sama dengan kartu ringkasan.
 """
 import json
 import logging
@@ -62,19 +64,46 @@ def label_periode(p: SummaryPeriod) -> str:
     return f"{_LABEL[p.name]}, {tanggal_periode(p)}"
 
 
+def judul_periode(p: SummaryPeriod) -> str:
+    """'kemarin (8 Desember 2026)', huruf pertama kecil. Untuk awal kalimat pakai kapital()."""
+    return f"{_LABEL[p.name]} ({tanggal_periode(p)})"
+
+
+def kapital(teks: str) -> str:
+    """Huruf pertama menjadi kapital, huruf lain tetap (str.capitalize akan mengecilkan 'Desember')."""
+    return teks[:1].upper() + teks[1:]
+
+
 def _perubahan(i: PriceChangeItem) -> str:
-    """'Gula pasir 1 kg: Rp17.000 menjadi Rp18.000' ('produk baru' bila old_price null)."""
-    lama = rupiah(i.old_price) if i.old_price is not None else "produk baru"
-    return f"{i.name}: {lama} menjadi {rupiah(i.new_price)}"
+    """'Gula pasir 1 kg: Rp17.000 menjadi Rp18.000', atau 'Beras 5 kg: produk baru, harga Rp68.000'."""
+    if i.old_price is None:
+        return f"{i.name}: produk baru, harga {rupiah(i.new_price)}"
+    return f"{i.name}: {rupiah(i.old_price)} menjadi {rupiah(i.new_price)}"
 
 
-def _gabung(bagian: list[str], sisa: int = 0) -> str:
+def gabung(bagian: list[str], sisa: int = 0) -> str:
     """'a dan b', 'a, b, dan c', atau 'a, b, dan 3 lainnya' (gaya yang sama dengan daftar produk di chat)."""
     if sisa > 0:
         return ", ".join(bagian) + f", dan {sisa} lainnya"
     if len(bagian) <= 2:
         return " dan ".join(bagian)
     return ", ".join(bagian[:-1]) + ", dan " + bagian[-1]
+
+
+def kalimat_penjualan(judul: str, f: SalesFacts) -> str:
+    """'{judul} ada 3 transaksi dengan 19 item terjual, omzet Rp120.000, naik 20,0% dibanding periode sebelumnya.'
+
+    Kalimat pembuka teks_template, dipakai juga oleh jawaban chat penjualan (app/jawab_penjualan.py) supaya bunyinya
+    sama dengan kartu ringkasan. Persen 0 ditulis "sama dengan periode sebelumnya"; persen None tidak disebut.
+    """
+    teks = f"{judul} ada {f.transactions} transaksi dengan {f.total_items} item terjual, omzet {rupiah(f.revenue)}"
+    if f.revenue_change_pct is not None:
+        if f.revenue_change_pct == 0:
+            teks += ", sama dengan periode sebelumnya"
+        else:
+            arah = "naik" if f.revenue_change_pct > 0 else "turun"
+            teks += f", {arah} {persen(f.revenue_change_pct)} dibanding periode sebelumnya"
+    return teks + "."
 
 
 def siapkan_fakta(data: SummaryData) -> tuple[dict, set[str], str] | None:
@@ -132,20 +161,12 @@ def teks_template(data: SummaryData) -> str:
     kosong = f.transactions == 0 if isinstance(f, SalesFacts) else f.changes_count == 0
     if kosong:   # aturan yang sama dengan siapkan_fakta
         return teks_tanpa_data(data)
-    judul = f"{_LABEL[data.period.name].capitalize()} ({tanggal_periode(data.period)})"
+    judul = kapital(judul_periode(data.period))
 
     if isinstance(f, SalesFacts):
-        teks = (f"{judul} ada {f.transactions} transaksi dengan {f.total_items} item terjual, "
-                f"omzet {rupiah(f.revenue)}")
-        if f.revenue_change_pct is not None:
-            if f.revenue_change_pct == 0:
-                teks += ", sama dengan periode sebelumnya"
-            else:
-                arah = "naik" if f.revenue_change_pct > 0 else "turun"
-                teks += f", {arah} {persen(f.revenue_change_pct)} dibanding periode sebelumnya"
-        teks += "."
+        teks = kalimat_penjualan(judul, f)
         if f.by_branch:
-            teks += " " + _gabung([f"{nama_cabang(k)} {rupiah(v.revenue)}" for k, v in f.by_branch.items()]) + "."
+            teks += " " + gabung([f"{nama_cabang(k)} {rupiah(v.revenue)}" for k, v in f.by_branch.items()]) + "."
         if f.top_products:
             teratas = f.top_products[0]
             teks += f" Terlaris: {teratas.name} ({teratas.qty} terjual)."
@@ -153,7 +174,7 @@ def teks_template(data: SummaryData) -> str:
 
     disebut = f.items[:MAKS_PERUBAHAN_TEMPLATE]
     teks = (f"{judul} ada {f.changes_count} perubahan harga. "
-            + _gabung([_perubahan(i) for i in disebut], sisa=f.changes_count - len(disebut)) + ".")
+            + gabung([_perubahan(i) for i in disebut], sisa=f.changes_count - len(disebut)) + ".")
     return potong(teks, 1000)
 
 
