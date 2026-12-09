@@ -99,6 +99,7 @@ export const dateRangeQuery = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(500).default(100),
   branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
+  payment_method: Joi.string().valid('tunai', 'qris', 'transfer'),
 });
 
 export const chatSchema = Joi.object({
