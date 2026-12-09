@@ -7,6 +7,7 @@ import dataclasses
 import logging
 import re
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -136,16 +137,9 @@ def test_penjualan_tanpa_backend_bukan_jawaban_contoh(client, sumber, pesan, int
 
 
 # ---------- Ringkasan tanpa data contoh ----------
+# Ringkasan dari data asli (BackendData tanpa skenario) diuji di tests/test_ringkasan_backend.py.
 
-@pytest.mark.parametrize("pengaturan", [
-    {**TANPA_BACKEND, "use_sample_data": False},                                                 # UnavailableData
-    {"backend_url": "http://backend.test/api/v1", "service_api_key": "kunci-layanan"},           # BackendData
-])
-@pytest.mark.parametrize("jenis", ["sales", "price_changes"])
-@pytest.mark.parametrize("skenario", [None, "fallback"])
-def test_ringkasan_bukan_data_contoh_facts_null_tanpa_llm(client, sumber, pasang_llm, pengaturan, jenis, skenario):
-    llm = pasang_llm(FixedLLM(LLMResult("Omzet Rp3.100.000 dari 87 transaksi.", "ok", 0.1)))
-    sumber(**pengaturan)
+def _ringkasan_tanpa_angka_dan_tanpa_llm(client, llm, jenis, skenario):
     headers = {**KEY, "X-Stub-Scenario": skenario} if skenario else KEY
     res = client.get("/v1/summaries", params={"type": jenis, "period": "kemarin"}, headers=headers)
     assert res.status_code == 200
@@ -154,6 +148,27 @@ def test_ringkasan_bukan_data_contoh_facts_null_tanpa_llm(client, sumber, pasang
     assert data["fallback"] is True
     assert "Rp" not in data["text"]
     assert llm.calls == 0
+
+
+@pytest.mark.parametrize("jenis", ["sales", "price_changes"])
+@pytest.mark.parametrize("skenario", [None, "fallback", "no_data"])
+def test_ringkasan_tanpa_sumber_data_facts_null_tanpa_llm(client, sumber, pasang_llm, jenis, skenario):
+    llm = pasang_llm(FixedLLM(LLMResult("Omzet Rp3.100.000 dari 87 transaksi.", "ok", 0.1)))
+    assert isinstance(sumber(**TANPA_BACKEND, use_sample_data=False), UnavailableData)
+    _ringkasan_tanpa_angka_dan_tanpa_llm(client, llm, jenis, skenario)
+
+
+@pytest.mark.parametrize("jenis", ["sales", "price_changes"])
+@pytest.mark.parametrize("skenario", ["fallback", "no_data"])
+def test_ringkasan_backend_dengan_skenario_tanpa_angka_contoh(client, sumber, pasang_llm, jenis, skenario):
+    """Skenario uji dengan BackendData: tidak ada angka contoh, tidak ada LLM, dan backend tidak dipanggil."""
+    llm = pasang_llm(FixedLLM(LLMResult("Omzet Rp3.100.000 dari 87 transaksi.", "ok", 0.1)))
+    src = sumber(backend_url="http://backend.test/api/v1", service_api_key="kunci-layanan")
+    assert isinstance(src, BackendData)
+    diterima = []
+    src.transport = httpx.MockTransport(lambda req: diterima.append(req) or httpx.Response(500))
+    _ringkasan_tanpa_angka_dan_tanpa_llm(client, llm, jenis, skenario)
+    assert diterima == []
 
 
 def test_ringkasan_data_contoh_tetap_memakai_angka_contoh(client, sumber):

@@ -3,6 +3,7 @@
 Jalankan:  uvicorn app.main:app --reload --port 8000
 Dokumentasi (Swagger): http://localhost:8000/docs
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -13,7 +14,7 @@ from .config import settings
 from .data_client import BackendData, SampleData, UnavailableData, get_data_source
 from .errors import pasang_saring_log_uvicorn, register_error_handlers
 from .intent_model import get_classifier
-from .llm_client import LLMClient, get_llm
+from .llm_client import LLMClient, get_llm, pemanasan
 from .request_context import pasang_jejak_log
 from .routers import chat, summaries
 from .schemas import HealthData, HealthResponse
@@ -30,7 +31,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 DESCRIPTION = """
-Layanan AI untuk chatbot dan ringkasan dasbor owner. **Status: stub** (jawaban contoh sesuai kontrak), kecuali teks ringkasan yang sudah ditulis LLM (Gemini) dari angka contoh.
+Layanan AI untuk chatbot dan ringkasan dasbor owner. **Status:** bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi, chat (`tanya_produk`, `ubah_harga`) dan ringkasan (`/v1/summaries`) memakai data asli dari backend Express; angka dihitung kode dan teks ringkasan ditulis LLM (Gemini), atau template bila LLM gagal. Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka. `cek_penjualan` dan `analisis_bisnis` di chat belum memakai data asli.
 
 Aturan global (sesi 5):
 - Hanya dipanggil oleh back-end Express, tidak pernah langsung dari browser. Karena itu CORS sengaja tidak diaktifkan.
@@ -64,19 +65,38 @@ def _catat_sumber_data() -> None:
         logger.warning("Sumber data: tidak tersedia (%s)", UnavailableData.ALASAN)
 
 
+async def _hentikan_pemanasan(tugas: asyncio.Task | None) -> None:
+    """Batalkan pemanasan yang belum selesai, dan tunggu sampai benar-benar berhenti sebelum klien LLM ditutup."""
+    if tugas is None or tugas.done():
+        return
+    tugas.cancel()
+    await asyncio.wait({tugas})   # menunggu tanpa melempar CancelledError ke lifespan
+    logger.info("llm pemanasan dibatalkan karena layanan berhenti")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Muat model intent saat menyala, supaya file rusak atau label salah langsung ketahuan di log,
     # bukan saat owner mengirim pesan pertama.
     get_classifier()
     llm = get_llm()
+    tugas_pemanasan = None
     if llm.enabled:
-        logger.info("LLM aktif, model=%s, batas=%.0f detik", settings.llm_model, settings.llm_timeout_s)
+        # Panjang dan 3 karakter pertama kunci: cukup untuk mengenali kunci yang terpotong atau salah tempel
+        # (temuan Render 9 Des). Bagian kunci selain 3 karakter pertama tidak pernah dicatat.
+        kunci = settings.llm_api_key
+        logger.info("LLM aktif, model=%s, batas=%.0f detik, kunci %d karakter, awalan %s",
+                    settings.llm_model, settings.llm_timeout_s, len(kunci), kunci[:3])
+        # Di latar belakang: startup dan /health tidak menunggu pemanasan selesai.
+        tugas_pemanasan = asyncio.create_task(pemanasan(llm), name="llm-pemanasan")
     else:
         logger.warning("LLM NONAKTIF (LLM_API_KEY kosong): teks ringkasan memakai template")
     _catat_sumber_data()
-    yield
-    await llm.aclose()  # tutup koneksi ke Gemini saat layanan berhenti
+    try:
+        yield
+    finally:
+        await _hentikan_pemanasan(tugas_pemanasan)
+        await llm.aclose()  # tutup koneksi ke Gemini saat layanan berhenti
 
 
 app = FastAPI(title="SRC Alfiamart AI Service", version="0.2.0", description=DESCRIPTION, lifespan=lifespan)
