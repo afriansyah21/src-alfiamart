@@ -31,6 +31,7 @@ TANPA_CABANG = "tanpa_cabang"          # laporan kasir per nota tidak mencatat c
 NAMA_CABANG = {**CABANG, TANPA_CABANG: "Cabang tidak tercatat"}
 NAMA_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 FOLDER_DUMMY = Path(__file__).resolve().parents[1] / "data" / "dummy"
+FOLDER_DEMO = Path(__file__).resolve().parents[1] / "data" / "demo"     # data yang sama dengan database demo web app
 FOLDER_ASLI = Path(__file__).resolve().parents[1] / "data" / "clean"
 
 MIN_HARI_PREDIKSI = 28      # 2 minggu untuk melatih + minimal 2 x 7 hari untuk uji mundur
@@ -339,6 +340,12 @@ def muat_dummy(folder: Path = FOLDER_DUMMY) -> DataToko:
     produk, p2 = normalisasi_produk(baca_file(folder / "produk.csv"), "Data simulasi produk")
     return DataToko(nota=ke_nota(item), item=item, produk=produk, simulasi=True, peringatan=p1 + p2,
                     sumber="Data simulasi (bukan penjualan asli)")
+
+
+def muat_demo(folder: Path = FOLDER_DEMO) -> DataToko:
+    """Data simulasi untuk demo: isinya sama dengan data yang dimuat ke database aplikasi web (data/demo/), jadi
+    angka di dasbor cocok dengan kartu ringkasan dan chat."""
+    return replace(muat_dummy(folder), sumber="Data demo (simulasi, sama dengan data demo aplikasi web)")
 
 
 def muat_file(daftar) -> DataToko:
