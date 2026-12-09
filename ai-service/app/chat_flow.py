@@ -89,7 +89,7 @@ def _wants_revert(message: str) -> bool:
 
 async def _ubah_harga(message: str) -> Jawaban:
     data = get_data_source()
-    produk = await data.products()
+    produk = await data.products(fresh=True)
     cocok = match_products(message, produk)
     if not cocok:
         return Jawaban("Produk yang mau diubah harganya belum saya temukan. Tulis nama produk dan harga barunya, "

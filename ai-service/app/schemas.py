@@ -12,8 +12,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .guard import potong
 from .periods import PeriodName
 
 # Label intent mengikuti dataset Fadhillah (data-science/intent). Harus sama persis dengan model Rafiq.
@@ -101,6 +102,13 @@ class ChatData(BaseModel):
     action: PriceProposal | PriceRevert | None = None
     sources: list[Source] = Field(default_factory=list)
     fallback: bool = Field(default=False, description="true = jawaban dari template karena LLM atau data sedang bermasalah")
+
+    @field_validator("reply", mode="before")
+    @classmethod
+    def _potong_reply(cls, v):
+        # Jaring pengaman: reply yang terlalu panjang dipotong di batas kalimat, bukan menjadi error 500.
+        # Kontrak tidak berubah (nama, tipe, dan batas 1000 karakter tetap).
+        return potong(v, 1000) if isinstance(v, str) else v
 
 
 class ChatResponse(BaseModel):

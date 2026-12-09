@@ -1,18 +1,26 @@
 """Sumber data untuk jawaban chatbot: produk dan riwayat harga.
 
-Ada dua sumber, dengan bentuk data yang sama:
-- BackendData : data asli dari Express (GET /export/products, GET /export/price-history) dengan header X-Service-Key.
-                Dipakai bila BACKEND_URL dan SERVICE_API_KEY diisi di .env.
-- SampleData  : data contoh tetap, sama dengan jawaban stub sebelumnya. Dipakai saat BACKEND_URL kosong,
-                supaya layanan tetap bisa dicoba dan tes kontrak tetap jalan tanpa backend.
+Ada tiga sumber, dengan method yang sama (get_data_source memilih salah satunya saat layanan menyala, dan lifespan
+di app/main.py mencatat pilihannya dalam satu baris "Sumber data: ..."):
+- BackendData     : data asli dari Express (GET /export/products, GET /export/price-history) dengan header
+                    X-Service-Key. Dipakai bila BACKEND_URL dan SERVICE_API_KEY diisi.
+- SampleData      : data contoh tetap. Dipakai bila keduanya kosong DAN USE_SAMPLE_DATA=true (laptop tanpa backend,
+                    dan tes otomatis).
+- UnavailableData : keduanya kosong dan USE_SAMPLE_DATA=false (bawaan). Setiap pengambilan data melempar
+                    DataUnavailable, jadi owner mendapat "data belum bisa diambil", bukan angka contoh yang tampak
+                    seperti data toko.
 
 Klien ini sengaja kecil: baru produk dan riwayat harga, untuk intent tanya_produk dan ubah_harga.
 Data transaksi untuk cek_penjualan dan analisis_bisnis menyusul (Septian), dengan menambah method baru di sini.
 
-Aturan (README layanan AI):
-- Ambil data maksimal DATA_TIMEOUT_SECONDS (bawaan 5 detik), karena Express hanya menunggu 15 detik.
+Aturan (CLAUDE.md aturan 2 dan 5):
+- Semua pengambilan data dalam SATU permintaan berbagi anggaran DATA_TIMEOUT_SECONDS (bawaan 5 detik), termasuk
+  percobaan ulang, karena Express hanya menunggu 15 detik. Anggaran dimulai di router (app/request_context.py).
+- Ulang SATU kali hanya untuk timeout, 5xx, atau 429, dan hanya bila sisa anggaran masih cukup.
 - Gagal mengambil data bukan error: pemanggil menangkap DataUnavailable lalu menjawab dengan fallback: true.
+- Log hanya memuat path, status, jenis error, dan nomor percobaan. Kunci dan isi data tidak pernah dicatat.
 """
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -23,12 +31,26 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import httpx
 
 from .config import settings
+from .request_context import data_deadline
 
 logger = logging.getLogger("ai-service.data")
+
+BAGIAN_PERCOBAAN_PERTAMA = 0.6  # percobaan pertama memakai paling banyak 60% sisa anggaran, sisanya untuk ulang
+SISA_MINIMAL_ULANG_S = 1.0      # ulang hanya bila sisa anggaran masih >= 1 detik; kurang dari itu hampir pasti gagal lagi
+JEDA_ULANG_S = 0.2              # jeda singkat sebelum ulang, memberi Express waktu pulih dari 5xx atau 429
+CACHE_PRODUK_S = 10             # daftar produk boleh dipakai ulang selama 10 detik (data referensi, baca-saja)
 
 
 class DataUnavailable(Exception):
     """Data dari Express tidak bisa diambil (mati, lambat, kunci salah, atau isinya tidak sesuai)."""
+
+
+class _BisaDiulang(Exception):
+    """Gangguan sementara (timeout, 5xx, 429): boleh dicoba sekali lagi bila anggaran masih cukup."""
+
+    def __init__(self, keterangan: str):
+        super().__init__(keterangan)
+        self.keterangan = keterangan
 
 
 @dataclass(frozen=True)
@@ -57,7 +79,7 @@ class PriceChange:
 class BackendData:
     is_sample = False
 
-    def __init__(self, base_url: str, service_key: str, timeout_s: float, cache_s: float = 60,
+    def __init__(self, base_url: str, service_key: str, timeout_s: float, cache_s: float = CACHE_PRODUK_S,
                  transport: httpx.AsyncBaseTransport | None = None):
         self.base_url = base_url.rstrip("/")
         self.transport = transport  # hanya untuk tes (httpx.MockTransport); di server selalu None
@@ -66,26 +88,68 @@ class BackendData:
         self.cache_s = cache_s
         self._produk: tuple[float, list[Product]] | None = None  # (waktu diambil, isi)
 
-    async def _get(self, path: str, params: dict | None = None) -> list[dict]:
+    async def _sekali(self, path: str, params: dict | None, batas_s: float) -> list[dict]:
+        """Satu percobaan GET. Gangguan sementara menjadi _BisaDiulang, sisanya DataUnavailable."""
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
+            async with httpx.AsyncClient(timeout=batas_s, transport=self.transport) as client:
                 res = await client.get(f"{self.base_url}{path}", params=params,
                                        headers={"X-Service-Key": self.service_key})
-            if res.status_code != 200:
-                raise DataUnavailable(f"{path} membalas status {res.status_code}")
-            body = res.json()
-            if not body.get("success") or not isinstance(body.get("data"), list):
-                raise DataUnavailable(f"{path} membalas format yang tidak dikenal")
-            return body["data"]
-        except DataUnavailable:
-            raise
-        except (httpx.HTTPError, ValueError) as e:   # ValueError: isi bukan JSON
+        except httpx.TimeoutException as e:
+            raise _BisaDiulang(type(e).__name__) from e
+        except httpx.HTTPError as e:   # mis. koneksi ditolak: mengulang dalam 0,2 detik tidak akan menolong
             raise DataUnavailable(f"{path} gagal: {type(e).__name__}") from e
+        if res.status_code == 429 or res.status_code >= 500:
+            raise _BisaDiulang(f"status {res.status_code}")
+        if res.status_code != 200:
+            raise DataUnavailable(f"{path} membalas status {res.status_code}")
+        try:
+            body = res.json()
+        except ValueError as e:   # isi bukan JSON
+            raise DataUnavailable(f"{path} gagal: {type(e).__name__}") from e
+        if not isinstance(body, dict) or not body.get("success") or not isinstance(body.get("data"), list):
+            raise DataUnavailable(f"{path} membalas format yang tidak dikenal")
+        return body["data"]
 
-    async def products(self) -> list[Product]:
-        """Produk aktif. Disimpan sementara (cache) supaya tidak memanggil Express di setiap pesan.
-        Akibatnya perubahan harga baru terlihat di chatbot paling lama cache_s detik kemudian."""
-        if self._produk and time.monotonic() - self._produk[0] < self.cache_s:
+    async def _get(self, path: str, params: dict | None = None) -> list[dict]:
+        """GET dengan batas TOTAL dan paling banyak satu kali ulang (CLAUDE.md aturan 5).
+
+        Anggaran dibaca dari data_deadline, jadi beberapa pemanggilan dalam satu permintaan berbagi 5 detik yang sama.
+        Di luar permintaan (mis. dari tes), anggarannya timeout_s untuk pemanggilan ini saja.
+        """
+        batas_akhir = data_deadline.get()
+        if batas_akhir is None:
+            batas_akhir = time.monotonic() + self.timeout_s
+        for percobaan in (1, 2):
+            sisa = batas_akhir - time.monotonic()
+            if sisa <= 0:
+                logger.warning("data anggaran habis path=%s percobaan=%d", path, percobaan)
+                raise DataUnavailable(f"{path} tidak diambil: anggaran waktu data habis")
+            jatah = sisa * BAGIAN_PERCOBAAN_PERTAMA if percobaan == 1 else sisa
+            try:
+                # wait_for menjadikan batasnya total. Timeout httpx hanya berlaku per tahap (connect, read, ...).
+                return await asyncio.wait_for(self._sekali(path, params, jatah), timeout=jatah)
+            except TimeoutError:
+                keterangan = "TimeoutError"
+            except _BisaDiulang as e:
+                keterangan = e.keterangan
+            except DataUnavailable as e:
+                logger.warning("data gagal path=%s percobaan=%d alasan=%s diulang=tidak", path, percobaan, e)
+                raise
+            boleh_ulang = percobaan == 1 and batas_akhir - time.monotonic() >= SISA_MINIMAL_ULANG_S
+            logger.warning("data gagal path=%s percobaan=%d alasan=%s diulang=%s", path, percobaan, keterangan,
+                           "ya" if boleh_ulang else "tidak")
+            if not boleh_ulang:
+                raise DataUnavailable(f"{path} gagal: {keterangan} (percobaan {percobaan})")
+            await asyncio.sleep(JEDA_ULANG_S)
+        raise AssertionError("tidak terjangkau: percobaan kedua selalu kembali atau melempar")
+
+    async def products(self, fresh: bool = False) -> list[Product]:
+        """Produk aktif. Disimpan sementara (cache, cache_s detik) supaya tidak memanggil Express di setiap pesan.
+
+        fresh=True melewati cache lalu mengisinya ulang. Dipakai oleh perintah yang mengubah data (ubah_harga),
+        supaya usulan harga selalu berangkat dari harga terbaru (CLAUDE.md aturan 2).
+        """
+        if not fresh and self._produk and time.monotonic() - self._produk[0] < self.cache_s:
             return self._produk[1]
         try:
             hasil = [
@@ -94,7 +158,8 @@ class BackendData:
                 for r in await self._get("/export/products") if r.get("is_active", True)
             ]
         except (KeyError, TypeError, ValueError) as e:
-            raise DataUnavailable(f"data produk tidak lengkap: {e}") from e
+            # Hanya jenis error: pesan ValueError bisa memuat nilai dari data (mis. int('abc')).
+            raise DataUnavailable(f"data produk tidak lengkap: {type(e).__name__}") from e
         self._produk = (time.monotonic(), hasil)
         return hasil
 
@@ -113,7 +178,7 @@ class BackendData:
                 for r in await self._get("/export/price-history", {"from": dari, "limit": 5000})
             ]
         except (KeyError, TypeError, ValueError) as e:
-            raise DataUnavailable(f"data riwayat harga tidak lengkap: {e}") from e
+            raise DataUnavailable(f"data riwayat harga tidak lengkap: {type(e).__name__}") from e
         milik = [b for b in baris if b.product_id == product_id]
         return sorted(milik, key=lambda b: (b.changed_at, b.id), reverse=True)
 
@@ -145,7 +210,7 @@ RIWAYAT_CONTOH = [
 class SampleData:
     is_sample = True
 
-    async def products(self) -> list[Product]:
+    async def products(self, fresh: bool = False) -> list[Product]:
         return list(PRODUK_CONTOH)
 
     def forget_products(self) -> None:
@@ -156,10 +221,31 @@ class SampleData:
         return sorted(milik, key=lambda b: (b.changed_at, b.id), reverse=True)
 
 
+# ---------- Data tidak tersedia ----------
+
+class UnavailableData:
+    """Backend belum disambungkan dan data contoh tidak diizinkan. Setiap pengambilan data gagal dengan jujur,
+    sehingga chat_flow menjawab NO_DATA_REPLY (fallback: true) dan ringkasan berisi facts: null."""
+
+    is_sample = False
+    ALASAN = "BACKEND_URL atau SERVICE_API_KEY belum diisi"
+
+    async def products(self, fresh: bool = False) -> list[Product]:
+        raise DataUnavailable(self.ALASAN)
+
+    def forget_products(self) -> None:
+        pass
+
+    async def price_history(self, product_id: UUID) -> list[PriceChange]:
+        raise DataUnavailable(self.ALASAN)
+
+
 @lru_cache
-def get_data_source() -> BackendData | SampleData:
+def get_data_source() -> BackendData | SampleData | UnavailableData:
+    """Pilih sumber data sekali (lru_cache). Sengaja tanpa log: lifespan di app/main.py mencatat sumber yang terpilih
+    tepat satu baris saat layanan menyala, tanpa nilai BACKEND_URL maupun SERVICE_API_KEY."""
     if settings.backend_url and settings.service_api_key:
-        logger.info("Data chatbot diambil dari %s", settings.backend_url)
         return BackendData(settings.backend_url, settings.service_api_key, settings.data_timeout_s)
-    logger.warning("BACKEND_URL/SERVICE_API_KEY kosong: chatbot memakai DATA CONTOH, bukan data toko")
-    return SampleData()
+    if settings.use_sample_data:
+        return SampleData()
+    return UnavailableData()
