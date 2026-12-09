@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
-import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox } from '../offline/db.js';
+import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox, replaceProducts } from '../offline/db.js';
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
@@ -186,6 +186,22 @@ export default function Kasir() {
       ...(isOwner ? { branch: selectedBranch } : {}),
       items: lines.map((l) => ({ product_id: l.id, name: l.name, qty: l.qty, unit_price: l.price })),
     });
+    // Kurangi stok lokal (state & IndexedDB) agar saat mode offline stok langsung berkurang
+    const qtyById = new Map(lines.map((l) => [l.id, l.qty]));
+    const nextProducts = products.map((p) => {
+      const bought = qtyById.get(p.id);
+      if (!bought) return p;
+      const curBranch = branchStockKey ? Math.max(0, Number(p[branchStockKey]) || 0) : 0;
+      const nextBranch = Math.max(0, curBranch - bought);
+      const nextTotal = Math.max(0, (Number(p.stock) || 0) - bought);
+      return {
+        ...p,
+        ...(branchStockKey ? { [branchStockKey]: nextBranch } : {}),
+        stock: nextTotal,
+      };
+    });
+    setProducts(nextProducts);
+    await replaceProducts(nextProducts);
     setCart({});
     await reloadOutbox();
     toast.success(online ? 'Transaksi berhasil disimpan' : 'Tersimpan di perangkat (offline)');

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
 import Modal from '../components/Modal.jsx';
+import Select from '../components/Select.jsx';
+import DatePicker from '../components/DatePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
 import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -49,6 +51,7 @@ export default function TransactionHistory() {
   const [productsLoading, setProductsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [newProductId, setNewProductId] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -212,27 +215,36 @@ export default function TransactionHistory() {
       </div>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs" aria-label="Filter riwayat transaksi">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <label htmlFor="history-from" className="label">Dari tanggal</label>
-            <input id="history-from" type="date" className="field" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} />
+            <DatePicker id="history-from" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} placeholder="Dari tanggal…" />
           </div>
           <div>
             <label htmlFor="history-to" className="label">Sampai tanggal</label>
-            <input id="history-to" type="date" className="field" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} />
+            <DatePicker id="history-to" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} placeholder="Sampai tanggal…" />
+          </div>
+          <div>
+            <label htmlFor="history-payment" className="label">Metode pembayaran</label>
+            <Select id="history-payment" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(1); }}>
+              <option value="">Semua metode</option>
+              <option value="tunai">Tunai</option>
+              <option value="qris">QRIS</option>
+              <option value="transfer">Transfer</option>
+            </Select>
           </div>
           {isOwner && (
             <div>
               <label htmlFor="history-branch" className="label">Cabang</label>
-              <select id="history-branch" className="field" value={branch} onChange={(event) => { setBranch(event.target.value); setPage(1); }}>
+              <Select id="history-branch" value={branch} onChange={(event) => { setBranch(event.target.value); setPage(1); }}>
                 <option value="">Semua cabang</option>
                 <option value="alfiamart1">Alfiamart 1</option>
                 <option value="alfiamart2">Alfiamart 2</option>
-              </select>
+              </Select>
             </div>
           )}
           <div className="flex items-end">
-            <button type="button" className="btn btn-secondary w-full" onClick={() => { setFrom(''); setTo(''); setBranch(''); setPage(1); }}>
+            <button type="button" className="btn btn-secondary w-full" onClick={() => { setFrom(''); setTo(''); setBranch(''); setPaymentMethod(''); setPage(1); }}>
               Hapus filter
             </button>
           </div>
@@ -247,7 +259,7 @@ export default function TransactionHistory() {
             <p className="text-sm text-[#B91C1C]">{loadError}</p>
             <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={load}>Coba lagi</button>
           </div>
-        ) : data.rows.length === 0 ? (
+        ) : (paymentMethod ? data.rows.filter((r) => r.payment_method === paymentMethod) : data.rows).length === 0 ? (
           <p className="p-8 text-center text-sm text-[#64748B]">Belum ada transaksi pada filter ini.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -264,7 +276,7 @@ export default function TransactionHistory() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
-                {data.rows.map((transaction) => (
+                {(paymentMethod ? data.rows.filter((r) => r.payment_method === paymentMethod) : data.rows).map((transaction) => (
                   <tr key={transaction.id} className="hover:bg-[#F8FAFC]">
                     <td className="whitespace-nowrap px-4 py-3">{dateTime(transaction.occurred_at)}</td>
                     <td className="px-4 py-3">{BRANCH_NAMES[transaction.branch] || transaction.branch}</td>
@@ -321,11 +333,11 @@ export default function TransactionHistory() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="edit-payment" className="label">Metode pembayaran</label>
-                  <select id="edit-payment" className="field" value={editForm.payment_method} onChange={(event) => setEditForm((current) => ({ ...current, payment_method: event.target.value }))}>
+                  <Select id="edit-payment" value={editForm.payment_method} onChange={(event) => setEditForm((current) => ({ ...current, payment_method: event.target.value }))}>
                     <option value="tunai">Tunai</option>
                     <option value="qris">QRIS</option>
                     <option value="transfer">Transfer</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label htmlFor="edit-occurred" className="label">Waktu transaksi</label>
@@ -343,14 +355,14 @@ export default function TransactionHistory() {
                     <div key={item.key} className="grid gap-2 rounded-lg border border-[#E2E8F0] p-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem_auto] sm:items-end">
                       <div>
                         <label htmlFor={`product-${item.key}`} className="label">Produk</label>
-                        <select id={`product-${item.key}`} className="field" value={item.product_id} onChange={(event) => selectItemProduct(item.key, event.target.value)}>
+                        <Select id={`product-${item.key}`} value={item.product_id} onChange={(event) => selectItemProduct(item.key, event.target.value)}>
                           {!products.some((product) => product.id === item.product_id) && (
                             <option value={item.product_id}>{item.product_name} (produk lama)</option>
                           )}
                           {products.map((product) => (
                             <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div>
                         <label htmlFor={`qty-${item.key}`} className="label">Jumlah</label>
@@ -367,10 +379,10 @@ export default function TransactionHistory() {
                   ))}
                 </div>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <select className="field" aria-label="Pilih produk untuk ditambahkan" value={newProductId} onChange={(event) => setNewProductId(event.target.value)} disabled={productsLoading}>
+                  <Select className="flex-1" aria-label="Pilih produk untuk ditambahkan" value={newProductId} onChange={(event) => setNewProductId(event.target.value)} disabled={productsLoading}>
                     <option value="">Pilih produk untuk ditambahkan</option>
                     {products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}
-                  </select>
+                  </Select>
                   <button type="button" className="btn btn-secondary" disabled={!newProductId || productsLoading} onClick={addItem}>
                     <Plus size={15} /> Tambah barang
                   </button>

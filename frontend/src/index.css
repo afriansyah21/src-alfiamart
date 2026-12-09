@@ -50,7 +50,19 @@
 /* ------------------------------------------------------------------ */
 /*  BASE                                                                */
 /* ------------------------------------------------------------------ */
-html { background: var(--color-surface); color: var(--color-ink); }
+html {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
 body { font-family: var(--font-sans); font-size: 14.5px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 
 :where(button, a, input, select, textarea):focus-visible {
