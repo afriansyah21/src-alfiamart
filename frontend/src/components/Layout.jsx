@@ -19,7 +19,7 @@ export default function Layout() {
     <div className="min-h-screen bg-[#F8FAFC]">
       {/* ── Header Merah Solid dengan Garis Aksen Kuning Emas Elegan ── */}
       <header className="top-bar">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 py-3">
           {/* Logo & Brand Identity */}
           <div className="flex items-center gap-3">
             <img src="/putih.png" alt="Logo SRC Alfiamart" className="h-9 w-auto max-w-[120px] object-contain -translate-y-0.5" />
@@ -101,7 +101,7 @@ export default function Layout() {
       </header>
 
       {/* ── Main Konten ── */}
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-[1440px] px-4 sm:px-6 py-6">
         <Outlet />
       </main>
     </div>
