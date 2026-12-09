@@ -2,7 +2,9 @@ VALIDASI LAPORAN PENJUALAN
 ============================================================
 [LOLOS] Semua baris nota terbaca (nomor urut 1..N tanpa lompat): 216 nota terbaca, 0 baris gagal
 [LOLOS] Tidak ada nomor faktur ganda: 0 ganda
-[LOLOS] Satu tanggal saja: tanggal: [datetime.date(2026, 10, 9)]
+[LOLOS] Semua tanggal di dalam PERIODE laporan: periode 2026-10-09 s.d. 2026-10-09
+[LOLOS] Setiap hari dalam periode punya transaksi: 1 dari 1 hari
+[LOLOS] Tanggal di nomor faktur = kolom tanggal: 0 tidak cocok
 [LOLOS] Tidak ada nilai nol/negatif: min jumlah 1,000
 [LOLOS] Total SUBTOTAL = baris TOTAL laporan: hitung 6,812,939 vs laporan 6,812,939
 [LOLOS] Total JUMLAH = baris TOTAL laporan: hitung 6,813,100 vs laporan 6,813,100
