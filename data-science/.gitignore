@@ -8,3 +8,12 @@ data/raw/
 # Cache embedding (dihitung ulang otomatis oleh notebook)
 .cache_embedding/
 intent/.cache_embedding/
+
+# Data asli toko hasil wrangling: hanya disimpan di laptop, tidak di-commit (keputusan 9 Des 2026).
+# Laporan 9 Oktober sudah ter-commit sebelum keputusan ini, jadi tetap terlacak.
+data/clean/*
+!data/clean/penjualan_2026-10-09.csv
+!data/clean/validasi_2026-10-09.txt
+
+# Notebook analisis data asli (berisi angka penjualan dan stok toko)
+analisis/*_asli.ipynb

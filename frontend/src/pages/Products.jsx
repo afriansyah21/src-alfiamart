@@ -9,7 +9,8 @@ import { useToast } from '../components/Toast.jsx';
 import Select from '../components/Select.jsx';
 import {
   Search, Upload, Plus, Pencil, History, PowerOff, PowerIcon, AlertCircle,
-  Package, ChevronLeft, ChevronRight, Tag, Boxes, ArrowUpDown, Filter, Trash2
+  Package, ChevronLeft, ChevronRight, Tag, Boxes, ArrowUpDown, Filter, Trash2,
+  Download, FileText,
 } from 'lucide-react';
 
 const LIMIT = 20;
@@ -25,6 +26,7 @@ export default function Products() {
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState('');
   const [dialog, setDialog]           = useState(null);
+  const [exporting, setExporting]     = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedQ(q); setPage(1); }, 300);
@@ -50,6 +52,40 @@ export default function Products() {
   const refresh = () => { load(); loadCategories(); };
   const close   = () => setDialog(null);
   const totalPages = Math.max(1, Math.ceil(data.meta.total / LIMIT));
+
+  const exportStock = async (format) => {
+    setExporting(format);
+    try {
+      const filters = { q: debouncedQ || undefined, category: category || undefined };
+      const products = [];
+      let total = Infinity;
+      for (let exportPage = 1; products.length < total; exportPage += 1) {
+        const response = await api.get('/products', {
+          params: { ...filters, page: exportPage, limit: 200 },
+        });
+        products.push(...response.data.data);
+        total = response.data.meta.total;
+        if (response.data.data.length === 0) break;
+      }
+
+      if (products.length === 0) {
+        toast.error('Tidak ada produk untuk diekspor pada filter ini.');
+        return;
+      }
+
+      const { buildStockCsv, buildStockPdf, downloadExport, exportFilename } = await import('../utils/export.js');
+      if (format === 'csv') {
+        downloadExport(buildStockCsv(products), exportFilename('stok-produk', 'csv'), 'text/csv;charset=utf-8');
+      } else {
+        downloadExport(await buildStockPdf(products, filters), exportFilename('stok-produk', 'pdf'), 'application/pdf');
+      }
+      toast.success(`${products.length} produk berhasil diekspor.`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setExporting('');
+    }
+  };
 
   const setActive = async (product, active) => {
     try {
@@ -94,6 +130,24 @@ export default function Products() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            className="btn btn-secondary text-sm font-semibold"
+            disabled={!!exporting || loading}
+            onClick={() => exportStock('csv')}
+          >
+            <Download size={16} />
+            <span>{exporting === 'csv' ? 'Menyiapkan CSV…' : 'Ekspor Stok CSV'}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary text-sm font-semibold"
+            disabled={!!exporting || loading}
+            onClick={() => exportStock('pdf')}
+          >
+            <FileText size={16} />
+            <span>{exporting === 'pdf' ? 'Menyiapkan PDF…' : 'Ekspor Stok PDF'}</span>
+          </button>
           <button
             type="button"
             className="btn btn-secondary text-sm font-semibold"

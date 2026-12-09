@@ -2,7 +2,7 @@
 
 Fondasi untuk langkah **FS-01 sampai FS-11**: skema database, kontrak API, backend (Express + PostgreSQL),
 dan front-end (React + Vite + Tailwind):
-- **Dasbor owner:** login, daftar produk, tambah/ubah dengan pratinjau, impor CSV, riwayat harga, pembatalan perubahan terakhir.
+- **Dasbor owner:** login, daftar produk, tambah/ubah dengan pratinjau, impor CSV, riwayat harga, pembatalan perubahan terakhir, ekspor transaksi dan stok ke CSV/PDF.
 - **Kasir (PWA, offline-first):** pilih produk, keranjang, metode bayar dicatat; transaksi tetap tersimpan saat internet putus
   dan dikirim otomatis saat koneksi kembali, dengan status Menunggu kirim / Terkirim / Gagal.
 - **Katalog publik:** daftar produk dan harga terbaru untuk pelanggan, tanpa login.
@@ -37,6 +37,7 @@ cd frontend
 npm install
 npm run dev                 # http://localhost:5173 (permintaan /api diteruskan ke backend di :3000)
 npm run build               # hasil di dist/ untuk deploy (Netlify/Cloudflare Pages)
+npm test                    # uji pembentukan berkas ekspor CSV dan PDF
 ```
 Saat deploy, isi `VITE_API_URL` dengan alamat API publik (lihat `frontend/.env.example`) dan atur `CORS_ORIGIN` di backend ke alamat front-end.
 Service worker (agar aplikasi terbuka saat offline) hanya aktif pada build produksi:

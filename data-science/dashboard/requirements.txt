@@ -1,0 +1,6 @@
+# Dependensi dasbor Streamlit (versi yang sudah diuji). Python 3.11 atau lebih baru.
+streamlit==1.68.0
+plotly==7.2.0
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1

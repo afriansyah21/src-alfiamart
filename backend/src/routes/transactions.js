@@ -264,9 +264,51 @@ router.post('/batch', validate(transactionBatchSchema), async (req, res, next) =
   } catch (err) { next(err); }
 });
 
+router.get('/export', requireRole('owner'), validate(dateRangeQuery, 'query'), async (req, res, next) => {
+  try {
+    const { from, to, page, limit, branch, payment_method: paymentMethod } = req.valid.query;
+    const where = [];
+    const params = [];
+    if (branch) {
+      params.push(branch);
+      where.push(`t.branch = $${params.length}`);
+    }
+    if (from) { params.push(from); where.push(`t.occurred_at >= $${params.length}`); }
+    if (to) { params.push(to); where.push(`t.occurred_at <= $${params.length}`); }
+    if (paymentMethod) {
+      params.push(paymentMethod);
+      where.push(`t.payment_method = $${params.length}`);
+    }
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const total = Number((await query(`SELECT count(*) FROM transactions t ${clause}`, params)).rows[0].count);
+    params.push(limit, (page - 1) * limit);
+    const { rows } = await query(
+      `SELECT t.id, t.payment_method, t.total, t.occurred_at, t.created_at,
+              t.cashier_id, t.branch, t.cancelled_at, t.cancelled_by, u.name AS cashier_name,
+              COALESCE(
+                json_agg(json_build_object(
+                  'product_id', i.product_id,
+                  'product_name', i.product_name,
+                  'unit_price', i.unit_price,
+                  'qty', i.qty,
+                  'subtotal', i.subtotal
+                ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL),
+                '[]'::json
+              ) AS items
+       FROM transactions t
+       JOIN users u ON u.id = t.cashier_id
+       LEFT JOIN transaction_items i ON i.transaction_id = t.id
+       ${clause}
+       GROUP BY t.id, u.name
+       ORDER BY t.occurred_at DESC, t.id DESC
+       LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+    res.json({ success: true, data: rows, meta: { page, limit, total } });
+  } catch (err) { next(err); }
+});
+
 router.get('/', validate(dateRangeQuery, 'query'), async (req, res, next) => {
   try {
-    const { from, to, page, limit, branch } = req.valid.query;
+    const { from, to, page, limit, branch, payment_method: paymentMethod } = req.valid.query;
     const where = [];
     const params = [];
     if (req.user.role === 'kasir') {
@@ -278,6 +320,10 @@ router.get('/', validate(dateRangeQuery, 'query'), async (req, res, next) => {
     }
     if (from) { params.push(from); where.push(`t.occurred_at >= $${params.length}`); }
     if (to) { params.push(to); where.push(`t.occurred_at <= $${params.length}`); }
+    if (paymentMethod) {
+      params.push(paymentMethod);
+      where.push(`t.payment_method = $${params.length}`);
+    }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = Number((await query(`SELECT count(*) FROM transactions t ${clause}`, params)).rows[0].count);
     params.push(limit, (page - 1) * limit);

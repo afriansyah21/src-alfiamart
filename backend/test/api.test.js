@@ -631,6 +631,53 @@ test('exports omit cancelled transactions by default and expose them for audit',
   assert.ok(rows[0].cancelled_by);
 });
 
+test('owner transaction export is paginated, filtered, includes items, and is owner-only', async () => {
+  const product = await createTestProduct('export-owner');
+  const recent = await call('POST', '/transactions', {
+    token: ownerToken,
+    body: transactionPayload([{ product_id: product.id, qty: 2 }], {
+      branch: 'alfiamart1',
+      payment_method: 'qris',
+      occurred_at: '2001-01-01T10:01:00.000Z',
+    }),
+  });
+  const older = await call('POST', '/transactions', {
+    token: ownerToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1 }], {
+      branch: 'alfiamart2',
+      payment_method: 'transfer',
+      occurred_at: '2001-01-01T10:00:00.000Z',
+    }),
+  });
+  assert.equal(recent.status, 201);
+  assert.equal(older.status, 201);
+
+  const unauthenticated = await call('GET', '/transactions/export');
+  assert.equal(unauthenticated.status, 401);
+  const cashier = await call('GET', '/transactions/export', { token: kasirToken });
+  assert.equal(cashier.status, 403);
+
+  const dateFilter = 'from=2001-01-01T00%3A00%3A00.000Z&to=2001-01-02T00%3A00%3A00.000Z';
+  const pageOne = await call('GET', `/transactions/export?${dateFilter}&page=1&limit=1`, { token: ownerToken });
+  const pageTwo = await call('GET', `/transactions/export?${dateFilter}&page=2&limit=1`, { token: ownerToken });
+  assert.equal(pageOne.status, 200);
+  assert.equal(pageOne.json.meta.total, 2);
+  assert.equal(pageOne.json.data.length, 1);
+  assert.equal(pageTwo.json.data.length, 1);
+  assert.ok(pageOne.json.data[0].items[0].product_name);
+
+  const filtered = await call(
+    'GET',
+    `/transactions/export?${dateFilter}&branch=alfiamart2&payment_method=transfer`,
+    { token: ownerToken }
+  );
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.json.meta.total, 1);
+  assert.equal(filtered.json.data[0].id, older.json.data.id);
+  assert.equal(filtered.json.data[0].branch, 'alfiamart2');
+  assert.equal(filtered.json.data[0].items[0].qty, 1);
+});
+
 test('owner batch accepts per-transaction branches while cashier batch ignores spoofed branches', async () => {
   const product = await createTestProduct('batch-cabang', 5, 5);
   const ownerClientIds = [randomUUID(), randomUUID()];
