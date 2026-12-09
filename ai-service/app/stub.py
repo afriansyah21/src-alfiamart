@@ -5,8 +5,8 @@ sebelum model intent Rafiq dan LLM siap. Bentuk jawabannya sudah sesuai kontrak;
 
 Nanti diganti satu per satu tanpa mengubah kontrak:
 - stub_classify()          -> SUDAH: classify() memakai model intent bila ada (app/intent_model.py)
-- build_chat_data()        -> SUDAH pindah ke app/chat_flow.py (tanya_produk, ubah_harga, tanya_panduan,
-                              di_luar_konteks). sample_reply_penjualan() menunggu data transaksi (Septian)
+- build_chat_data()        -> SUDAH pindah ke app/chat_flow.py. cek_penjualan dan analisis_bisnis dengan data asli
+                              dijawab app/jawab_penjualan.py; sample_reply_penjualan() tinggal untuk data contoh
 - build_summary()          -> SUDAH untuk data asli: app/fakta.py + LLM; tetap dipakai untuk data contoh dan skenario uji
 
 Produk dan angka diambil dari data contoh (seed) di repo. ID produk palsu.
@@ -68,7 +68,7 @@ def classify(message: str) -> tuple[Intent, float]:
 
 def sample_reply_penjualan(intent: Intent) -> str:
     """Jawaban CONTOH untuk cek_penjualan dan analisis_bisnis, dipakai hanya saat layanan memakai data contoh
-    (BACKEND_URL kosong). Akan diganti jawaban dari data transaksi asli (Septian)."""
+    (SampleData: backend kosong dan USE_SAMPLE_DATA=true). Dengan data asli, jawabannya dari app/jawab_penjualan.py."""
     if intent == "analisis_bisnis":
         return ("Omzet minggu ini turun terutama karena penjualan rokok di Alfiamart 2 lebih rendah dari minggu lalu. "
                 "Coba cek ketersediaan stok rokok di cabang tersebut.")

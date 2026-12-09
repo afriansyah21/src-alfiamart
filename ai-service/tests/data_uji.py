@@ -12,6 +12,26 @@ Data uji 3 (perubahan harga, 8 Desember 2026, jam WIB):
     Telur  29.000 -> 30.000 (09.00, reverted), lalu 30.000 -> 29.000 (09.30, source revert)
     Beras  dibuat manual dengan harga 68.000 (11.00)
     Kopi   dibuat lewat import (07.00)
+
+Data uji 4 (pembanding per cabang untuk chat penjualan, 7 Desember 2026, dihitung manual; pasangannya data uji 2):
+    PENJUALAN_7_DES_CABANG, omzet 100.000:
+      T6 alfiamart1: Mi instan goreng 6 x 3.500 = 21.000; Kopi sachet 2 x 2.000 = 4.000;
+                     Gula pasir 1 kg 2 x 17.500 = 35.000                          -> alfiamart1 60.000 (10 item)
+      T7 alfiamart2: Telur ayam 1 kg 1 x 30.000 = 30.000; Kopi sachet 5 x 2.000 = 10.000 -> alfiamart2 40.000 (6 item)
+      Perubahan omzet: total 120.000 vs 100.000 naik 20,0%; alfiamart1 72.500 vs 60.000 naik 20,8% (20,83);
+      alfiamart2 47.500 vs 40.000 naik 18,8% (18,75).
+      Qty per produk (8 vs 7 Des): Kopi 10 vs 7 (+3), Gula 3 vs 2 (+1), Mi 5 vs 6 (-1), Telur 1 vs 1 (tetap).
+      Hanya alfiamart2: Gula 1 vs 0 (+1), Telur 1 vs 1 (tetap), Kopi 0 vs 5 (-5).
+      Hanya alfiamart1: Kopi 10 vs 2 (+8), Gula 2 vs 2 (tetap), Mi 5 vs 6 (-1).
+    PENJUALAN_7_DES_TURUN_CABANG_2, omzet 175.000:
+      T8 alfiamart1: Beras 5 kg 1 x 68.000 + Kopi sachet 6 x 2.000                 -> alfiamart1 80.000
+      T9 alfiamart2: Telur ayam 1 kg 2 x 30.000 + Gula pasir 1 kg 2 x 17.500        -> alfiamart2 95.000
+      Perubahan omzet: total turun 31,4% (31,43); alfiamart1 turun 9,4% (9,375); alfiamart2 turun 50,0%.
+      Hanya alfiamart2: Gula 1 vs 2 (-1), Telur 1 vs 2 (-1).
+    PENJUALAN_7_DES_TURUN_CABANG_1, omzet 166.000:
+      T10 alfiamart1: Beras 5 kg 1 x 68.000 + Telur ayam 1 kg 1 x 30.000 + Gula pasir 1 kg 1 x 18.000 -> 116.000
+      T11 alfiamart2: Telur ayam 1 kg 1 x 30.000 + Kopi sachet 10 x 2.000          -> alfiamart2 50.000
+      Perubahan omzet: total turun 27,7% (27,71); alfiamart1 turun 37,5%; alfiamart2 turun 5,0%.
 """
 from datetime import datetime, timezone
 
@@ -81,6 +101,28 @@ HARGA_8_DES = [   # urut changed_at naik, seperti Express
 ]
 
 
+PENJUALAN_7_DES_CABANG = [   # data uji 4: alfiamart1 60.000, alfiamart2 40.000
+    item(6, "alfiamart1", MIE, 6, 3500, 21000, tanggal="2026-12-07", jam="09:00"),
+    item(6, "alfiamart1", KOPI, 2, 2000, 4000, tanggal="2026-12-07", jam="09:00"),
+    item(6, "alfiamart1", GULA, 2, 17500, 35000, tanggal="2026-12-07", jam="09:00"),
+    item(7, "alfiamart2", TELUR, 1, 30000, 30000, tanggal="2026-12-07", jam="15:30"),
+    item(7, "alfiamart2", KOPI, 5, 2000, 10000, tanggal="2026-12-07", jam="15:30"),
+]
+PENJUALAN_7_DES_TURUN_CABANG_2 = [   # alfiamart1 80.000, alfiamart2 95.000
+    item(8, "alfiamart1", BERAS, 1, 68000, 68000, tanggal="2026-12-07", jam="10:00"),
+    item(8, "alfiamart1", KOPI, 6, 2000, 12000, tanggal="2026-12-07", jam="10:00"),
+    item(9, "alfiamart2", TELUR, 2, 30000, 60000, tanggal="2026-12-07", jam="16:00"),
+    item(9, "alfiamart2", GULA, 2, 17500, 35000, tanggal="2026-12-07", jam="16:00"),
+]
+PENJUALAN_7_DES_TURUN_CABANG_1 = [   # alfiamart1 116.000, alfiamart2 50.000
+    item(10, "alfiamart1", BERAS, 1, 68000, 68000, tanggal="2026-12-07", jam="10:00"),
+    item(10, "alfiamart1", TELUR, 1, 30000, 30000, tanggal="2026-12-07", jam="10:00"),
+    item(10, "alfiamart1", GULA, 1, 18000, 18000, tanggal="2026-12-07", jam="10:00"),
+    item(11, "alfiamart2", TELUR, 1, 30000, 30000, tanggal="2026-12-07", jam="16:00"),
+    item(11, "alfiamart2", KOPI, 10, 2000, 20000, tanggal="2026-12-07", jam="16:00"),
+]
+
+
 def ekspor(rows: list[dict], page: int = 1, limit: int = 5000, total: int | None = None) -> httpx.Response:
     total = len(rows) if total is None else total
     return httpx.Response(200, json={"success": True, "data": rows, "meta": {"page": page, "limit": limit, "total": total}})
@@ -105,5 +147,29 @@ def handler_ekspor(transaksi: dict | None = None, harga: dict | None = None):
         else:
             return httpx.Response(404, json={"success": False})
         return isi if isinstance(isi, httpx.Response) else ekspor(isi)
+
+    return handler, diterima
+
+
+def handler_rentang(transaksi: list[dict], gangguan: dict[str, httpx.Response] | None = None):
+    """Handler MockTransport untuk /export/transactions yang menyaring baris menurut occurred_at di antara parameter
+    `from` dan `to` (inklusif), seperti Express. Berbeda dengan handler_ekspor, handler ini cocok untuk periode apa
+    pun (hari_ini, 7_hari_terakhir, ...), karena tidak memilih data dari tanggal `from` saja.
+
+    `gangguan`: tanggal parameter `from` (mis. "2026-12-07") -> httpx.Response, untuk mensimulasikan gangguan pada satu
+    periode. Mengembalikan (handler, daftar request yang diterima).
+    """
+    gangguan = gangguan or {}
+    diterima: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        diterima.append(req)
+        if not req.url.path.endswith("/export/transactions"):
+            return httpx.Response(404, json={"success": False})
+        dari, sampai = req.url.params["from"], req.url.params["to"]
+        if dari[:10] in gangguan:
+            return gangguan[dari[:10]]
+        awal, akhir = datetime.fromisoformat(dari), datetime.fromisoformat(sampai)
+        return ekspor([r for r in transaksi if awal <= datetime.fromisoformat(r["occurred_at"]) <= akhir])
 
     return handler, diterima

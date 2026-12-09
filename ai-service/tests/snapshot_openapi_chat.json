@@ -1,0 +1,477 @@
+{
+  "components": {
+    "ChatData": {
+      "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/PriceProposal"
+            },
+            {
+              "$ref": "#/components/schemas/PriceRevert"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Action"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "fallback": {
+          "default": false,
+          "description": "true = jawaban dari template karena LLM atau data sedang bermasalah",
+          "title": "Fallback",
+          "type": "boolean"
+        },
+        "intent": {
+          "enum": [
+            "tanya_produk",
+            "ubah_harga",
+            "cek_penjualan",
+            "analisis_bisnis",
+            "tanya_panduan",
+            "di_luar_konteks"
+          ],
+          "title": "Intent",
+          "type": "string"
+        },
+        "reply": {
+          "description": "Teks biasa tanpa format tebal/miring; boleh baris baru",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reply",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "intent",
+        "confidence",
+        "reply"
+      ],
+      "title": "ChatData",
+      "type": "object"
+    },
+    "ChatRequest": {
+      "examples": [
+        {
+          "channel": "web",
+          "history": [
+            {
+              "content": "berapa penjualan kemarin?",
+              "role": "user"
+            },
+            {
+              "content": "Kemarin terjual 142 item senilai Rp3.100.000.",
+              "role": "assistant"
+            }
+          ],
+          "message": "yang paling laris apa?",
+          "session_id": "3f6c2a10-8b1e-4c7a-9e52-0d4f1a7b9c11"
+        }
+      ],
+      "properties": {
+        "channel": {
+          "default": "web",
+          "description": "Asal pesan; menentukan format jawaban",
+          "enum": [
+            "web",
+            "telegram"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "history": {
+          "description": "Maksimal 6 pesan terakhir, urut terlama ke terbaru, TIDAK termasuk pesan saat ini",
+          "items": {
+            "$ref": "#/components/schemas/ChatTurn"
+          },
+          "maxItems": 6,
+          "title": "History",
+          "type": "array"
+        },
+        "message": {
+          "description": "Pesan owner, 1-500 karakter",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "session_id": {
+          "description": "Dibuat Express, satu per percakapan. Dipakai untuk jejak di log",
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "session_id"
+      ],
+      "title": "ChatRequest",
+      "type": "object"
+    },
+    "ChatResponse": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ChatData"
+        },
+        "success": {
+          "const": true,
+          "default": true,
+          "title": "Success",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "ChatResponse",
+      "type": "object"
+    },
+    "ChatTurn": {
+      "properties": {
+        "content": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "properties": {
+        "code": {
+          "description": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | MODEL_UNAVAILABLE | INTERNAL_ERROR",
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Details"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorDetail": {
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "message"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "properties": {
+        "error": {
+          "$ref": "#/components/schemas/ErrorBody"
+        },
+        "success": {
+          "const": false,
+          "default": false,
+          "title": "Success",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "PriceProposal": {
+      "description": "Usulan ubah harga. AI tidak pernah mengubah harga; owner menyimpannya lewat pratinjau (FS-4).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "new_price": {
+          "minimum": 0.0,
+          "title": "New Price",
+          "type": "integer"
+        },
+        "old_price": {
+          "description": "Harga saat usulan dibuat; pratinjau memberi peringatan bila sudah berubah",
+          "minimum": 0.0,
+          "title": "Old Price",
+          "type": "integer"
+        },
+        "product_id": {
+          "format": "uuid",
+          "title": "Product Id",
+          "type": "string"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        },
+        "type": {
+          "const": "price_proposal",
+          "default": "price_proposal",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id",
+        "sku",
+        "name",
+        "old_price",
+        "new_price"
+      ],
+      "title": "PriceProposal",
+      "type": "object"
+    },
+    "PriceRevert": {
+      "description": "Usulan membatalkan perubahan harga terakhir (dataset: 'batalin perubahan harga telur').",
+      "properties": {
+        "current_price": {
+          "minimum": 0.0,
+          "title": "Current Price",
+          "type": "integer"
+        },
+        "history_id": {
+          "description": "ID riwayat harga untuk POST /api/v1/price-history/{id}/revert",
+          "minimum": 1.0,
+          "title": "History Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "product_id": {
+          "format": "uuid",
+          "title": "Product Id",
+          "type": "string"
+        },
+        "revert_to_price": {
+          "minimum": 0.0,
+          "title": "Revert To Price",
+          "type": "integer"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        },
+        "type": {
+          "const": "price_revert",
+          "default": "price_revert",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "history_id",
+        "product_id",
+        "sku",
+        "name",
+        "current_price",
+        "revert_to_price"
+      ],
+      "title": "PriceRevert",
+      "type": "object"
+    },
+    "Source": {
+      "description": "Dasar jawaban (syarat AE-4: dapat ditelusuri ke sumbernya).",
+      "properties": {
+        "id": {
+          "description": "SKU untuk produk, atau ID dokumen panduan",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "description": "product = data produk, guide = dokumen panduan/FAQ",
+          "enum": [
+            "product",
+            "guide"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title"
+      ],
+      "title": "Source",
+      "type": "object"
+    }
+  },
+  "path": {
+    "post": {
+      "operationId": "chat_v1_chat_post",
+      "parameters": [
+        {
+          "description": "Khusus pengujian: fallback, no_data, slow, unavailable, crash",
+          "in": "header",
+          "name": "x-stub-scenario",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fallback",
+                  "no_data",
+                  "slow",
+                  "unavailable",
+                  "crash"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Khusus pengujian: fallback, no_data, slow, unavailable, crash",
+            "title": "X-Stub-Scenario"
+          }
+        },
+        {
+          "description": "Kunci rahasia antara Express dan layanan AI",
+          "in": "header",
+          "name": "x-internal-key",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kunci rahasia antara Express dan layanan AI",
+            "title": "X-Internal-Key"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ChatRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatResponse"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "VALIDATION_ERROR: request tidak sesuai kontrak"
+        },
+        "401": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "UNAUTHORIZED: X-Internal-Key tidak ada atau salah"
+        },
+        "500": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "INTERNAL_ERROR: bug tak terduga"
+        },
+        "503": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorResponse"
+              }
+            }
+          },
+          "description": "MODEL_UNAVAILABLE: model intent belum siap"
+        }
+      },
+      "summary": "Jawab pesan owner",
+      "tags": [
+        "chat"
+      ]
+    }
+  }
+}

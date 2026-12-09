@@ -26,7 +26,7 @@ from tests.data_uji import HARGA_8_DES, NOW, PENJUALAN_7_DES, PENJUALAN_8_DES, h
 TEKS_PENJUALAN = ("Kemarin (8 Desember 2026) ada 3 transaksi dengan 19 item terjual, omzet Rp120.000, naik 20,0% "
                   "dibanding periode sebelumnya. Alfiamart 1 Rp72.500 dan Alfiamart 2 Rp47.500. "
                   "Terlaris: Kopi sachet (10 terjual).")
-TEKS_HARGA = ("Kemarin (8 Desember 2026) ada 2 perubahan harga. Beras 5 kg: produk baru menjadi Rp68.000 dan "
+TEKS_HARGA = ("Kemarin (8 Desember 2026) ada 2 perubahan harga. Beras 5 kg: produk baru, harga Rp68.000 dan "
               "Gula pasir 1 kg: Rp17.000 menjadi Rp18.000.")
 LLM_GAGAL = LLMResult(None, "kuota", 0.1)
 
@@ -225,6 +225,16 @@ def test_template_perubahan_harga_lebih_dari_lima():
                     "Produk 4: Rp4.000 menjadi Rp4.500, Produk 5: Rp5.000 menjadi Rp5.500, dan 20 lainnya.")
     satu = teks_template(_data(PriceChangeFacts(changes_count=1, items=items[:1])))
     assert satu == "Kemarin (8 Desember 2026) ada 1 perubahan harga. Produk 1: Rp1.000 menjadi Rp1.500."
+
+
+def test_produk_baru_ditulis_harga_di_template_dan_fakta_llm():
+    items = [PriceChangeItem(sku="BRS-5KG", name="Beras 5 kg", old_price=None, new_price=68000, changed_at=NOW),
+             PriceChangeItem(sku="GLA-1KG", name="Gula pasir 1 kg", old_price=17000, new_price=18000, changed_at=NOW)]
+    data = _data(PriceChangeFacts(changes_count=2, items=items))
+    fakta, _, _ = siapkan_fakta(data)
+    assert fakta["perubahan"] == ["Beras 5 kg: produk baru, harga Rp68.000",
+                                  "Gula pasir 1 kg: Rp17.000 menjadi Rp18.000"]
+    assert teks_template(data) == TEKS_HARGA
 
 
 def test_template_data_kosong_memakai_teks_tanpa_data():
