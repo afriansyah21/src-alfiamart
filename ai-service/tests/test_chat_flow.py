@@ -266,3 +266,32 @@ def test_klien_riwayat_harga_hanya_produk_itu_terbaru_dulu():
 
     riwayat = asyncio.run(backend(handler).price_history(GULA.id))
     assert [r.id for r in riwayat] == [3, 1]
+
+
+# ---------- Pengaman topik (app/domain_guard.py) ----------
+
+@pytest.mark.parametrize("intent, pesan", [
+    ("tanya_panduan", "gimana cara memperbaiki keran bocor?"),
+    ("cek_penjualan", "kapan libur nasional berikutnya?"),
+    ("analisis_bisnis", "kenapa langit sore warnanya oranye?"),
+])
+def test_pengaman_menolak_tebakan_tanpa_kata_khas(client, pasang, intent, pesan):
+    pasang(intent)
+    data = kirim(client, pesan)
+    assert data["intent"] == "di_luar_konteks"
+    assert "di luar urusan toko" in data["reply"]
+    assert data["action"] is None
+
+
+def test_pengaman_tanya_produk_tanpa_produk_dan_kata_barang(client, pasang):
+    pasang("tanya_produk")
+    data = kirim(client, "jam tujuh malam di sana sudah gelap belum")
+    assert data["intent"] == "di_luar_konteks"
+    assert "di luar urusan toko" in data["reply"]
+
+
+def test_pengaman_tidak_menolak_pertanyaan_toko(client, pasang):
+    pasang("tanya_panduan")
+    assert kirim(client, "cara impor csv gimana")["intent"] == "tanya_panduan"
+    pasang("tanya_produk")
+    assert kirim(client, "harga emas")["intent"] == "tanya_produk"   # ada kata "harga": dijawab "produk belum ada"
