@@ -191,7 +191,7 @@ export default function Products() {
                   <th scope="col" className="px-3 py-3.5 text-center">Stok Alfiamart 2</th>
                   <th scope="col" className="px-3 py-3.5 text-center">Stok Total</th>
                   <th scope="col" className="px-4 py-3.5 text-center">Status</th>
-                  <th scope="col" className="px-5 py-3.5 text-right">Aksi</th>
+                  <th scope="col" className="pl-12 pr-5 py-3.5 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">

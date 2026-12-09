@@ -219,7 +219,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
                 <p className="hint text-[11px]">
                   {imgInfo
                     ? `Ukuran hasil: ${imgInfo}`
-                    : 'Otomatis crop 3x3 (tanpa stretch) & kompres ke ≤ 150 KB.'}
+                    : 'Otomatis crop 3x3 & kompres ke ≤ 150 KB.'}
                 </p>
               </div>
             </div>
