@@ -1,0 +1,54 @@
+# Tema dasbor mengikuti token desain aplikasi web (frontend/src/index.css), supaya dasbor yang ditampilkan lewat
+# iframe di halaman Analitik terlihat menyatu dengan web app.
+# File ini dibaca Streamlit karena letaknya di folder file app (data-science/dashboard/.streamlit/), juga saat
+# dijalankan dari root repo atau di Streamlit Community Cloud.
+
+[theme]
+base = "light"
+primaryColor = "#D6212A"              # --color-brand
+backgroundColor = "#FFFFFF"           # --color-card
+secondaryBackgroundColor = "#F8FAFC"  # --color-surface (latar widget)
+textColor = "#111827"                 # --color-ink
+linkColor = "#B51A22"                 # --color-brand-press
+borderColor = "#E2E8F0"               # --color-line
+showWidgetBorder = true
+dataframeBorderColor = "#E2E8F0"
+dataframeHeaderBackgroundColor = "#F8FAFC"
+
+font = "Instrument Sans:https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Instrument Sans, sans-serif"
+headingFontWeights = [700, 600, 600]
+headingFontSizes = ["2rem", "1.5rem", "1.25rem"]
+baseFontSize = 15
+metricValueFontSize = "1.75rem"      # muat "Rp78.004.200" di 4 kolom pada lebar iframe web app
+baseRadius = "12px"                   # kartu (--radius-md sampai --radius-lg)
+buttonRadius = "10px"                 # tombol (--radius-md)
+paddingTop = "1.5rem"                 # mode embed tidak punya header, jadi jarak atas cukup kecil
+
+# Warna kotak pesan (st.warning, st.error, st.success, st.info) dan delta metrik
+redColor = "#D6212A"
+redBackgroundColor = "#FDECEC"        # --color-brand-light
+redTextColor = "#B51A22"
+yellowColor = "#D97706"
+yellowBackgroundColor = "#FFFBEB"     # --color-accent-light
+yellowTextColor = "#B45309"           # teks tag "Owner Portal"
+greenColor = "#059669"
+greenBackgroundColor = "#ECFDF5"      # --color-ok-light
+greenTextColor = "#047857"
+blueColor = "#2563EB"
+blueBackgroundColor = "#EFF6FF"
+blueTextColor = "#1D4ED8"
+orangeColor = "#EA580C"
+orangeBackgroundColor = "#FFF7ED"
+orangeTextColor = "#C2410C"
+grayColor = "#64748B"
+grayBackgroundColor = "#F1F5F9"
+grayTextColor = "#475569"
+
+# Palet seri grafik (merah merek, biru, amber), sudah dicek beda warna untuk buta warna dan kontras di latar putih.
+# Grafik Plotly di app.py memakai warna yang sama (WARNA_SERI).
+chartCategoricalColors = ["#D6212A", "#2563EB", "#D97706"]
+
+[theme.sidebar]
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
