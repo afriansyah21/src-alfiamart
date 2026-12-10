@@ -38,6 +38,12 @@ greenTextColor = "#047857"
 blueColor = "#2563EB"
 blueBackgroundColor = "#EFF6FF"
 blueTextColor = "#1D4ED8"
+orangeColor = "#EA580C"
+orangeBackgroundColor = "#FFF7ED"
+orangeTextColor = "#C2410C"
+grayColor = "#64748B"
+grayBackgroundColor = "#F1F5F9"
+grayTextColor = "#475569"
 
 # Palet seri grafik (merah merek, biru, amber), sudah dicek beda warna untuk buta warna dan kontras di latar putih.
 # Grafik Plotly di app.py memakai warna yang sama (WARNA_SERI).
