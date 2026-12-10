@@ -19,17 +19,41 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analisis"))
 import analitik as A  # noqa: E402
 
-st.set_page_config(page_title="Dasbor Penjualan SRC Alfiamart", page_icon="📊", layout="wide")
+# Logo tas merah milik aplikasi web; bila file-nya tidak ada (mis. folder frontend dipindah), dasbor tetap jalan.
+LOGO = Path(__file__).resolve().parents[2] / "frontend" / "public" / "merah.png"
 
-# Warna: palet kategorikal tervalidasi (slot 1 biru, slot 2 oranye), status dengan ikon + label
-WARNA_CABANG = {"alfiamart1": "#257de0", "alfiamart2": "#f47230", A.TANPA_CABANG: "#257de0"}
-WARNA_KELAS = {"A": "#1757ac", "B": "#257de0", "C": "#84b9f3"}
+st.set_page_config(page_title="Dasbor Penjualan SRC Alfiamart", page_icon=str(LOGO) if LOGO.exists() else "📊",
+                   layout="wide")
+if LOGO.exists():
+    st.logo(str(LOGO), size="large")
+
+# Warna mengikuti token desain web app (frontend/src/index.css); tema Streamlit ada di .streamlit/config.toml.
+# Seri: palet kategorikal tervalidasi (slot 1 merah merek, slot 2 biru, slot 3 amber; lolos cek buta warna dan
+# kontras di latar putih). Status stok tetap memakai skala status tersendiri, selalu dengan ikon + label.
+WARNA_SERI = ["#D6212A", "#2563EB", "#D97706"]
+WARNA_CABANG = {"alfiamart1": WARNA_SERI[0], "alfiamart2": WARNA_SERI[1], A.TANPA_CABANG: WARNA_SERI[0]}
+WARNA_KELAS = {"A": "#9B1C22", "B": "#D6212A", "C": "#EE8A8F"}   # satu hue (merah), gelap = paling penting
 WARNA_STATUS = {"Habis": "#dc3c3d", "Kritis": "#f18a59", "Menipis": "#fbb315", "Aman": "#0aac23",
                 "Berlebih": "#9c9c9c", "Tidak laku": "#9c9c9c"}
 IKON_STATUS = {"Habis": "⛔", "Kritis": "🔴", "Menipis": "🟡", "Aman": "🟢", "Berlebih": "📦", "Tidak laku": "💤"}
 IKON_PRIORITAS = {1: "🔴 Hari ini", 2: "🟡 Minggu ini", 3: "⚪ Pertimbangkan"}
-NETRAL = "#9c9c9c"
-FONT = "system-ui, -apple-system, Segoe UI, sans-serif"
+NETRAL = "#94A3B8"          # garis bantu dan batang pembanding (slate-400)
+TINTA = "#111827"           # --color-ink
+TINTA_2 = "#64748B"         # --color-slate, teks sekunder (sumbu, label)
+GARIS = "#E2E8F0"           # --color-line
+FONT = "Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif"
+
+# Angka KPI memakai Barlow Condensed seperti label harga di web app; huruf yang sempit juga membuat angka rupiah
+# panjang tidak terpotong di kartu metrik.
+st.html("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap');
+[data-testid="stMetricValue"] {
+  font-family: "Barlow Condensed", "Instrument Sans", sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+</style>""")
 
 
 # ---------------------------------------------------------------- data
@@ -75,11 +99,14 @@ def contoh_file(nama: str) -> bytes:
 # ---------------------------------------------------------------- bantuan grafik
 
 def tata(fig: go.Figure, tinggi: int = 360, judul_y: str | None = None, satuan_x: bool = True) -> go.Figure:
-    fig.update_layout(height=tinggi, margin=dict(l=8, r=8, t=36, b=8), separators=",.", font=dict(family=FONT),
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None),
-                      hoverlabel=dict(font_family=FONT), bargap=0.25)
-    fig.update_xaxes(showgrid=False, showline=True, linewidth=1, linecolor="rgba(128,128,128,0.45)")
-    fig.update_yaxes(gridcolor="rgba(128,128,128,0.18)", zeroline=False, title=judul_y)
+    fig.update_layout(height=tinggi, margin=dict(l=8, r=8, t=36, b=8), separators=",.",
+                      font=dict(family=FONT, color=TINTA_2, size=13),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None, font=dict(color=TINTA)),
+                      hoverlabel=dict(font_family=FONT, font_color=TINTA, bgcolor="#FFFFFF", bordercolor=GARIS),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      bargap=0.25, barcornerradius=4)
+    fig.update_xaxes(showgrid=False, showline=True, linewidth=1, linecolor="#CBD5E1")
+    fig.update_yaxes(gridcolor=GARIS, zeroline=False, title=judul_y)
     return fig
 
 
@@ -125,14 +152,14 @@ elif sumber == "Simulasi 6 bulan":
     data_penuh = muat_dummy()
 else:
     if not unggahan:
-        st.title("📊 Dasbor Penjualan SRC Alfiamart")
+        st.title("Dasbor Penjualan SRC Alfiamart")
         st.info("Upload file penjualan di panel kiri. Bisa export transaksi dari aplikasi (per item) atau laporan "
                 "kasir per nota, ditambah export produk bila ingin melihat stok.")
         st.stop()
     try:
         data_penuh = muat_upload(tuple((f.name, f.getvalue()) for f in unggahan))
     except A.DataTidakValid as e:
-        st.title("📊 Dasbor Penjualan SRC Alfiamart")
+        st.title("Dasbor Penjualan SRC Alfiamart")
         st.error(f"❌ File tidak bisa dipakai. {e}")
         st.stop()
 
@@ -167,7 +194,7 @@ data_kini = A.saring(data_penuh, cabang)                    # kondisi terbaru: S
 
 # ---------------------------------------------------------------- kepala halaman
 
-st.title("📊 Dasbor Penjualan SRC Alfiamart")
+st.title("Dasbor Penjualan SRC Alfiamart")
 st.caption(f"Sumber: {data_penuh.sumber} · Cabang: {', '.join(A.NAMA_CABANG[c] for c in cabang)} · "
            f"{A.tanggal_id(awal)} s.d. {A.tanggal_id(akhir)}")
 if sumber == "Data demo":
@@ -256,7 +283,7 @@ with tab[0]:
     def delta(kunci: str) -> str | None:
         if not lalu or not lalu.get(kunci):
             return None
-        return A.persen((kini[kunci] / lalu[kunci] - 1) * 100) + " vs periode sebelumnya"
+        return A.persen((kini[kunci] / lalu[kunci] - 1) * 100) + " vs periode lalu"
 
     k = st.columns(4)
     k[0].metric("Omzet", A.rupiah(kini["omzet"]), delta("omzet"), border=True)
@@ -312,14 +339,14 @@ with tab[1]:
         with kiri:
             pola = A.pola_hari(data)
             st.markdown("**Rata-rata omzet per hari dalam seminggu**")
-            warna = [WARNA_CABANG["alfiamart1"] if h == pola["indeks"].idxmax() else "#84b9f3" for h in pola.index]
+            warna = [WARNA_SERI[0] if h == pola["indeks"].idxmax() else NETRAL for h in pola.index]
             fig = go.Figure(go.Bar(x=pola.index, y=pola["rata_omzet"] / 1e6, marker_color=warna,
                                    text=[A.persen(i - 100) for i in pola["indeks"]], textposition="outside",
                                    customdata=np.c_[pola["rata_omzet"], pola["rata_nota"]],
                                    hovertemplate="%{x}<br>Rata-rata Rp%{customdata[0]:,.0f}<br>"
                                                  "%{customdata[1]:,.0f} nota<extra></extra>"))
             tampil(tata(fig, 320, "Omzet (juta Rp)"))
-            st.caption("Label = selisih terhadap rata-rata harian. Batang gelap = hari paling ramai.")
+            st.caption("Label = selisih terhadap rata-rata harian. Batang merah = hari paling ramai.")
         with kanan:
             if len(data.daftar_cabang) > 1 and data_kini.jumlah_hari >= 56:
                 st.markdown("**Omzet 4 minggu terakhir vs 4 minggu sebelumnya**")
@@ -354,13 +381,13 @@ with tab[2]:
             if len(bag):
                 fig.add_bar(y=bag["produk"], x=bag["omzet"] / 1e6, orientation="h", name=f"Kelas {kelas}",
                             marker_color=WARNA_KELAS[kelas], text=bag["porsi_pct"].map(lambda v: A.persen(v, False)),
-                            textposition="outside", customdata=np.c_[bag["omzet"], bag["qty"]],
+                            textposition="outside", cliponaxis=False, customdata=np.c_[bag["omzet"], bag["qty"]],
                             hovertemplate="<b>%{y}</b><br>Omzet Rp%{customdata[0]:,.0f}<br>"
                                           "%{customdata[1]:,.0f} terjual<extra></extra>")
         fig.update_layout(barmode="overlay")
         fig.update_yaxes(categoryorder="array", categoryarray=list(atas["produk"]))
         st.markdown("**15 produk dengan omzet terbesar**")
-        tampil(tata(fig, 470, None).update_xaxes(title="Omzet (juta Rp)"))
+        tampil(tata(fig, 470, None).update_xaxes(title="Omzet (juta Rp)").update_layout(margin_r=48))
 
         lambat = produk[(produk["kelas"] == "C") | (produk["hari_sejak_terjual"].fillna(999) >= 7)]
         st.markdown("**Produk lambat laku** (kelas C atau tidak terjual 7 hari terakhir)")
@@ -466,7 +493,7 @@ with tab[4]:
                         hovertemplate="Tebakan Rp%{customdata:,.0f}<extra></extra>")
         fig.add_scatter(x=list(depan.index) + list(depan.index[::-1]),
                         y=list(depan["atas"] / 1e6) + list(depan["bawah"][::-1] / 1e6), fill="toself", mode="lines",
-                        fillcolor="rgba(244,114,48,0.18)", line=dict(width=0), name="Rentang 80%", hoverinfo="skip")
+                        fillcolor="rgba(37,99,235,0.15)", line=dict(width=0), name="Rentang 80%", hoverinfo="skip")
         fig.add_scatter(x=depan.index, y=depan["prediksi"] / 1e6, mode="lines+markers", name="Prediksi 7 hari",
                         line=dict(color=WARNA_CABANG["alfiamart2"], width=2), marker=dict(size=8),
                         customdata=np.c_[depan["prediksi"], depan["bawah"], depan["atas"]],
@@ -539,7 +566,7 @@ with tab[5]:
                                                                                 data_kini.tanggal_akhir))
             qty = it[it["produk_id"] == sku_id].groupby("tanggal")["qty"].sum().reindex(rentang_h, fill_value=0)
             fig = go.Figure()
-            fig.add_bar(x=qty.index, y=qty, marker_color="#b6d5f8", name="Terjual per hari",
+            fig.add_bar(x=qty.index, y=qty, marker_color="#CBD5E1", name="Terjual per hari",
                         hovertemplate="%{x|%d %b}<br>%{y:,.0f} terjual<extra></extra>")
             fig.add_scatter(x=qty.index, y=qty.rolling(7, min_periods=1).mean(), mode="lines",
                             line=dict(color=WARNA_CABANG["alfiamart1"], width=2), name="Rata-rata 7 hari",
@@ -575,7 +602,7 @@ with tab[6]:
         tampil(tata(fig, 320, "Porsi nota (%)"))
     with kanan:
         mb = A.metode_bayar(data_kini)
-        warna_mb = {"tunai": "#257de0", "qris": "#f47230", "transfer": "#00b894"}
+        warna_mb = {"tunai": WARNA_SERI[0], "qris": WARNA_SERI[1], "transfer": WARNA_SERI[2]}
         nama_mb = {"tunai": "Tunai", "qris": "QRIS", "transfer": "Transfer"}
         if mb.empty:
             st.markdown("**Metode bayar**")
@@ -596,9 +623,10 @@ with tab[6]:
                 fig.add_scatter(x=mb.index, y=mb[m], mode="lines+markers+text", name=nama_mb.get(m, m),
                                 line=dict(color=warna_mb.get(m, NETRAL), width=2), marker=dict(size=8),
                                 text=[""] * (len(mb) - 1) + [A.persen(mb[m].iloc[-1], False)], textposition="middle right",
+                                cliponaxis=False,
                                 hovertemplate="%{x|%b %Y}: %{y:.1f}%<extra>" + m + "</extra>")
             fig.update_xaxes(tickformat="%b %Y", dtick="M1")
-            tampil(tata(fig, 320, "Porsi nota (%)"))
+            tampil(tata(fig, 320, "Porsi nota (%)").update_layout(margin_r=40))
 
 
 # ---------------------------------------------------------------- Saran
