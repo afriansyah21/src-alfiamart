@@ -34,6 +34,11 @@ FONT = "system-ui, -apple-system, Segoe UI, sans-serif"
 
 # ---------------------------------------------------------------- data
 
+@st.cache_data(show_spinner="Memuat data demo...")
+def muat_demo() -> A.DataToko:
+    return A.muat_demo()
+
+
 @st.cache_data(show_spinner="Memuat data simulasi...")
 def muat_dummy() -> A.DataToko:
     return A.muat_dummy()
@@ -94,10 +99,12 @@ def pertanyaan(teks: str) -> None:
 
 with st.sidebar:
     st.header("SRC Alfiamart")
-    pilihan_sumber = (["Data asli"] if A.file_asli() else []) + ["Data simulasi", "Upload file"]
-    sumber = st.radio("Sumber data", pilihan_sumber, horizontal=True,
-                      help="Data asli = laporan kasir hasil wrangling (data-science/data/clean). Data simulasi "
-                           "dibuat oleh data-science/data/dummy/buat_data_dummy.py.")
+    # Data asli hanya ada di laptop tim DS (diabaikan git), jadi di dasbor yang di-deploy bawaannya Data demo.
+    pilihan_sumber = (["Data asli"] if A.file_asli() else []) + ["Data demo", "Simulasi 6 bulan", "Upload file"]
+    sumber = st.radio("Sumber data", pilihan_sumber,
+                      help="Data demo = data simulasi yang sama dengan database demo aplikasi web "
+                           "(data-science/data/demo). Simulasi 6 bulan = data uji metode analisis, semua tab terisi "
+                           "(data-science/data/dummy). Data asli = laporan kasir hasil wrangling, hanya di laptop.")
     if sumber == "Upload file":
         unggahan = st.file_uploader(
             "File penjualan (boleh lebih dari satu)", type=["csv", "gz", "json"], accept_multiple_files=True,
@@ -112,7 +119,9 @@ with st.sidebar:
 
 if sumber == "Data asli":
     data_penuh = muat_asli()
-elif sumber == "Data simulasi":
+elif sumber == "Data demo":
+    data_penuh = muat_demo()
+elif sumber == "Simulasi 6 bulan":
     data_penuh = muat_dummy()
 else:
     if not unggahan:
@@ -161,13 +170,17 @@ data_kini = A.saring(data_penuh, cabang)                    # kondisi terbaru: S
 st.title("📊 Dasbor Penjualan SRC Alfiamart")
 st.caption(f"Sumber: {data_penuh.sumber} · Cabang: {', '.join(A.NAMA_CABANG[c] for c in cabang)} · "
            f"{A.tanggal_id(awal)} s.d. {A.tanggal_id(akhir)}")
-if data_penuh.simulasi:
+if sumber == "Data demo":
+    st.warning("**DATA DEMO (SIMULASI).** Data yang sama dengan data demo di aplikasi web, dibuat oleh program, "
+               "bukan penjualan asli SRC Alfiamart. Transaksi yang dibuat di aplikasi saat demo tidak ikut tampil "
+               "di sini.", icon="⚠️")
+elif data_penuh.simulasi:
     st.warning("**DATA SIMULASI.** Angka di dasbor ini dibuat oleh program untuk uji coba, bukan penjualan asli "
                "SRC Alfiamart. Pola yang terlihat (hari ramai, efek harga, stok) sengaja dimasukkan ke data. "
                "Pilih **Upload file** di panel kiri untuk memakai data asli.", icon="⚠️")
 elif sumber == "Data asli":
     st.info("**DATA ASLI** dari laporan program kasir. Laporan per nota tidak memuat rincian barang, jadi tab "
-            "**Produk** dan **Harga** baru terisi setelah ada export transaksi dari aplikasi. Pilih **Data simulasi** "
+            "**Produk** dan **Harga** baru terisi setelah ada export transaksi dari aplikasi. Pilih **Simulasi 6 bulan** "
             "untuk melihat contoh semua fitur.", icon="ℹ️")
 if data_penuh.peringatan:
     with st.expander(f"⚠️ {len(data_penuh.peringatan)} catatan tentang file"):
