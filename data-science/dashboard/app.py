@@ -22,7 +22,7 @@ import analitik as A  # noqa: E402
 # Logo tas merah milik aplikasi web; bila file-nya tidak ada (mis. folder frontend dipindah), dasbor tetap jalan.
 LOGO = Path(__file__).resolve().parents[2] / "frontend" / "public" / "merah.png"
 
-st.set_page_config(page_title="Dasbor Penjualan SRC Alfiamart", page_icon=str(LOGO) if LOGO.exists() else "📊",
+st.set_page_config(page_title="Dasbor Penjualan SRC Alfiamart", page_icon=str(LOGO) if LOGO.exists() else ":material/bar_chart:",
                    layout="wide")
 if LOGO.exists():
     st.logo(str(LOGO), size="large")
@@ -35,8 +35,16 @@ WARNA_CABANG = {"alfiamart1": WARNA_SERI[0], "alfiamart2": WARNA_SERI[1], A.TANP
 WARNA_KELAS = {"A": "#9B1C22", "B": "#D6212A", "C": "#EE8A8F"}   # satu hue (merah), gelap = paling penting
 WARNA_STATUS = {"Habis": "#dc3c3d", "Kritis": "#f18a59", "Menipis": "#fbb315", "Aman": "#0aac23",
                 "Berlebih": "#9c9c9c", "Tidak laku": "#9c9c9c"}
-IKON_STATUS = {"Habis": "⛔", "Kritis": "🔴", "Menipis": "🟡", "Aman": "🟢", "Berlebih": "📦", "Tidak laku": "💤"}
-IKON_PRIORITAS = {1: "🔴 Hari ini", 2: "🟡 Minggu ini", 3: "⚪ Pertimbangkan"}
+# Ikon 2D datar (Material Symbols bawaan Streamlit), bukan emoji; warnanya dari tema di .streamlit/config.toml.
+IKON_STATUS = {"Habis": ":red[:material/block:]", "Kritis": ":orange[:material/error:]",
+               "Menipis": ":yellow[:material/warning:]", "Aman": ":green[:material/check_circle:]",
+               "Berlebih": ":gray[:material/inventory_2:]", "Tidak laku": ":gray[:material/hourglass_empty:]"}
+IKON_PRIORITAS = {1: ":red[:material/today:] Hari ini", 2: ":yellow[:material/date_range:] Minggu ini",
+                  3: ":gray[:material/lightbulb:] Pertimbangkan"}
+# Tabel (st.dataframe) tidak bisa memuat ikon Material, jadi status di tabel = titik + label berwarna (warna teks
+# yang lebih gelap supaya terbaca di latar putih).
+WARNA_TEKS_STATUS = {"Habis": "#B51A22", "Kritis": "#C2410C", "Menipis": "#B45309", "Aman": "#047857",
+                     "Berlebih": "#475569", "Tidak laku": "#475569"}
 NETRAL = "#94A3B8"          # garis bantu dan batang pembanding (slate-400)
 TINTA = "#111827"           # --color-ink
 TINTA_2 = "#64748B"         # --color-slate, teks sekunder (sumbu, label)
@@ -160,7 +168,7 @@ else:
         data_penuh = muat_upload(tuple((f.name, f.getvalue()) for f in unggahan))
     except A.DataTidakValid as e:
         st.title("Dasbor Penjualan SRC Alfiamart")
-        st.error(f"❌ File tidak bisa dipakai. {e}")
+        st.error(f"File tidak bisa dipakai. {e}", icon=":material/error:")
         st.stop()
 
 with st.sidebar:
@@ -200,17 +208,17 @@ st.caption(f"Sumber: {data_penuh.sumber} · Cabang: {', '.join(A.NAMA_CABANG[c] 
 if sumber == "Data demo":
     st.warning("**DATA DEMO (SIMULASI).** Data yang sama dengan data demo di aplikasi web, dibuat oleh program, "
                "bukan penjualan asli SRC Alfiamart. Transaksi yang dibuat di aplikasi saat demo tidak ikut tampil "
-               "di sini.", icon="⚠️")
+               "di sini.", icon=":material/warning:")
 elif data_penuh.simulasi:
     st.warning("**DATA SIMULASI.** Angka di dasbor ini dibuat oleh program untuk uji coba, bukan penjualan asli "
                "SRC Alfiamart. Pola yang terlihat (hari ramai, efek harga, stok) sengaja dimasukkan ke data. "
-               "Pilih **Upload file** di panel kiri untuk memakai data asli.", icon="⚠️")
+               "Pilih **Upload file** di panel kiri untuk memakai data asli.", icon=":material/warning:")
 elif sumber == "Data asli":
     st.info("**DATA ASLI** dari laporan program kasir. Laporan per nota tidak memuat rincian barang, jadi tab "
             "**Produk** dan **Harga** baru terisi setelah ada export transaksi dari aplikasi. Pilih **Simulasi 6 bulan** "
-            "untuk melihat contoh semua fitur.", icon="ℹ️")
+            "untuk melihat contoh semua fitur.", icon=":material/info:")
 if data_penuh.peringatan:
-    with st.expander(f"⚠️ {len(data_penuh.peringatan)} catatan tentang file"):
+    with st.expander(f"{len(data_penuh.peringatan)} catatan tentang file", icon=":material/warning:"):
         for p in data_penuh.peringatan:
             st.write(f"- {p}")
 if data.nota.empty:
@@ -234,7 +242,7 @@ def tampil_stok_laporan(stok_lap: pd.DataFrame) -> None:
     if r["minus_pct"] > 5:
         st.warning(f"**{A.persen(r['minus_pct'], False)} produk stoknya minus.** Barang terjual tanpa barang masuk "
                    "tercatat, jadi angka stok di program kasir belum bisa dipakai untuk saran restock. Perlu stok "
-                   "opname dan pencatatan barang masuk.", icon="⚠️")
+                   "opname dan pencatatan barang masuk.", icon=":material/warning:")
 
     kiri, kanan = st.columns([3, 2])
     with kiri:
@@ -429,12 +437,14 @@ with tab[3]:
         if perlu.empty:
             st.success("Tidak ada produk yang stoknya kurang dari 7 hari.")
         else:
-            st.dataframe(pd.DataFrame({
-                "Status": perlu["status"].map(lambda s: f"{IKON_STATUS[s]} {s}"),
+            tabel = pd.DataFrame({
+                "Status": perlu["status"].map(lambda s: f"● {s}"),
                 "Produk": perlu["produk"], "Cabang": perlu["cabang"].map(A.NAMA_CABANG),
                 "Stok": perlu["stok"].astype(int), "Terjual/hari": perlu["terjual_per_hari"].round(1),
-                "Cukup (hari)": perlu["hari_tersisa"].round(1), "Saran pesan": perlu["saran_pesan"]}),
-                hide_index=True)
+                "Cukup (hari)": perlu["hari_tersisa"].round(1), "Saran pesan": perlu["saran_pesan"]})
+            st.dataframe(tabel.style.map(lambda v: f"color: {WARNA_TEKS_STATUS[v[2:]]}; font-weight: 600",
+                                         subset=["Status"]).format(precision=1, decimal=","),
+                         hide_index=True)
 
         pilih = cabang[0] if len(cabang) == 1 else st.segmented_control(
             "Grafik untuk cabang", cabang, default=cabang[0], format_func=A.NAMA_CABANG.get) or cabang[0]
@@ -546,8 +556,9 @@ with tab[5]:
             st.caption("Perubahan harga dibaca dari harga jual di transaksi. Efek dihitung dari porsi produk terhadap "
                        "produk lain, 28 hari sebelum vs sesudah, dan sudah dikoreksi hari dan tanggal gajian. "
                        "**Belum jelas** = rentang efeknya masih melewati 0, jadi bisa saja kebetulan.")
-            ikon = {"turun jelas": "📉 Turun jelas", "naik jelas": "📈 Naik jelas", "belum jelas": "➖ Belum jelas"}
-            st.dataframe(pd.DataFrame({
+            ikon = {"turun jelas": "↓ Turun jelas", "naik jelas": "↑ Naik jelas", "belum jelas": "– Belum jelas"}
+            warna_ikon = {"↓": "#B51A22", "↑": "#047857", "–": "#475569"}
+            tabel = pd.DataFrame({
                 "Tanggal": dampak["tanggal"].map(A.tanggal_id), "Produk": dampak["produk"],
                 "Harga": [f"{A.rupiah(a)} → {A.rupiah(b)}" for a, b in zip(dampak["harga_lama"], dampak["harga_baru"])],
                 "Perubahan harga": dampak["perubahan_harga_pct"].map(A.persen),
@@ -555,7 +566,9 @@ with tab[5]:
                                                   for a, b in zip(dampak["qty_sebelum"], dampak["qty_sesudah"])],
                 "Efek harga": dampak["efek_pct"].map(A.persen),
                 "Rentang 95%": [f"{A.persen(b)} s.d. {A.persen(a)}" for b, a in zip(dampak["bawah_pct"], dampak["atas_pct"])],
-                "Kesimpulan": dampak["kesimpulan"].map(ikon)}), hide_index=True)
+                "Kesimpulan": dampak["kesimpulan"].map(ikon)})
+            st.dataframe(tabel.style.map(lambda v: f"color: {warna_ikon.get(str(v)[:1], TINTA)}; font-weight: 600",
+                                         subset=["Kesimpulan"]), hide_index=True)
 
             label = [f"{r.produk} ({A.tanggal_id(r.tanggal)})" for r in dampak.itertuples()]
             i = st.selectbox("Lihat grafik", range(len(label)), format_func=lambda j: label[j])
