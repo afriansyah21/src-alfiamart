@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles, History, UserCog } from 'lucide-react';
+import { LayoutGrid, ShoppingCart, LogOut, BookOpen, ShieldCheck, Boxes, Sparkles, History, UserCog, ChartColumn } from 'lucide-react';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -9,7 +9,7 @@ export default function Layout() {
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const desktopNavClass = ({ isActive }) =>
-    `flex shrink-0 items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all ${
+    `flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
       isActive
         ? 'bg-white/20 text-white shadow-xs'
         : 'text-white/80 hover:text-white hover:bg-white/10'
@@ -49,6 +49,10 @@ export default function Layout() {
                 <NavLink to="/asisten" className={desktopNavClass}>
                   <Sparkles size={17} />
                   <span>Asisten AI</span>
+                </NavLink>
+                <NavLink to="/dasbor-analitik" className={desktopNavClass}>
+                  <ChartColumn size={17} />
+                  <span>Analitik</span>
                 </NavLink>
                 <NavLink to="/kasir" className={desktopNavClass}>
                   <ShoppingCart size={17} />
