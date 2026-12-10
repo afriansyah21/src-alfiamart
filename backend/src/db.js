@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { attachDatabasePool } from '@vercel/functions';
 import { config } from './config.js';
 
 // Harga disimpan sebagai INTEGER (rupiah), jadi tidak perlu parsing khusus.
@@ -6,6 +7,7 @@ export const pool = new pg.Pool({
   connectionString: config.databaseUrl,
   ssl: config.databaseSsl ? { rejectUnauthorized: false } : false,
 });
+attachDatabasePool(pool);
 
 const TRANSIENT_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03']);
 

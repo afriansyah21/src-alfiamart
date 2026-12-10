@@ -47,6 +47,18 @@ npm run build && npm run preview     # http://localhost:4173 (backend tetap di :
 Cara mencoba mode offline: buka `/kasir` sekali saat online, lalu di DevTools pilih Network → Offline dan muat ulang halaman.
 Catat transaksi, kembalikan ke Online, dan transaksi terkirim otomatis.
 
+### Deploy backend saja ke Vercel
+
+Buat project Vercel terpisah untuk backend dan pilih folder `backend` sebagai **Root Directory**. Vercel akan mendeteksi Express dari `src/app.js`; endpoint pemeriksaan kesehatan tersedia di `/api/v1/health`.
+
+Atur environment variables di Vercel, bukan di frontend:
+- `DATABASE_URL`: URL PostgreSQL yang dapat diakses dari internet. `localhost` hanya menunjuk ke mesin/function Vercel, bukan komputer lokal.
+- `DATABASE_SSL`: `true` jika diwajibkan oleh penyedia database.
+- `JWT_SECRET`, `AI_INTERNAL_KEY`, `AI_SERVICE_URL`, dan `SERVICE_API_KEY`.
+- `CORS_ORIGIN`: isi dengan origin frontend setelah frontend dideploy; dapat dikosongkan sementara jika belum ada frontend.
+
+Saat layanan AI dideploy, isi `BACKEND_URL` pada environment layanan AI dengan URL backend berakhiran `/api/v1`. Samakan `SERVICE_API_KEY` layanan AI dengan backend. `AI_INTERNAL_KEY` backend harus sama dengan `INTERNAL_API_KEY` layanan AI.
+
 Tes otomatis backend (15 skenario, butuh PostgreSQL; **menghapus isi tabel**, jadi pakai database uji):
 ```bash
 DATABASE_URL=postgres://... JWT_SECRET=x SERVICE_API_KEY=svc npm test
