@@ -48,11 +48,11 @@ export default function Login() {
       </header>
 
       {/* ── Main Container Login ── */}
-      <main className="flex flex-1 items-center justify-center p-4 py-10 sm:py-16">
+      <main className="flex flex-1 items-center justify-center p-3 py-8 sm:p-4 sm:py-16">
         <div className="w-full max-w-md space-y-6">
 
           {/* Kartu Form Login */}
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 sm:p-8 shadow-sm space-y-6">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-8 shadow-sm space-y-6">
             <div className="space-y-1.5 text-center sm:text-left">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857] border border-[#A7F3D0] mb-1">
                 <ShieldCheck size={14} />

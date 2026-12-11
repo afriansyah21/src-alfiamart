@@ -234,7 +234,45 @@ export default function Products() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 p-3 sm:hidden" aria-label="Daftar kartu produk">
+            {data.rows.map((p) => (
+              <article key={p.id} className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F1F5F9] text-xs font-bold text-[#475569]">
+                    {p.image_url ? <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" /> : p.sku.slice(0, 3)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-[#0F172A]">{p.name}</p>
+                    <p className="font-mono text-xs text-[#94A3B8]">SKU: {p.sku}</p>
+                    <p className="mt-1 text-xs text-[#64748B]">{p.category} · per {p.unit}</p>
+                  </div>
+                  <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${p.is_active ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
+                    {p.is_active ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#F8FAFC] p-3 text-center">
+                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 1</p><p className="font-mono font-bold text-sm">{p.stock_alfiamart1 ?? 0} {p.unit}</p></div>
+                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 2</p><p className="font-mono font-bold text-sm">{p.stock_alfiamart2 ?? 0} {p.unit}</p></div>
+                  <div><p className="text-[11px] text-[#64748B]">Total</p><p className="font-mono font-bold text-sm">{p.stock ?? 0} {p.unit}</p></div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-lg font-black text-[#D6212A]">{rupiah(p.price)}</p>
+                  <div className="flex gap-1">
+                    <button type="button" className="btn-icon h-10 w-10" title="Ubah Produk" onClick={() => setDialog({ type: 'form', product: p })}><Pencil size={16} /></button>
+                    <button type="button" className="btn-icon h-10 w-10" title="Riwayat Perubahan Harga" onClick={() => setDialog({ type: 'history', product: p })}><History size={16} /></button>
+                    {p.is_active ? (
+                      <button type="button" className="btn-icon h-10 w-10 text-[#B45309]" title="Nonaktifkan Produk" onClick={() => setDialog({ type: 'deactivate', product: p })}><PowerOff size={16} /></button>
+                    ) : (
+                      <button type="button" className="btn-icon h-10 w-10 text-[#047857]" title="Aktifkan Kembali" onClick={() => setActive(p, true)}><PowerIcon size={16} /></button>
+                    )}
+                    <button type="button" className="btn-icon h-10 w-10 text-[#DC2626]" title="Hapus Produk" onClick={() => setDialog({ type: 'delete', product: p })}><Trash2 size={16} /></button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-left text-sm" aria-busy={loading}>
               <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
                 <tr>
@@ -400,6 +438,7 @@ export default function Products() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
