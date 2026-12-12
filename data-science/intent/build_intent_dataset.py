@@ -408,7 +408,96 @@ TAMBAHAN_KATEGORI = {
         "Gimana cara bikin kue bolu?",
     ],
 }
-for _sumber in (TAMBAHAN_POLA, TAMBAHAN_KATEGORI):
+# Topik dokumen FAQ aplikasi (ai-service/knowledge/faq, permintaan Rafiq 12 Des 2026) supaya pertanyaan FAQ tidak
+# nyasar ke intent lain. Ditulis ulang dengan kata sendiri, BUKAN salinan judul FAQ, supaya judul FAQ tetap bisa
+# dipakai sebagai uji jujur. Pasangan di_luar_konteks memakai kata aplikasi (akun, password, login) untuk aplikasi
+# lain, supaya model tidak menganggap semua "cara ... akun/aplikasi" sebagai urusan aplikasi toko.
+TAMBAHAN_FAQ = {
+    "tanya_panduan": [
+        # minta dokumen FAQ / bantuan secara langsung
+        "Minta link FAQ dong",
+        "FAQ aplikasinya ada di mana?",
+        "Kirimin dokumen panduan aplikasi",
+        "Ada buku panduan cara pakai aplikasi nggak?",
+        "Aku bingung pakai aplikasinya, ada bantuan?",
+        "Tutorial pakai aplikasi toko ada nggak?",
+        "Help, aku nggak ngerti cara pakai aplikasinya",
+        "Buka halaman bantuan aplikasi",
+        "Petunjuk pemakaian aplikasi kasir mana?",
+        "Ada FAQ buat kasir baru nggak?",
+        # akun dan login
+        "Login ke aplikasi pakai akun apa?",
+        "Kok aku keluar sendiri dari aplikasi, harus login ulang?",
+        "Username akun owner bisa diganti nggak?",
+        "Akun kasir bisa buka menu apa aja?",
+        "Lupa kata sandi akun aplikasi, gimana?",
+        "Dasbor analitik di aplikasi isinya apa?",
+        # produk dan harga
+        "Nulis harga di aplikasi boleh pakai titik nggak?",
+        "Harga produk boleh pakai koma atau desimal?",
+        "Produk yang dinonaktifkan masih bisa diaktifin lagi?",
+        "Mending produk dihapus atau dinonaktifkan aja?",
+        "Produk hilang dari kasir padahal belum dihapus, kenapa?",
+        "Langkah ubah harga di halaman produk gimana?",
+        # riwayat dan pembatalan harga di aplikasi
+        "Perubahan harga yang lama bisa dibatalin nggak?",
+        "Kenapa cuma perubahan terakhir yang bisa di-undo?",
+        "Tombol batalkan di riwayat harga kok nggak bisa diklik?",
+        "Muncul tulisan sudah dibatalkan di riwayat harga, maksudnya apa?",
+        # impor CSV
+        "Impor produk dari CSV, SKU yang sama bakal ditimpa?",
+        "Header CSV impor produk harus apa aja?",
+        "File xlsx bisa langsung diimpor?",
+        "Contoh file CSV buat impor ada nggak?",
+        # kasir
+        "Cara input penjualan di halaman kasir gimana?",
+        "Pas buka kasir pakai akun owner kok disuruh pilih cabang?",
+        "Di kasir muncul peringatan stok kurang, maksudnya apa?",
+        "Harga di kasir masih harga lama, gimana biar update?",
+        "Struk transaksi bisa dicetak dari aplikasi?",
+        # mode offline
+        "Pas sinyal hilang kasir masih jalan nggak?",
+        "Transaksi berstatus menunggu kirim itu kenapa?",
+        "Tombol buang di transaksi offline buat apa?",
+        "Kalau lagi offline, fitur apa yang nggak bisa dipakai?",
+        "Data penjualan waktu internet putus nanti terkirim otomatis?",
+        # riwayat transaksi
+        "Menu riwayat transaksi ada di mana?",
+        "Transaksi yang salah input bisa dibatalin lewat aplikasi?",
+        "Kok transaksi yang udah tersimpan nggak bisa diedit?",
+        # katalog dan stok
+        "Katalog pelanggan itu buat apa?",
+        "Cara atur produk yang tampil di katalog gimana?",
+        "Halaman buat lihat stok semua cabang di mana?",
+        # asisten AI dan cara bertanya ke bot
+        "Contoh pertanyaan yang bisa aku kirim ke asisten apa?",
+        "Bot bisa langsung ganti harga atau harus konfirmasi dulu?",
+        "Kok asistennya malah balik nanya?",
+        "Tulisan sumber di bawah jawaban bot artinya apa?",
+        "Jawaban cadangan itu maksudnya apa?",
+        "Biar bot ngerti, nulis pertanyaannya gimana?",
+        "Bot bisa nyambung sama pertanyaan sebelumnya nggak?",
+        "Nama produk harus ditulis lengkap ke bot?",
+        "Format perintah ganti harga lewat chat kayak apa?",
+        "Kalau mau batalin harga lewat bot, ngetiknya gimana?",
+        "Cara nyebut cabang dan tanggal ke bot gimana?",
+        "Apa aja yang nggak bisa dikerjain asisten?",
+        "Muncul pesan error waktu simpan produk, kenapa?",
+    ],
+    "di_luar_konteks": [
+        "Cara bikin akun Gmail baru gimana?",
+        "Lupa password Instagram, cara balikinnya?",
+        "Gimana cara download aplikasi TikTok?",
+        "Login Facebook gagal terus, kenapa ya?",
+        "Cara update WhatsApp ke versi terbaru",
+        "Aplikasi ojek online mana yang paling murah?",
+        "Cara pakai Canva buat bikin poster",
+        "Tutorial edit video di CapCut dong",
+        "Cara ganti password wifi rumah",
+        "Cara daftar akun e-wallet gimana?",
+    ],
+}
+for _sumber in (TAMBAHAN_POLA, TAMBAHAN_KATEGORI, TAMBAHAN_FAQ):
     for _intent, _tambahan in _sumber.items():
         TEMPLATES[_intent] = TEMPLATES[_intent] + _tambahan
 
@@ -559,7 +648,8 @@ SINONIM = {
     "sekarang": ["saat ini"], "nggak": ["tidak", "enggak"], "aja": ["saja"],
     "bikin": ["buat"], "nambah": ["menambah", "tambah"], "hapus": ["delete"],
     "saran": ["masukan"], "prediksi": ["perkiraan", "proyeksi"], "perkiraan": ["prediksi"],
-    "untung": ["laba", "keuntungan"],
+    "untung": ["laba", "keuntungan"], "aplikasi": ["app", "apk"], "panduan": ["tutorial", "petunjuk"],
+    "bantuan": ["help"],
 }
 
 
