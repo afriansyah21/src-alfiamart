@@ -9,6 +9,8 @@ yang sengaja dibuat menipis diambil langsung dari script itu, jadi SKU dijamin s
   mengambil /export/transactions per halaman 5.000 baris dengan anggaran total 5 detik.
 - Perubahan harga digeser ke 7 hari terakhir sebelum demo. Perubahan yang sama dimasukkan lewat dasbor aplikasi,
   supaya kartu perubahan harga terisi dan harga katalog cocok dengan transaksi terbaru.
+- Nama dan satuan produk mengikuti laporan stok asli toko (NAMA_ASLI di bawah, permintaan Septian 12 Des 2026).
+  SKU, kategori, harga, dan pola penjualan tetap dari data analisis, jadi semua angka sama dengan sebelumnya.
 
 Data analisis di ../dummy/ tidak berubah: hasil script ini ditulis ke folder ini sendiri.
 
@@ -51,11 +53,50 @@ PERUBAHAN_HARGA_MUNDUR = [
 ]
 
 
+# Nama dan satuan produk persis seperti di laporan stok asli toko (cetakan 9 Des 2026), dipilih yang ukurannya cocok
+# dengan produk simulasi. Yang diambil hanya nama dan satuan: harga beli, stok, dan angka penjualan asli tidak dipakai
+# (data asli tetap di laptop, lihat data-science/.gitignore). Kategori tetap buatan sendiri karena kolom kategori di
+# laporan asli isinya sama semua ("ACS"). Harga jual tetap harga simulasi, karena laporan asli tidak memuat harga jual.
+NAMA_ASLI = {
+    "BRS-5KG": ("BERAS SANIA 5KG", "PCS"),
+    "MNY-1L": ("MINYAK GORENG MITRA 1L", "PCS"),
+    "GLA-1KG": ("GULA PASIR KUNING", "PCS"),
+    "TLR-1KG": ("TELOR", "PCS"),
+    "MIE-GRG": ("Indomie Goreng", "PCS"),
+    "KPI-SCT": ("Indocafe Coffeemix", "PCS"),
+    "TEH-BTL": ("Teh Botol Sosro Original 350ml", "PCS"),
+    "SBN-BTG": ("LIFEBUOY LEMON FRESH 110GR", "PCS"),
+    "RKK-A": ("Magnum Filter Black 12", "PCS"),
+    "RKK-B": ("Sampoerna Mild 16", "PCS"),
+    "SGR-250": ("Bendera Coklat KLG", "PCS"),
+    "SBN-CAIR": ("MAMA LEMON 920 ML", "PCS"),
+    "MIE-KUA": ("INDOMIE SOTO MIE 70G", "PCS"),
+    "AIR-600": ("LE MINERALE 600ML", "PCS"),
+    "SHP-SCT": ("clear mentol 9 ml", "PCS"),
+    "MNY-2L": ("SUNCO MINYAK GORENG 2L", "PCS"),
+    "GAS-3KG": ("GAS MELON 3 KG", "PCS"),
+    "GLN-19L": ("PURELIFE GALON 15L", "PCS"),
+    "DTG-BBK": ("DAIA LEMON 190GR", "PCS"),
+    "PST-GG": ("PEPSODENT WHITE 115GR", "PCS"),
+    "SSU-400": ("SGM Ananda 0-6bln 400gr", "PCS"),
+    "TPG-1KG": ("segitigabiru terigu 1kg", "PCS"),
+    "GRM-250": ("GARAM REFINA 250 GR", "PCS"),
+    "KCP-BTL": ("KECAP BANGO 210ML PCH", "PCS"),
+    "SAS-BTL": ("INDOFOOD SAMBAL PEDAS 140 ML", "PCS"),
+    "ROT-TWR": ("ROTI BURGER 6s", "PCS"),
+    "MRG-200": ("BLUE BAND SERBAGUNA 200GR", "PCS"),
+    "BSK-PCS": ("Crispy Crackers 225g", "PCS"),
+}
+
+
 def pasang_parameter(mulai: date, selesai: date) -> list[tuple]:
     """Mengganti parameter modul data analisis untuk run ini saja (tidak mengubah file-nya).
 
     Fungsi simulasi, stok_akhir, dan tulis di buat_data_dummy.py membaca variabel modul itu saat dipanggil.
     """
+    assert set(NAMA_ASLI) == {p[0] for p in G.PRODUK}, "NAMA_ASLI harus memuat tepat semua SKU di daftar produk"
+    # (sku, nama, kategori, satuan, harga awal, bobot, qty tambahan): hanya nama dan satuan yang diganti
+    G.PRODUK = [(p[0], NAMA_ASLI[p[0]][0], p[2], NAMA_ASLI[p[0]][1], *p[4:]) for p in G.PRODUK]
     sku_ada = {p[0] for p in G.PRODUK}
     perubahan = [(selesai + timedelta(days=h), s, baru, e) for h, s, baru, e in PERUBAHAN_HARGA_MUNDUR]
     assert all(s in sku_ada for _, s, _, _ in perubahan), "SKU perubahan harga tidak ada di daftar produk"
@@ -98,8 +139,9 @@ def main() -> None:
         print(f"  {bulan}: {n:,}{tanda}")
     print("Perubahan harga (masukkan juga lewat dasbor aplikasi):")
     harga = {p[0]: p[4] for p in G.PRODUK}
+    nama = {p[0]: p[1] for p in G.PRODUK}
     for tgl, s, baru, _ in perubahan:
-        print(f"  berlaku {tgl}  {s:<8} Rp{harga[s]:,} -> Rp{baru:,}")
+        print(f"  berlaku {tgl}  {s:<8} {nama[s]:<24} Rp{harga[s]:,} -> Rp{baru:,}")
         harga[s] = baru
 
 
