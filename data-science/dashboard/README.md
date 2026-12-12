@@ -113,18 +113,20 @@ Fork hanya diisi dari laptop ini, jadi menimpanya aman. Jangan pakai cara ini un
 
 ## Integrasi ke web app (iframe)
 
-Untuk FS: tambahkan halaman dasbor di web app dengan iframe. Parameter `?embed=true` menyembunyikan menu
-Streamlit.
+Dasbor online: https://src-alfiamart-dasbor.streamlit.app
 
-```jsx
-<iframe
-  src="https://NAMA-APP.streamlit.app/?embed=true"
-  title="Dasbor penjualan SRC Alfiamart"
-  style={{ width: "100%", height: "85vh", border: 0 }}
-/>
-```
+Sudah terpasang di web app: menu **Analitik** (khusus owner) membuka `/dasbor-analitik`, kodenya di
+[`frontend/src/pages/DasborAnalitik.jsx`](../../frontend/src/pages/DasborAnalitik.jsx). Halaman itu:
 
-Ganti `NAMA-APP` dengan alamat setelah deploy.
+- memuat dasbor lewat iframe ke `https://src-alfiamart-dasbor.streamlit.app/?embed=true`. Parameter `?embed=true`
+  menyembunyikan menu Streamlit;
+- memberi iframe atribut `sandbox` yang tidak mengizinkan tab baru, supaya link "Fullscreen" tidak membawa owner ke
+  halaman profil Streamlit;
+- punya tombol **Bangunkan dasbor** saat app tidur. Tombol bangun bawaan Streamlit tidak jalan di dalam iframe, jadi
+  halaman membuka jendela kecil untuk membangunkannya, lalu menutupnya sendiri begitu dasbor menyala.
+
+Kalau alamat dasbor pindah, isi `VITE_DASBOR_URL` di `frontend/.env` (contoh di `frontend/.env.example`), tanpa
+mengubah kode.
 
 ## Hasil uji
 
