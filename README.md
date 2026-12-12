@@ -31,6 +31,23 @@ Akun contoh dari seed, semua dengan kata sandi `password123` (hanya untuk pengem
 | `alfiamartsatu` | adipala_kasir1 |
 | `alfiamartdua` | cilacap_kasir2 |
 
+## Deploy backend API ke Vercel
+
+Backend memakai entrypoint Serverless Function di `backend/src/vercel.js`; `backend/vercel.json` meneruskan semua path ke Express. Buat project Vercel dengan **Root Directory** `backend` dan **Node.js 22.x**. Endpoint pengecekan setelah deploy adalah `https://<domain-vercel>/api/v1/health`.
+
+Isi environment variables backend di Vercel, bukan di repo:
+
+| Variable | Isi |
+|---|---|
+| `DATABASE_URL` | Connection string PostgreSQL publik; gunakan URL pooled Neon untuk trafik aplikasi, bukan `localhost` |
+| `DATABASE_SSL` | `true` untuk koneksi Neon |
+| `JWT_SECRET` | Rahasia acak yang kuat |
+| `AI_SERVICE_URL` | URL publik AI service; wajib berupa URL absolut |
+| `AI_INTERNAL_KEY` | Nilai yang sama dengan `INTERNAL_API_KEY` pada AI service |
+| `SERVICE_API_KEY` | Kunci yang sama dengan `SERVICE_API_KEY` pada AI service |
+
+Setelah backend aktif, pada environment AI service set `BACKEND_URL` ke `https://<domain-vercel>/api/v1` dan `SERVICE_API_KEY` ke nilai yang sama dengan backend. Terapkan `db/schema.sql` pada database deployment sebelum memakai endpoint data; jangan gunakan database `localhost` dari Vercel. Untuk mengaktifkan chat, AI service juga harus tersedia di `AI_SERVICE_URL`.
+
 ### Front-end
 ```bash
 cd frontend

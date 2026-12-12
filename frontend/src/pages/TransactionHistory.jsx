@@ -323,7 +323,42 @@ export default function TransactionHistory() {
         ) : data.rows.length === 0 ? (
           <p className="p-8 text-center text-sm text-[#64748B]">Belum ada transaksi pada filter ini.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 p-3 sm:hidden" aria-label="Daftar kartu riwayat transaksi">
+            {data.rows.map((transaction) => (
+              <article key={transaction.id} className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-[#0F172A]">{dateTime(transaction.occurred_at)}</p>
+                    <p className="mt-1 text-xs text-[#64748B]">{BRANCH_NAMES[transaction.branch] || transaction.branch}</p>
+                  </div>
+                  {transaction.cancelled_at ? (
+                    <span className="rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-semibold text-[#B91C1C]">Dibatalkan</span>
+                  ) : (
+                    <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857]">Selesai</span>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-[#F8FAFC] p-3">
+                  <div>
+                    <p className="text-[11px] text-[#64748B]">Kasir</p>
+                    <p className="text-sm font-semibold text-[#334155]">{transaction.cashier_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#64748B]">Pembayaran</p>
+                    <p className="text-sm font-semibold capitalize text-[#334155]">{transaction.payment_method}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-lg font-black text-[#D6212A]">{rupiah(transaction.total)}</p>
+                  <button type="button" className="btn btn-secondary btn-sm min-h-10" onClick={() => openDetails(transaction)}>
+                    <Eye size={14} />
+                    Detail
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-[#F8FAFC] text-xs uppercase tracking-wide text-[#64748B]">
                 <tr>
@@ -362,6 +397,7 @@ export default function TransactionHistory() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
