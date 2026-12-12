@@ -63,6 +63,32 @@ Hal yang perlu diperhatikan:
   perlu tanggal yang persis, muat `riwayat_harga.csv`: harga baru berlaku sejak toko buka, dan tercatat diubah owner
   pukul 21.30 malam sebelumnya.
 
+## Memuat ke database
+
+`muat_ke_database.mjs` memuat data demo ke database yang tertulis di `backend/.env`. Hanya butuh Node dan `npm install`
+di folder `backend` (tidak butuh Python). Jalankan dari folder `backend`:
+
+```powershell
+node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --cek     # lihat rencana, database tidak disentuh
+node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs           # muat
+node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --batal   # kembalikan ke kondisi sebelum dimuat
+```
+
+- **Pertama kali:** 10 produk seed diganti nama, satuan, kategori, dan stoknya sesuai `produk.csv`, 18 produk lain
+  ditambahkan, lalu transaksi dan perubahan harga **sampai jam sekarang** dimuat. Data "masa depan" tidak pernah dimuat.
+  Harga produk mengikuti perubahan harga yang sudah lewat, dengan tanggal persis dari `riwayat_harga.csv`.
+- **Dijalankan lagi:** hanya menambah transaksi dan perubahan harga yang belum ada sampai jam sekarang. Jalankan sekali
+  sehari (atau sebelum demo) supaya "hari ini" tidak kosong.
+- `--tanpa-perubahan-harga`: perubahan harga tidak dimuat, misalnya bila mau dimasukkan manual lewat dasbor saat demo
+  (lihat [Perubahan harga](#perubahan-harga)).
+- Semua dalam satu transaksi database: kalau gagal, tidak ada yang tersimpan. Sebelum pemuatan pertama, isi produk dan
+  riwayat harga disimpan di `cadangan_db/` (tidak di-commit) untuk `--batal`. `--batal` di laptop lain butuh cadangan
+  dari laptop itu.
+- Butuh akun owner dan akun kasir untuk kedua cabang (`npm run db:seed`). Transaksi dicatat atas nama kasir pertama
+  tiap cabang.
+- **Cek dulu `DATABASE_URL` di `backend/.env`.** Skrip ini mengubah produk dan menambah ribuan transaksi, jadi jalankan
+  hanya di database pribadi atau database khusus demo, bukan database yang sedang dipakai orang lain.
+
 ## Hari demo
 
 Data berhenti di 21 Desember. Pada hari demo, "hari ini" hanya berisi transaksi yang dibuat saat demo. "Minggu ini" berisi
