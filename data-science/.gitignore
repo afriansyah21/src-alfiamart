@@ -17,3 +17,6 @@ data/clean/*
 
 # Notebook analisis data asli (berisi angka penjualan dan stok toko)
 analisis/*_asli.ipynb
+
+# Cadangan database dari data/demo/muat_ke_database.mjs (isi database lokal, tidak perlu di-commit)
+data/demo/cadangan_db/
