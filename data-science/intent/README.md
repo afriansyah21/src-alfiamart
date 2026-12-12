@@ -18,13 +18,13 @@ Pengguna chatbot: **owner saja**. Ada 6 intent dengan 260 kalimat per intent, ja
 
 | Intent | Train | Test | Total | Grup train/test |
 |---|---:|---:|---:|---|
-| `tanya_produk` | 205 | 55 | 260 | 34 / 9 |
-| `ubah_harga` | 205 | 55 | 260 | 30 / 8 |
-| `cek_penjualan` | 205 | 55 | 260 | 34 / 9 |
-| `analisis_bisnis` | 203 | 57 | 260 | 38 / 10 |
-| `tanya_panduan` | 214 | 46 | 260 | 42 / 10 |
-| `di_luar_konteks` | 208 | 52 | 260 | 51 / 13 |
-| **Total** | **1.240** | **320** | **1.560** | |
+| `tanya_produk` | 206 | 54 | 260 | 34 / 9 |
+| `ubah_harga` | 204 | 56 | 260 | 30 / 8 |
+| `cek_penjualan` | 206 | 54 | 260 | 34 / 9 |
+| `analisis_bisnis` | 213 | 47 | 260 | 38 / 10 |
+| `tanya_panduan` | 203 | 57 | 260 | 89 / 22 |
+| `di_luar_konteks` | 210 | 50 | 260 | 59 / 15 |
+| **Total** | **1.242** | **318** | **1.560** | |
 
 ## Intent dan rutenya
 
@@ -92,8 +92,10 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
 
 ## Cara dataset dibuat
 
-1. Kalimat dasar ditulis manual per intent, total 288 pola (38–64 per intent). Sebagian pola (`TAMBAHAN_POLA` dan `TAMBAHAN_KATEGORI` di
+1. Kalimat dasar ditulis manual per intent, total 357 pola (38–111 per intent). Sebagian pola (`TAMBAHAN_POLA` dan `TAMBAHAN_KATEGORI` di
    generator) sengaja ditambahkan untuk membedakan pasangan intent yang sering tertukar menurut hasil evaluasi.
+   `TAMBAHAN_FAQ` menambah pola `tanya_panduan` untuk semua topik dokumen FAQ aplikasi, ditambah pertanyaan
+   `di_luar_konteks` yang memakai kata aplikasi untuk aplikasi lain (lihat [Pembaruan topik FAQ](#pembaruan-topik-faq-12-des-2026)).
 2. Slot `{produk}`, `{harga}`, `{periode}`, dan `{cabang}` diisi secara acak, sehingga entitas otomatis terlabeli.
    Harga baru dibuat dari harga dasar produk ±500–3.000.
 3. Variasi gaya chat dibuat dengan augmentasi ringan: huruf kecil, singkatan ("brp", "hrg", "yg", "gmn"),
@@ -104,6 +106,33 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
 6. **Augmentasi tahap 2:** setiap pola diberi variasi tambahan sampai jumlah per intent menjadi 2 kali lipat.
    Selain teknik di langkah 3, ditambahkan penggantian sinonim yang tidak mengubah intent ("kenapa" → "mengapa",
    "laku" → "laris", "omzet" → "pendapatan", "ubah" → "ganti"). Variasi baru mengikuti split pola asalnya.
+
+### Pembaruan topik FAQ (12 Des 2026)
+
+Permintaan tim AE: pertanyaan tentang cara memakai aplikasi harus masuk `tanya_panduan`, supaya bot membalas dengan
+link dokumen FAQ dan tidak nyasar ke intent lain. Yang ditambahkan di `TAMBAHAN_FAQ`:
+
+- 59 pola `tanya_panduan` yang mencakup semua topik di `ai-service/knowledge/faq` (akun, produk dan harga, riwayat harga,
+  impor CSV, kasir, mode offline, riwayat transaksi, katalog, Asisten AI, cara bertanya), plus permintaan langsung
+  seperti "minta link FAQ" atau "ada tutorial?". Pola ditulis ulang dengan kata sendiri, bukan salinan judul FAQ.
+- 10 pola `di_luar_konteks` yang memakai kata aplikasi untuk aplikasi lain ("lupa password Instagram",
+  "cara download aplikasi TikTok"). Model lama menjawab 4 dari 10 kalimat ini dengan link FAQ.
+
+Hasil dengan model seperti di ai-service (TF-IDF + LR, `C=10`, huruf 2–4, ambang 0,6, pengaman topik), rata-rata
+4 seed dataset:
+
+| | Sebelum | Sesudah |
+|---|---:|---:|
+| 45 judul pertanyaan di dokumen FAQ yang dibalas link FAQ | 28,2 | 37,8 |
+| Judul FAQ yang nyasar ke intent lain atau ditolak pengaman topik | 3,2 | 0,5 |
+| Judul FAQ yang dibalas pertanyaan klarifikasi | 13,5 | 6,8 |
+| F1 `tanya_panduan` (CV per `group_id`) | 0,857 | 0,891 |
+| Macro-F1 semua intent (CV per `group_id`) | 0,824 | 0,825 |
+| Akurasi challenge set | 90,0% | 88,3% |
+
+Judul FAQ dan 15 pertanyaan di `ai-service/training/uji_luar_konteks.py` tidak ada di dataset, jadi bisa dipakai
+sebagai uji. Akurasi challenge set turun sekitar satu kalimat dari 60. Notebook evaluasi masih memakai dataset
+sebelum pembaruan ini.
 
 ## Pencegahan kebocoran data
 
