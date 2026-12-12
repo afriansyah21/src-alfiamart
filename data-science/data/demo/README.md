@@ -3,8 +3,18 @@
 > ⚠️ **Bukan penjualan asli.** Data ini dibuat program untuk demo kartu ringkasan dan chat penjualan.
 
 Versi kecil dari [data simulasi analisis](../dummy/README.md), dibuat oleh [`buat_data_demo.py`](buat_data_demo.py).
-Produk, SKU, `id` produk, harga awal, kasir, dan pola penjualannya sama dengan data analisis. Data analisis di
+SKU, `id` produk, kategori, harga awal, kasir, dan pola penjualannya sama dengan data analisis. Data analisis di
 `../dummy/` tidak ikut berubah.
+
+**Nama dan satuan produk mengikuti laporan stok asli toko** (permintaan Septian, 12 Des 2026), misalnya
+`MINYAK GORENG MITRA 1L` dan `Sampoerna Mild 16`, dengan satuan `PCS` seperti di laporan asli. Yang diambil dari data
+asli hanya nama dan satuan. Harga jual, stok, dan jumlah terjual tetap simulasi, karena laporan asli tidak memuat
+harga jual dan data asli toko tidak disimpan di repo. Kategori tetap buatan sendiri, karena kolom kategori di laporan
+asli isinya sama semua.
+
+Saat demo chat, sebut produk seperti namanya di aplikasi, misalnya "harga indomie goreng" atau "stok sampoerna mild".
+Nama asli memakai merek dan singkatan (`MG`, `KLG`, `PCH`), jadi kata umum seperti "kopi sachet" belum tentu cocok
+dengan produk mana pun.
 
 | | Data analisis (`../dummy/`) | Data demo (folder ini) |
 |---|---|---|
@@ -26,7 +36,9 @@ Nama dan formatnya sama dengan `../dummy/`, jadi loader yang sama bisa dipakai:
 | `riwayat_harga.csv` | `GET /export/price-history` | 28 baris impor awal + 7 perubahan manual |
 
 `cashier_id`, `product_id`, dan `changed_by` adalah UUID buatan. Saat dimuat ke database, cocokkan produk lewat `sku`
-dan kasir lewat nama atau cabang.
+dan kasir lewat nama atau cabang. Database yang diisi `backend/scripts/seed.js` masih memakai nama lama (misalnya
+"Beras 5 kg"), jadi saat memuat data demo, perbarui juga `name` dan `unit` produk dari `produk.csv` (cocokkan lewat
+`sku`). Tanpa itu, nama di katalog berbeda dengan nama di transaksi demo.
 
 ## Perubahan harga
 
@@ -34,13 +46,13 @@ Masukkan perubahan berikut lewat dasbor aplikasi **dengan urutan yang sama**. Te
 
 | Berlaku sejak | SKU | Produk | Harga lama | Harga baru |
 |---|---|---|---|---|
-| 14 Des 2026 | `MNY-1L` | Minyak goreng 1 L | 18.000 | 19.000 |
-| 16 Des 2026 | `TLR-1KG` | Telur ayam 1 kg | 29.000 | 31.000 |
-| 17 Des 2026 | `GLA-1KG` | Gula pasir 1 kg | 17.500 | 18.000 |
-| 18 Des 2026 | `RKK-A` | Rokok contoh A (12 batang) | 24.000 | 25.000 |
-| 19 Des 2026 | `BRS-5KG` | Beras 5 kg | 68.000 | 70.000 |
-| 20 Des 2026 | `TLR-1KG` | Telur ayam 1 kg | 31.000 | 30.000 |
-| 21 Des 2026 | `KPI-SCT` | Kopi sachet | 2.000 | 2.500 |
+| 14 Des 2026 | `MNY-1L` | MINYAK GORENG MITRA 1L | 18.000 | 19.000 |
+| 16 Des 2026 | `TLR-1KG` | TELOR | 29.000 | 31.000 |
+| 17 Des 2026 | `GLA-1KG` | GULA PASIR KUNING | 17.500 | 18.000 |
+| 18 Des 2026 | `RKK-A` | Magnum Filter Black 12 | 24.000 | 25.000 |
+| 19 Des 2026 | `BRS-5KG` | BERAS SANIA 5KG | 68.000 | 70.000 |
+| 20 Des 2026 | `TLR-1KG` | TELOR | 31.000 | 30.000 |
+| 21 Des 2026 | `KPI-SCT` | Indocafe Coffeemix | 2.000 | 2.500 |
 
 Hal yang perlu diperhatikan:
 
