@@ -23,3 +23,6 @@ joblib==1.6.0
 # Klien HTTP untuk mengambil data dari Express (app/data_client.py). Dibekukan untuk demo, lihat catatan di atas.
 httpx==0.28.1
 
+# Vector database untuk RAG FAQ (app/rag.py, AE-4). Opsional saat runtime: bila tidak terpasang, pencarian memakai
+# perhitungan numpy yang setara, jadi layanan tetap jalan.
+faiss-cpu==1.12.0
