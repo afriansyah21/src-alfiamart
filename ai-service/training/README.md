@@ -20,7 +20,7 @@ Jadi tugas saya di bagian ini ada dua:
 | `ubah_harga` | "ganti harga gula jd 18rb" | Usulan harga, owner menyimpan lewat pratinjau |
 | `cek_penjualan` | "omzet hari ini brp?" | Data penjualan dari back-end |
 | `analisis_bisnis` | "kenapa omzet minggu ini turun?" | LLM + hasil analisis DS |
-| `tanya_panduan` | "gimana cara impor CSV?" | Link dokumen FAQ |
+| `tanya_panduan` | "gimana cara impor CSV?" | Jawaban dari FAQ (RAG), atau link dokumen FAQ |
 | `di_luar_konteks` | "bikinin pantun" | Ditolak dengan sopan |
 
 **Perubahan dari project plan:** project plan menyebut 4 intent termasuk `keluhan`. Karena chatbot hanya dipakai owner,
@@ -41,7 +41,10 @@ saya dan Fadhillah menghapus `keluhan`, lalu menggantinya dengan `analisis_bisni
 | `app/domain_guard.py` | Pengaman topik sesudah model intent (lihat bagian *Uji pertanyaan di luar konteks*) |
 | `training/uji_luar_konteks.py` | Uji 15 pertanyaan di luar konteks, hasil ke `training/hasil_luar_konteks.md` |
 | `training/evaluasi_pengaman.py` | Mengukur kalimat urusan toko yang ikut tertolak pengaman topik |
-| `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py` | Tes otomatis untuk bagian di atas |
+| `app/rag.py` | RAG FAQ untuk `tanya_panduan` (lihat bagian *RAG untuk panduan aplikasi*) |
+| `knowledge/faq/*.md`, `knowledge/faq_index.npz` | Isi FAQ dan index vektornya |
+| `training/bangun_index_faq.py`, `training/uji_rag.py` | Membuat index FAQ, dan menguji RAG, hasil ke `training/hasil_rag.md` |
+| `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py`, `tests/test_rag.py` | Tes otomatis untuk bagian di atas |
 
 ## Cara kerja singkat
 
@@ -58,11 +61,12 @@ confidence < 0,6 ? ──► ya  : bot bertanya balik ("Maaf, saya belum yakin m
 pengaman topik    ──► pesan tidak memuat kata khas intentnya: ditolak sebagai di_luar_konteks
    │
    └─► lolos: jawaban sesuai intent (app/chat_flow.py)
+                 └─ tanya_panduan: RAG FAQ bila RAG_ENABLED=true, selain itu link dokumen FAQ
 ```
 
-`extract_entities()` dipakai di `app/chat_flow.py` untuk mengambil harga baru (`ubah_harga`) dan cabang (`tanya_produk`).
-Nama produk dicocokkan dengan data asli lewat `app/product_match.py` (lihat README layanan AI, bagian
-*Jawaban chat per intent*).
+`extract_entities()` dipakai di `app/chat_flow.py` untuk mengambil harga baru (`ubah_harga`) dan cabang (`tanya_produk`),
+dan di `app/jawab_penjualan.py` (Septian) untuk periode dan cabang. Nama produk dicocokkan dengan data asli lewat
+`app/product_match.py` (lihat README layanan AI, bagian *Jawaban chat per intent*).
 
 ## Preprocessing
 
@@ -81,13 +85,17 @@ saya lakukan dengan cross-validation per pola, hanya pada data train.
 
 ## Sumber data dan library
 
-- Dataset: `data-science/intent/intent_dataset.csv`, 1.560 kalimat **sintetis**, 260 per intent (seimbang).
+- Dataset: `data-science/intent/intent_dataset.csv`, 1.560 kalimat **sintetis**, 260 per intent (seimbang). Versi
+  12 Des 2026 menambah 59 pola `tanya_panduan` untuk semua topik FAQ dan 10 pola `di_luar_konteks` yang memakai kata
+  aplikasi untuk aplikasi lain (lihat bagian *Pelatihan ulang dengan dataset 12 Des*).
 - Challenge set: `data-science/intent/challenge_set.csv`, 60 kalimat di luar template.
 - Library: scikit-learn (TF-IDF, Logistic Regression, Linear SVM, GridSearchCV), joblib.
+- RAG: Gemini API (`gemini-embedding-2` dan `gemini-3.5-flash-lite`), FAISS (`faiss-cpu`), numpy.
 
 ## Hasil
 
-Saya melatih dua model pada data train, lalu mengukurnya pada data test dan challenge set:
+Saya melatih dua model pada data train, lalu mengukurnya pada data test dan challenge set. Tabel ini hasil pelatihan
+pertama (dataset 4 Des); hasil pelatihan ulang ada di bagian *Pelatihan ulang dengan dataset 12 Des*.
 
 | Model | Akurasi test | Macro-F1 test | Akurasi challenge |
 |---|---:|---:|---:|
@@ -140,6 +148,28 @@ Dari hasil itu, ada beberapa hal yang saya temukan:
 - Ketepatan produk 100% karena daftar produknya sama dengan yang dipakai membuat dataset. Pada produk asli, nama di
   database ("Gula pasir 1 kg") bisa berbeda dari tulisan owner ("gula"), jadi angkanya akan lebih rendah.
 
+### Pelatihan ulang dengan dataset 12 Des
+
+Uji jalur chat RAG (lihat bagian RAG di bawah) menunjukkan pertanyaan panduan berpola "beda ... apa" atau "bisa ...
+nggak?" sering membuat model ragu. Fadhillah lalu menambah 59 pola `tanya_panduan` untuk semua topik FAQ dan 10 pola
+`di_luar_konteks` seperti "lupa password Instagram". Saya melatih ulang model dengan pengaturan yang sama:
+
+| Ukuran | Dataset 4 Des | Dataset 12 Des |
+|---|---:|---:|
+| Akurasi test (model dipakai, setelah tuning) | 82,8% | 86,2% |
+| Macro-F1 test | 0,824 | 0,859 |
+| Akurasi challenge set | 91,7% | 91,7% |
+| Macro-F1 cross-validation per pola (data train) | 0,814 | 0,782 |
+| Parameter terbaik hasil tuning | C=10, huruf 2–4 | C=10, huruf 2–4 |
+
+Pembanding SVM pada dataset baru: akurasi test 84,9%, macro-F1 0,844, challenge 88,3%. Logistic Regression tetap
+saya pakai.
+
+Skor test naik, tetapi macro-F1 cross-validation turun dari 0,814 ke 0,782. Menurut saya ini karena jumlah pola
+`tanya_panduan` naik dari 52 menjadi 111, sehingga setiap lipatan cross-validation berisi lebih banyak pola baru yang
+belum pernah dilihat model. Angka cross-validation lebih ketat daripada satu kali pembagian train/test, jadi saya
+menganggap kemampuan model yang sebenarnya ada di antara keduanya.
+
 ## Uji pertanyaan di luar konteks (AE-5)
 
 Saya menguji 15 pertanyaan di luar urusan toko yang tidak ada di dataset maupun challenge set, lewat alur chat yang
@@ -183,8 +213,185 @@ dijawab dengan pertanyaan klarifikasi, sehingga 13 dari 15 tidak dijawab sebagai
 (kata "jualan" adalah kata dagang yang sah).
 
 Karena pengaman ini saya buat setelah melihat hasil 15 pertanyaan tersebut, hasil sesudah pengaman bukan lagi uji
-independen. Langkah berikutnya: menguji ulang dengan pertanyaan baru yang ditulis anggota tim lain, dan menambah
+independen.
+
+### Hasil sesudah pelatihan ulang dan usulan pengaman dari DS
+
+Fadhillah juga mengusulkan perbaikan pengaman: kata `faq`, `panduan`, `bantuan`, `tutorial`, `help`, `petunjuk`,
+`username`, `nonaktif`, `sku`, `xlsx`, `internet`, dan `undo` ditambahkan ke kata aplikasi, karena "minta link FAQ
+dong" ditolak walaupun model menebak benar. Saya menambahkan juga `cadangan`. Dua celah lain yang ia temukan juga saya
+perbaiki: "bot" di awal pesan sebagai sapaan ("bot, cara masak rendang?") tidak lagi dihitung sebagai kata aplikasi,
+dan "masak" tidak lagi dianggap typo dari "masuk". Saya tidak menghapus kata "bot" sepenuhnya, karena 7 kalimat
+`tanya_panduan` yang sah di dataset ("Bot ini bisa bantu apa aja?") akan ikut tertolak.
+
+| Ukuran (`evaluasi_pengaman.py`, dataset 12 Des) | Sebelum | Sesudah |
+|---|---:|---:|
+| Kalimat `tanya_panduan` yang sah ikut tertolak | 7 dari 260 | 0 dari 260 |
+| Kalimat `di_luar_konteks` yang tertangkap bila salah ditebak `tanya_panduan` | 164 dari 260 | 194 dari 260 |
+| Kalimat challenge set yang ikut tertolak | 0 dari 40 | 0 dari 40 |
+
+Hasil 15 pertanyaan di luar konteks dengan model baru:
+
+| Hasil | Model lama + pengaman | Model baru + pengaman baru |
+|---|---:|---:|
+| Ditolak dengan sopan | 9 dari 15 | 8 dari 15 (4 oleh model, 4 oleh pengaman) |
+| Bertanya balik karena model ragu | 4 dari 15 | 6 dari 15 |
+| Salah dijawab sebagai urusan toko | 2 dari 15 | 1 dari 15 |
+
+Pertanyaan yang salah turun menjadi satu ("Berapa harga rumah di Bekasi?"). "Caption Instagram buat jualan" sekarang
+dijawab dengan pertanyaan klarifikasi. Jadi 14 dari 15 pertanyaan tidak dijawab sebagai urusan toko, walaupun yang
+benar-benar ditolak tetap 8 dari 15, di bawah target project plan (10). Langkah berikutnya: menguji ulang dengan pertanyaan baru yang ditulis anggota tim lain, dan menambah
 contoh `di_luar_konteks` di dataset bersama DS.
+
+## RAG untuk panduan aplikasi (AE-4)
+
+Owner sering bertanya cara memakai aplikasi dengan kata yang berbeda-beda, misalnya "kok transaksi belum kekirim?"
+dan "status menunggu kirim itu apa?". Jawabannya berupa penjelasan, bukan angka di database. Karena itu saya memakai
+RAG untuk intent `tanya_panduan`: chatbot mencari bagian FAQ yang maknanya paling dekat, lalu menyusun jawaban hanya
+dari bagian itu. Harga, stok, dan penjualan tetap diambil langsung dari database, karena datanya harus selalu terbaru.
+
+RAG bawaannya mati (`RAG_ENABLED=false`). Selama mati, `tanya_panduan` tetap membalas link dokumen FAQ seperti sebelumnya.
+
+### Komponen
+
+| Komponen | Pilihan |
+|---|---|
+| Basis pengetahuan | `knowledge/faq/*.md`, 45 tanya jawab yang saya susun dari kode dan README tim FS, lalu diperiksa tim FS |
+| Model embedding | `gemini-embedding-2`, vektor dipendekkan menjadi 768 dimensi |
+| Vector database | FAISS (`IndexFlatIP`, kemiripan cosine) di memori. Bila FAISS tidak terpasang, perhitungan yang sama dengan numpy |
+| Model generation | `gemini-3.5-flash-lite` lewat `app/llm_client.py` |
+| Prompt terstruktur | Aturan tetap ditambah contoh few-shot (`ATURAN_RAG` dan `CONTOH_RAG` di `app/rag.py`) |
+
+### Alur
+
+```
+Di laptop, sekali setiap FAQ berubah:
+  knowledge/faq/*.md ─► dipotong per "## pertanyaan" ─► embedding ─► knowledge/faq_index.npz
+
+Setiap pertanyaan tanya_panduan:
+  pertanyaan ─► embedding ─► FAISS mencari 3 potongan termirip
+     ├─ skor di bawah RAG_MIN_SCORE ─► tautan FAQ
+     └─ cukup mirip ─► Flash-Lite menjawab HANYA dari potongan itu ─► penjaga
+           ├─ lolos                  ─► jawaban + sources (potongan FAQ yang dipakai)
+           ├─ model bilang TIDAK_ADA ─► tautan FAQ
+           └─ gagal / ditolak        ─► isi potongan teratas apa adanya (fallback: true)
+```
+
+Saya membuat index di laptop, bukan di server, supaya server tidak memakai kuota Gemini setiap kali menyala. File
+index menyimpan nama model, dimensi, dan sidik isi FAQ. Bila FAQ diubah tetapi index belum dibuat ulang, RAG otomatis
+nonaktif dan chatbot kembali memberi tautan FAQ, jadi chatbot tidak pernah menjawab dari index yang sudah usang.
+
+Penjaga yang sama dengan fitur lain tetap berlaku: tanda markdown dibuang, jawaban maksimal 1000 karakter, dan
+jawaban yang memuat angka yang tidak ada di potongan FAQ ditolak.
+
+### Privasi
+
+Untuk RAG, pertanyaan `tanya_panduan` dikirim ke Gemini (embedding dan jawaban). Ini pengecualian yang disepakati tim
+pada 9 Des 2026, karena pertanyaan cara memakai aplikasi tidak berisi data penjualan, harga, atau pelanggan. Pesan
+intent lain tetap tidak dikirim ke Gemini.
+
+### Cara membuat index dan menguji
+
+```bash
+python training/bangun_index_faq.py     # membuat knowledge/faq_index.npz (butuh LLM_API_KEY)
+python training/uji_rag.py              # uji pencarian, jalur chat, dan pilihan ambang, hasil ke training/hasil_rag.md
+python training/uji_rag.py --jawab      # sama, ditambah jawaban dan waktu jawab dari Flash-Lite
+```
+
+Lalu isi `.env`: `RAG_ENABLED=true`. `RAG_MIN_SCORE` bawaannya 0,7, sesuai hasil uji di bawah.
+
+### Hasil uji
+
+Saya menguji 21 pertanyaan yang ditulis dengan kata berbeda dari judul FAQ: 18 jawabannya ada di FAQ, dan 3 memang
+tidak ada (mencetak struk, mengirim nota ke WhatsApp, dan tema gelap). Saya menjalankan uji dua kali: sebelum dan
+sesudah perbaikan di bawah. Hasil lengkap uji terakhir ada di `training/hasil_rag.md`.
+
+**Uji pertama** memberi tiga temuan yang langsung saya perbaiki:
+- "Harga boleh pakai koma nggak?" dijawab TIDAK_ADA, padahal FAQ menulis harga "tanpa desimal". Gemini tidak
+  menyimpulkan bahwa koma termasuk desimal, jadi saya menambahkan kalimat "Harga tidak boleh memakai koma atau angka
+  desimal" ke FAQ. Kualitas RAG ternyata sangat bergantung pada kata-kata di basis pengetahuan.
+- Satu jawaban memanggil owner "Kakak", sedangkan yang lain "Anda". Saya menambahkan aturan sapaan "Anda" di prompt,
+  supaya gaya bahasanya konsisten.
+- Dua pertanyaan panduan ("kenapa cuma perubahan terakhir yang bisa dibatalin", "cara kirim nota ke whatsapp") tidak
+  memuat kata aplikasi yang dikenali pengaman topik, sehingga di chat akan ditolak sebelum sampai ke RAG. Saya
+  menambahkan kata "perubahan", "dibatalkan", "dibatalin", "nota", dan "pelanggan" ke daftar kata aplikasi. Hasil
+  pengaman pada dataset tidak berubah.
+
+Saat menyiapkan uji, tes otomatis juga menangkap satu bug: penjaga membuang tanda "_" sehingga penanda TIDAK_ADA berubah
+menjadi "TIDAKADA" dan akan terkirim ke owner. Sekarang penanda diperiksa dari teks asli jawaban Gemini.
+
+**Uji kedua**, setelah perbaikan dan index dibuat ulang:
+
+| Ukuran | Hasil |
+|---|---:|
+| Potongan benar di urutan 1 | 17 dari 18 |
+| Potongan benar di 3 teratas | 18 dari 18 |
+| Pertanyaan di luar FAQ yang dijawab dengan karangan | 0 dari 3 |
+
+Pertanyaan yang potongan benarnya ada di urutan 2 tetap dijawab benar, karena saya mengirim 3 potongan teratas ke
+Gemini, bukan hanya satu. Pertanyaan soal koma sekarang terjawab benar, dan semua jawaban memakai sapaan "Anda".
+
+Skor pertanyaan yang jawabannya ada di FAQ berkisar 0,717–0,871, sedangkan yang tidak ada berkisar 0,642–0,741.
+Rentangnya bertumpuk, jadi tidak ada ambang yang memisahkan keduanya dengan sempurna:
+
+| Ambang | Pertanyaan FAQ yang dijawab | Pertanyaan di luar FAQ yang lolos ambang |
+|---:|---:|---:|
+| 0,65 | 18 dari 18 | 2 dari 3 |
+| **0,70 (dipakai)** | **18 dari 18** | **1 dari 3** |
+| 0,75 | 16 dari 18 | 0 dari 3 |
+
+Saya memilih 0,70 karena semua pertanyaan FAQ tetap dijawab, sedangkan pada 0,75 dua pertanyaan yang sebenarnya ada
+di FAQ ikut tidak dijawab. Pertanyaan di luar FAQ yang masih lolos ambang ("cara cetak struk di kasir") ditangani
+lapisan kedua: Gemini menjawab TIDAK_ADA karena panduannya tidak memuat jawaban, lalu bot memberi tautan FAQ. Jadi
+ketiga pertanyaan di luar FAQ tidak dijawab dengan karangan.
+
+Pada jawaban Gemini, isinya sesuai FAQ dan tidak ada menu atau langkah yang dikarang. Waktu jawab (embedding + LLM)
+berubah-ubah antar uji: pada uji pertama mediannya 1,5 detik, sedangkan pada uji kedua dengan prompt yang sama
+mediannya 8,4 detik, dengan satu timeout dan satu error 503 dari Gemini. Dengan batas 8 detik di layanan, jawaban yang
+terlambat atau gagal memakai cadangan berupa isi potongan FAQ apa adanya, jadi isinya tetap benar walaupun tidak
+dirangkum.
+
+### Jalur chat: berapa pertanyaan panduan yang sampai ke RAG
+
+Uji kedua juga memeriksa jalur chat yang sebenarnya, yaitu model intent dan pengaman topik sebelum RAG. Dengan model
+lama, hanya 8 dari 18 pertanyaan FAQ yang sampai ke RAG lewat `/v1/chat`. Pengaman topik tidak menolak satu pun;
+penghambatnya model intent: 7 pertanyaan membuat model ragu, dan 3 ditebak intent lain dengan yakin.
+
+Setelah pelatihan ulang dengan dataset 12 Des:
+
+| | Model lama | Model baru |
+|---|---:|---:|
+| Pertanyaan FAQ yang sampai ke RAG | 8 dari 18 | 14 dari 18 |
+| Model ragu, bot bertanya balik | 7 | 2 |
+| Ditebak intent lain dengan yakin | 3 | 2 |
+
+Yang masih belum sampai:
+
+| Pertanyaan | Tebakan model |
+|---|---|
+| "kok aku harus login ulang terus?" | `di_luar_konteks` 0,45 (ragu) |
+| "pelanggan bisa lihat daftar harga dari hp?" | `tanya_panduan` 0,57 (ragu) |
+| "produk stoknya habis kok nggak bisa dijual" | `tanya_produk` 0,67 |
+| "harga yang salah tadi bisa dibalikin ke semula?" | `ubah_harga` 0,91 |
+
+Dua yang terakhir memang sulit: kalimatnya menyebut produk dan harga, sehingga mirip permintaan data atau perintah.
+Untuk "dibalikin", bot menyiapkan usulan pembatalan harga, jadi owner tetap terbantu walaupun bukan lewat FAQ.
+
+Dua pertanyaan uji ternyata hampir sama dengan kalimat baru di dataset ("kenapa cuma perubahan terakhir yang bisa
+dibatalin" mirip "Kenapa cuma perubahan terakhir yang bisa di-undo?", dan "file xlsx bisa langsung diupload?" mirip
+"File xlsx bisa langsung diimpor?"). Keduanya sampai ke RAG, tetapi hasil untuk dua pertanyaan itu sedikit optimis.
+Tanpa keduanya, hasilnya 12 dari 16.
+
+### Keterbatasan RAG
+
+- Pertanyaan uji saya tulis sendiri setelah menyusun FAQ, jadi hasilnya kemungkinan sedikit optimis. Pertanyaan dari
+  owner atau anggota tim lain akan memberi gambaran yang lebih jujur.
+- Setelah pelatihan ulang, 14 dari 18 pertanyaan panduan sampai ke RAG lewat chat. Pertanyaan yang menyebut produk
+  atau harga ("stok habis", "harga dibalikin") masih ditebak intent lain.
+- Waktu jawab bergantung pada Gemini dan bisa melewati batas 8 detik; saat itu jawaban memakai cadangan.
+- Satu pertanyaan memakai 1 kuota embedding dan 1 kuota Flash-Lite. Kuota Flash-Lite dipakai bersama ringkasan dan
+  jawaban penjualan. Bila kuota habis, chatbot memakai isi potongan FAQ apa adanya atau tautan FAQ.
+- Kualitas jawaban bergantung pada isi FAQ. Fitur baru di aplikasi harus ditambahkan ke FAQ, lalu index dibuat ulang.
 
 ## Keterbatasan
 
@@ -196,6 +403,8 @@ Keterbatasan yang saya ketahui sampai sekarang:
   dengan data train saja, bukan dari model yang dipasang.
 - Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
   "kalau minggu lalu?" bisa salah ditebak.
+- Pertanyaan panduan yang menyebut produk atau harga masih bisa ditebak `tanya_produk` atau `ubah_harga`. Pola "beda
+  ... apa" dan "bisa ... nggak?" sudah jauh lebih baik setelah dataset 12 Des.
 - Pengaman topik adalah aturan kata, bukan pemahaman makna. Pertanyaan di luar konteks yang memuat kata dagang
   ("harga rumah", "caption buat jualan") masih lolos.
 - Hasil uji di luar konteks sesudah pengaman dihitung pada 15 pertanyaan yang sama dengan yang dipakai untuk
@@ -212,6 +421,7 @@ python training/train_intent.py --tuning      # sekitar 1-3 menit
 python training/evaluasi_entitas.py           # ketepatan pengambil entitas
 python training/evaluasi_pengaman.py          # kalimat toko yang ikut tertolak pengaman topik
 python training/uji_luar_konteks.py           # uji 15 pertanyaan di luar konteks
+python training/uji_rag.py                    # jalur chat pertanyaan panduan (model intent + pengaman topik)
 python -m pytest
 ```
 
@@ -219,6 +429,9 @@ Hasilnya:
 - `model/intent_model.joblib`: model baru (sekitar 0,5 MB). Commit file ini, karena server memuatnya langsung dari repo.
 - `training/hasil_training.md`: laporan lengkap (perbandingan model, F1 per intent, confusion matrix, ambang confidence,
   kalimat challenge yang salah). Commit juga, lalu perbarui tabel **Hasil** di README ini.
+
+Melatih ulang model intent tidak mengubah index FAQ, jadi `bangun_index_faq.py` hanya perlu dijalankan bila isi
+`knowledge/faq/*.md` berubah.
 
 Versi scikit-learn dikunci di `requirements.txt` (`scikit-learn==1.9.1`), karena file `.joblib` dari versi lain bisa gagal
 dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
@@ -229,12 +442,18 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 |---|---|---|
 | `INTENT_MODEL_PATH` | `model/intent_model.joblib` | Lokasi file model. Kosong atau file tidak ada = memakai aturan kata kunci (stub) |
 | `INTENT_THRESHOLD` | `0.6` | Di bawah nilai ini, bot bertanya balik dan `action` selalu `null` |
+| `RAG_ENABLED` | `false` | `true` = `tanya_panduan` dijawab RAG FAQ. Butuh `LLM_API_KEY` dan `knowledge/faq_index.npz` |
+| `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
+| `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
+| `RAG_MIN_SCORE` | `0.7` | Skor kemiripan minimum; di bawahnya bot membalas tautan FAQ |
 
 - `GET /health` menampilkan `model_intent: "loaded"` bila model dimuat, atau `"stub"` bila belum.
 - Saat layanan menyala, log menampilkan `Model intent dimuat: ...`. Bila label model berbeda dengan `app/schemas.py`,
   layanan sengaja gagal menyala dan pesan penyebabnya muncul di log.
+- Log saat menyala juga menampilkan status RAG: `RAG FAQ aktif: 45 potongan, pencarian faiss`, atau alasan RAG nonaktif.
 - Tes kontrak (`tests/test_contract.py`) tetap memakai aturan kata kunci (`INTENT_MODEL_PATH=""` di `tests/conftest.py`),
-  supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`.
+  supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`, dan RAG di
+  `tests/test_rag.py` dengan embedding dan LLM tiruan.
 - Bentuk respons `/v1/chat` tidak berubah. Yang berubah: `confidence` sekarang probabilitas asli dari model.
 - Bila pengaman topik menolak pesan, `intent` di respons menjadi `di_luar_konteks`, sedangkan `confidence` tetap
   confidence asli dari tebakan model. Log mencatat `pengaman topik: tebakan model ... diganti di_luar_konteks`.
@@ -243,12 +462,15 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 
 | Pekerjaan | Penanggung jawab |
 |---|---|
-| Jawaban `cek_penjualan` dan `analisis_bisnis` dari data transaksi asli (menambah method di `app/data_client.py`) | Septian |
+| Mengganti dua kalimat dataset yang mirip pertanyaan uji RAG, lalu melatih ulang | Fadhillah, Rafiq |
+| Tautan FAQ dan Sumber yang bisa diklik di chat (`FAQ_URL` di server, tampilan di `OwnerChat.jsx`, field `url` opsional di `Source` bila disepakati) | Iqbal, Septian, Ammar |
+| Menyalakan `RAG_ENABLED` di server dan mengukur waktu jawab di Render | Rafiq, Septian |
 | Uji alur chat dari website dengan backend dan data asli | Rafiq, Ammar |
 | Menulis kalimat challenge set tanpa melihat dataset (format di `data-science/intent/README.md`) | Anggota FS |
 | Menguji ulang model pada challenge set tulisan tim, lalu memperbarui angka di README ini | Rafiq |
-| Menyamakan kamus produk/periode/cabang di `app/entities.py` bila generator DS berubah | Rafiq, Fadhillah |
-| Mencoba model embedding e5-small bila ada server dengan RAM cukup | Rafiq, Septian |
-| Uji ulang pertanyaan di luar konteks dengan pertanyaan baru tulisan anggota tim lain | Rafiq, anggota FS |
+| Uji ulang pertanyaan di luar konteks dan pertanyaan panduan dengan pertanyaan baru tulisan anggota tim lain | Rafiq, anggota FS |
 | Menambah contoh `di_luar_konteks` yang memakai kata "berapa", "kapan", "cara" di dataset, lalu melatih ulang | Fadhillah, Rafiq |
-| Fitur Tambahan AE-4 dan AE-5: RAG, prompt terstruktur, model sentimen | Rafiq, Septian |
+| Menyamakan kamus produk/periode/cabang di `app/entities.py` bila generator DS berubah | Rafiq, Fadhillah |
+| Menambah tanya jawab FAQ setiap ada fitur baru, lalu membuat ulang index | Tim FS, Rafiq |
+| Mencoba model embedding e5-small untuk intent bila ada server dengan RAM cukup | Rafiq, Septian |
+| Fitur Tambahan AE-5: model sentimen | Rafiq |

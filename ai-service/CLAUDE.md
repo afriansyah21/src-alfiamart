@@ -24,7 +24,7 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
 | `app/routers/summaries.py` | `GET /v1/summaries` menurut sumber data: skenario uji dan `SampleData` memakai angka contoh `build_summary`; `BackendData` memakai fakta dari `app/fakta.py` dengan teks `teks_template` sebagai cadangan; teks LLM lewat `tulis_ringkasan`; `UnavailableData` atau `DataUnavailable` menjadi `facts: null`, `fallback: true`, tanpa LLM. Log tanpa angka bisnis |
 | `app/chat_flow.py` | Alur chat: `classify`, ambang confidence, jawaban per intent, `DataUnavailable` menjadi `fallback: true`. `cek_penjualan` dan `analisis_bisnis`: `sample_reply_penjualan` untuk `SampleData`, selain itu `jawab_penjualan`; `fallback` = skenario uji `fallback` atau fallback dari jawaban |
 | `app/data_client.py` | `get_data_source` memilih satu dari tiga sumber: `BackendData` (GET `/export/products`, `/export/price-history`, dan `/export/transactions`, header `X-Service-Key`) bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi; `SampleData` (data contoh) bila salah satunya kosong dan `USE_SAMPLE_DATA=true`; `UnavailableData` (setiap pengambilan melempar `DataUnavailable`, owner mendapat "data belum bisa diambil") bila salah satunya kosong dan `USE_SAMPLE_DATA=false`. Untuk chat: `products` (cache 10 detik), `price_history`, dan `transactions` (jawaban penjualan). Untuk ringkasan: `transactions` (`SaleItem`) dan `price_changes` (`PriceChangeRow`), diambil berhalaman (limit 5000, paling banyak 20 halaman, satu anggaran waktu); `SampleData` dan `UnavailableData` melempar `DataUnavailable` untuk keduanya |
-| `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `get_llm`, `pemanasan`). Tidak pernah melempar error; gagal = `text` None. Kategori konfigurasi mencatat pesan error Google (maksimal 200 karakter). `timeout_s` opsional hanya untuk `pemanasan` (batas 20 detik) |
+| `app/llm_client.py` | Satu-satunya pintu ke Gemini (`LLMClient.write`, `LLMClient.embed` untuk RAG FAQ, `get_llm`, `pemanasan`). Tidak pernah melempar error; gagal = `text` None. Kategori konfigurasi mencatat pesan error Google (maksimal 200 karakter). `timeout_s` opsional hanya untuk `pemanasan` (batas 20 detik) |
 | `app/guard.py` | Penjaga output LLM: `rapikan` (buang markdown, potong 1000 karakter), `angka_asing`, `angka_hilang` |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks: `teks_template` (tanpa LLM) dan `tulis_ringkasan` (teks LLM yang lolos penjaga; gagal atau ditolak = teks yang ada, `fallback: true`); pembantu `rupiah`, `persen`, `nama_cabang`, `label_periode`, `tanggal_periode`, `judul_periode`, `kapital`, `gabung`, `kalimat_penjualan` (dipakai juga oleh `app/jawab_penjualan.py`) |
 | `app/fakta.py` | Mesin fakta dari data asli: `fakta_penjualan`, `fakta_perubahan_harga`, `perubahan_qty`, `perubahan_omzet_cabang`, dan pengambilnya `ambil_fakta_penjualan` (ringkasan) dan `ambil_perbandingan_penjualan` (chat: kedua periode disaring ke cabang bila ada), yang memakai satu jalur ambil data bersama (periode utama dan pembanding bersamaan), serta `ambil_fakta_perubahan_harga`. Tidak bergantung pada router, karena dipakai juga oleh chat `cek_penjualan` dan `analisis_bisnis` |
@@ -38,12 +38,14 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
 | `app/intent_model.py` ¹ | Memuat `model/intent_model.joblib`, menebak intent + confidence; gagal menyala bila label beda dengan kontrak |
 | `app/entities.py` ¹ | Pengambil entitas (produk, harga, periode, cabang) dengan kamus + regex |
 | `app/product_match.py` ¹ | Mencocokkan tulisan owner ("gula") dengan nama produk ("Gula pasir 1 kg") |
+| `app/rag.py` ¹ | RAG FAQ untuk `tanya_panduan`: `baca_potongan` (potong `knowledge/faq/*.md` per `## `), `muat_rag` (cek model, dimensi, dan sidik index), `PencariVektor` (FAISS, atau numpy bila FAISS tidak terpasang), `FaqRag.jawab` (embedding pertanyaan, cari, LLM lewat penjaga; gagal = isi potongan teratas, `fallback: true`) |
+| `knowledge/` ¹ | `faq/*.md` (isi FAQ, diperiksa tim FS) dan `faq_index.npz` (dibuat `training/bangun_index_faq.py`) |
 | `app/domain_guard.py` ¹ | Pengaman topik sesudah model intent (`lolos_topik`, `ada_kata_dagang`): pesan tanpa kata khas intentnya ditolak sebagai `di_luar_konteks` |
 | `app/__init__.py`, `app/routers/__init__.py` | Penanda paket Python (kosong) |
 | `model/` ¹ | `intent_model.joblib`, model hasil training yang dimuat saat layanan menyala |
 | `training/` ¹ | `train_intent.py`, `evaluasi_entitas.py`, `hasil_training.md` (dibuat otomatis), `README.md` |
 | `eksperimen/` | Latihan Gemini langkah 1-3. Memanggil Gemini asli secara langsung; bukan bagian layanan |
-| `tests/` | Tes pytest: kontrak, alur chat dan klien data, klien transaksi berhalaman, mesin fakta, ringkasan (data contoh dan backend), jawaban chat penjualan, klien LLM dan pemanasan, periode, config, sumber data, log, model intent, entitas, pencocokan produk, pengaman topik. Data uji bersama (data uji 2, 3, dan 4, handler `MockTransport` per tanggal `handler_ekspor` dan per rentang `handler_rentang`) di `tests/data_uji.py`; potret skema OpenAPI di `tests/snapshot_openapi_ringkasan.json` (`/v1/summaries`) dan `tests/snapshot_openapi_chat.json` (`/v1/chat`) |
+| `tests/` | Tes pytest: kontrak, alur chat dan klien data, klien transaksi berhalaman, mesin fakta, ringkasan (data contoh dan backend), jawaban chat penjualan, klien LLM dan pemanasan, periode, config, sumber data, log, model intent, entitas, pencocokan produk, pengaman topik, RAG FAQ (`tests/test_rag.py`: embedding dan LLM tiruan). Data uji bersama (data uji 2, 3, dan 4, handler `MockTransport` per tanggal `handler_ekspor` dan per rentang `handler_rentang`) di `tests/data_uji.py`; potret skema OpenAPI di `tests/snapshot_openapi_ringkasan.json` (`/v1/summaries`) dan `tests/snapshot_openapi_chat.json` (`/v1/chat`) |
 
 ¹ Modul AE-1: dibuat Rafiq; perubahan dikoordinasikan dengannya.
 
@@ -70,8 +72,11 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
      dan perjalanan jaringan ke Express, supaya layanan selalu menjawab sebelum batas 15 detik Express.
 6. AI tidak pernah mengubah harga. Intent `ubah_harga` hanya menghasilkan action `price_proposal` atau `price_revert`.
    Owner yang menyimpan lewat pratinjau di dasbor.
-7. `tanya_panduan` cukup membalas link FAQ (env `FAQ_URL`), tanpa RAG dan tanpa LLM. Larangan ini hanya berlaku untuk
-   intent `tanya_panduan`; RAG untuk pencarian produk (AE-4, Rafiq) tetap mungkin di masa depan.
+7. `tanya_panduan` dijawab RAG FAQ (`app/rag.py`, AE-4, Rafiq) bila `RAG_ENABLED=true`; bila nonaktif, skor rendah, atau
+   gagal, membalas link FAQ (env `FAQ_URL`). Isi FAQ hanya dari `knowledge/faq/*.md`; setelah isinya berubah, index
+   `knowledge/faq_index.npz` wajib dibuat ulang (`training/bangun_index_faq.py`), karena sidik yang tidak cocok membuat RAG
+   nonaktif. Pengecualian privasi yang disepakati tim (9 Des): HANYA pesan `tanya_panduan` boleh dikirim ke Gemini
+   (embedding dan jawaban). Pesan intent lain tetap tidak pernah dikirim ke Gemini.
 8. Perubahan `app/schemas.py` harus disetujui Septian sebagai pemilik layanan. Perubahan yang memengaruhi Express
    (perubahan merusak, atau field baru yang harus dibaca Express) juga harus disepakati dengan Ammar (back-end). Menambah
    field opsional itu aman; mengganti nama, menghapus, mengubah tipe atau arti field, atau membuat field opsional menjadi
@@ -106,7 +111,11 @@ Sumber: `app/config.py` dan `.env.example`. Jangan pernah menulis nilai asli kun
 | `SERVICE_API_KEY` | Header `X-Service-Key` ke Express, sama dengan `.env` backend. Kosong = sama dengan `BACKEND_URL` kosong | kosong |
 | `USE_SAMPLE_DATA` | `true` = data contoh (`SampleData`) bila `BACKEND_URL`/`SERVICE_API_KEY` kosong; `false` = `UnavailableData` (jawaban "data belum bisa diambil", ringkasan `facts: null`). Hanya `true` di laptop, jangan di server | `false` |
 | `DATA_TIMEOUT_SECONDS` | Batas total ambil data dari Express dalam satu permintaan, termasuk satu kali ulang | `5` |
-| `FAQ_URL` | Tautan dokumen FAQ untuk `tanya_panduan` | kosong |
+| `FAQ_URL` | Tautan dokumen FAQ untuk `tanya_panduan` (cadangan RAG) | kosong |
+| `RAG_ENABLED` | `true` = `tanya_panduan` dijawab RAG FAQ. Bawaan mati | `false` |
+| `EMBEDDING_MODEL` | ID model embedding Gemini; harus sama dengan index | `gemini-embedding-2` |
+| `EMBEDDING_DIM` | Panjang vektor embedding; harus sama dengan index | `768` |
+| `RAG_MIN_SCORE` | Skor kemiripan minimum 0 sampai 1 untuk menjawab dari FAQ | `0.7` |
 
 ## 5. Perintah
 
