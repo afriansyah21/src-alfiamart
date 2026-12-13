@@ -42,6 +42,9 @@ KATA_APLIKASI = {
     "kasir", "katalog", "pratinjau", "preview", "riwayat", "status", "sinkron", "sinkronisasi", "offline", "online",
     "login", "masuk", "logout", "akun", "password", "sandi", "pengguna", "user", "karyawan",
     "bot", "chatbot", "asisten", "notifikasi", "grafik", "lemot", "error",
+    # usulan DS (12 Des): permintaan panduan langsung dan istilah fitur yang belum dikenali
+    "faq", "panduan", "bantuan", "tutorial", "help", "petunjuk", "username", "nonaktif", "sku", "xlsx", "internet",
+    "undo", "cadangan",
     # perintah aplikasi yang sering ditanyakan caranya
     "harga", "hrg", "produk", "barang", "stok", "transaksi", "trx", "cabang", "cab", "struk", "bayar", "pembayaran",
     "qris", "tunai", "transfer", "batal", "batalkan", "batalin", "dibatalkan", "dibatalin", "hapus", "tambah", "laporan",
@@ -69,11 +72,20 @@ def _mirip(a: str, b: str) -> bool:
     return d[-1][-1] <= 1
 
 
+# Kata yang tidak boleh dicocokkan lewat typo satu huruf: "masak" bukan "masuk".
+TANPA_TYPO = {"masuk"}
+# "bot" di awal pesan sebagai sapaan ("bot, ...", "eh bot ...") tidak dihitung sebagai kata aplikasi, supaya
+# "bot, cara masak rendang?" tidak lolos. "bot ini bisa bantu apa?" tetap dihitung.
+_SAPAAN = re.compile(r"^\W*(?:(?:eh|halo|hai)\s+bot\b\W*|bot\s*,\s*)", re.I)
+
+
 def _ada(teks: str, daftar: set[str]) -> bool:
+    teks = _SAPAAN.sub("", teks)
     kata = _kata(teks)
     if kata & daftar:
         return True
-    return any(_mirip(k, d) for k in kata if len(k) >= 5 for d in daftar if len(d) >= 5)
+    return any(_mirip(k, d) for k in kata if len(k) >= 5
+               for d in daftar if len(d) >= 5 and d not in TANPA_TYPO)
 
 
 def _kata(teks: str) -> set[str]:
