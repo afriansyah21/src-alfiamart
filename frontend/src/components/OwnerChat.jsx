@@ -1,24 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bot, RefreshCw, Send, Sparkles, UserRound } from 'lucide-react';
+import { AlertCircle, Bot, MessageSquarePlus, RefreshCw, Send, Sparkles, UserRound } from 'lucide-react';
 import { getChatSession, sendChatMessage } from '../api/ai.js';
 import { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function createSessionId() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-
-  if (globalThis.crypto?.getRandomValues) {
-    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  }
-
-  throw new Error('Browser ini tidak mendukung pembuatan ID percakapan yang aman.');
-}
+import { UUID_PATTERN, startNewSession } from './chatSession.js';
 
 function ActionPreview({ action }) {
   if (!action || !['price_proposal', 'price_revert'].includes(action.type)) return null;
@@ -39,7 +24,7 @@ function ActionPreview({ action }) {
         <span>Usulan: {Number.isFinite(proposedPrice) ? rupiah(proposedPrice) : 'Tidak tersedia'}</span>
       </div>
       <p className="mt-2 text-xs text-[#78350F]">
-        Usulan AI tidak mengubah harga. Tinjau kembali dan lakukan perubahan melalui Kelola Katalog.
+        Usulan AI tidak mengubah harga. Tinjau kembali dan lakukan perubahan melalui Katalog Owner.
       </p>
     </div>
   );
@@ -105,12 +90,11 @@ export default function OwnerChat({ ownerId }) {
       if (savedSessionId && UUID_PATTERN.test(savedSessionId)) {
         setSession({ id: savedSessionId, fresh: false });
       } else {
-        const id = createSessionId();
-        localStorage.setItem(storageKey, id);
+        const id = startNewSession(localStorage, storageKey);
         setSession({ id, fresh: true });
       }
-    } catch (sessionError) {
-      setError(sessionError.message || 'Tidak dapat menyiapkan percakapan di browser ini.');
+    } catch {
+      setError('Tidak dapat menyiapkan percakapan di browser ini.');
       setLoadingHistory(false);
     }
   }, [storageKey]);
@@ -135,12 +119,11 @@ export default function OwnerChat({ ownerId }) {
         if (!active) return;
         if (err.response?.status === 404) {
           try {
-            const id = createSessionId();
-            localStorage.setItem(storageKey, id);
+            const id = startNewSession(localStorage, storageKey);
             setSession({ id, fresh: true });
             setMessages([]);
-          } catch (sessionError) {
-            setError(sessionError.message || 'Tidak dapat membuat percakapan baru.');
+          } catch {
+            setError('Tidak dapat membuat percakapan baru.');
           }
           return;
         }
@@ -170,6 +153,20 @@ export default function OwnerChat({ ownerId }) {
       setError(errorMessage(err));
     } finally {
       setLoadingHistory(false);
+    }
+  };
+
+  const handleNewSession = () => {
+    if (!session || loadingHistory || sending) return;
+    try {
+      const id = startNewSession(localStorage, storageKey);
+      shouldFollowMessages.current = true;
+      setSession({ id, fresh: true });
+      setMessages([]);
+      setError('');
+      textareaRef.current?.focus();
+    } catch {
+      setError('Tidak dapat membuat percakapan baru.');
     }
   };
 
@@ -216,16 +213,30 @@ export default function OwnerChat({ ownerId }) {
             <p className="text-xs text-slate-500">Tanyakan produk, penjualan, atau panduan aplikasi.</p>
           </div>
         </div>
-        <button
-          type="button"
-          className="btn-icon"
-          onClick={reloadHistory}
-          disabled={!session || loadingHistory || sending}
-          aria-label="Muat ulang percakapan"
-          title="Muat ulang percakapan"
-        >
-          <RefreshCw size={16} className={loadingHistory ? 'animate-spin' : ''} />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* min-w-max, bukan w-auto: lebar .btn-icon di index.css (di luar @layer) tidak bisa ditimpa utilitas w-*. */}
+          <button
+            type="button"
+            className="btn-icon gap-1.5 text-sm font-semibold disabled:opacity-50 sm:min-w-max sm:px-3"
+            onClick={handleNewSession}
+            disabled={!session || loadingHistory || sending}
+            aria-label="Mulai sesi baru"
+            title="Mulai sesi baru (riwayat lama tetap tersimpan)"
+          >
+            <MessageSquarePlus size={16} />
+            <span className="hidden sm:inline">Sesi baru</span>
+          </button>
+          <button
+            type="button"
+            className="btn-icon disabled:opacity-50"
+            onClick={reloadHistory}
+            disabled={!session || loadingHistory || sending}
+            aria-label="Muat ulang percakapan"
+            title="Muat ulang percakapan"
+          >
+            <RefreshCw size={16} className={loadingHistory ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </div>
 
       <div
