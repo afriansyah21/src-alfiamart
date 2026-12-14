@@ -157,52 +157,63 @@ export default function Layout() {
         </div>
       </header>
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="presentation">
-          <button
-            type="button"
-            className="absolute inset-0 h-full w-full bg-slate-950/40"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Tutup menu"
-          />
-          <aside
-            id="responsive-navigation"
-            className="absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl"
-            aria-label="Menu navigasi"
-          >
-            <div className="flex h-[64px] items-center justify-between border-b border-line px-4">
-              <div>
-                <p className="font-bold text-ink">SRC Alfiamart</p>
-                <p className="text-xs text-slate">{user.role === 'owner' ? 'Owner Portal' : 'Kasir'}</p>
-              </div>
-              <button
-                type="button"
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-slate"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Tutup menu"
-              >
-                <X size={20} />
-              </button>
+      <div
+        className={`fixed inset-0 z-50 lg:hidden transition-all duration-300 ${
+          drawerOpen ? 'pointer-events-auto visible' : 'pointer-events-none invisible'
+        }`}
+        role="presentation"
+        aria-hidden={!drawerOpen}
+      >
+        <button
+          type="button"
+          className={`absolute inset-0 h-full w-full bg-slate-950/40 backdrop-blur-[1px] transition-opacity duration-300 ${
+            drawerOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Tutup menu"
+          tabIndex={drawerOpen ? 0 : -1}
+        />
+        <aside
+          id="responsive-navigation"
+          className={`absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            drawerOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+          aria-label="Menu navigasi"
+        >
+          <div className="flex h-[64px] items-center justify-between border-b border-line px-4">
+            <div>
+              <p className="font-bold text-ink">SRC Alfiamart</p>
+              <p className="text-xs text-slate">{user.role === 'owner' ? 'Owner Portal' : 'Kasir'}</p>
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Menu utama seluler">
-              {navItems.map((item) => {
-                const Icon = icons[item.icon];
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold ${
-                        isActive ? 'bg-brand-light text-brand' : 'text-slate hover:bg-slate-50 hover:text-ink'
-                      }`
-                    }
-                  >
-                    {Icon && <Icon size={18} />}
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-line text-slate hover:bg-slate-50 cursor-pointer"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Tutup menu"
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Menu utama seluler">
+            {navItems.map((item) => {
+              const Icon = icons[item.icon];
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setDrawerOpen(false)}
+                  className={({ isActive }) =>
+                    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+                      isActive ? 'bg-brand-light text-brand' : 'text-slate hover:bg-slate-50 hover:text-ink'
+                    }`
+                  }
+                >
+                  {Icon && <Icon size={18} />}
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
             <div className="border-t border-line p-3">
               <button
                 type="button"
@@ -215,7 +226,6 @@ export default function Layout() {
             </div>
           </aside>
         </div>
-      )}
 
       {/* ── Main Konten ── */}
       <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
