@@ -469,3 +469,29 @@ select.field:disabled {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+@media print {
+  @page {
+    size: 58mm auto;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #receipt-print,
+  #receipt-print * {
+    visibility: visible !important;
+  }
+  #receipt-print {
+    display: block !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 44mm;
+    padding: 2mm 3mm;
+    box-sizing: border-box;
+    background: #fff;
+    color: #000;
+  }
+}
