@@ -31,6 +31,7 @@ export const productCreateSchema = Joi.object({
 });
 
 export const productUpdateSchema = Joi.object({
+  sku: Joi.string().trim().min(1).max(50),
   name: Joi.string().trim().min(1).max(150),
   category: Joi.string().trim().max(60),
   unit: Joi.string().trim().max(20),

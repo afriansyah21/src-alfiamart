@@ -8,6 +8,7 @@ import { findProductByBarcode } from '../utils/barcode.js';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
 import Select from '../components/Select.jsx';
+import ReceiptPrint from '../components/ReceiptPrint.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import {
   Search, ShoppingCart, Wifi, WifiOff, RefreshCw, Send,
@@ -47,7 +48,6 @@ export default function Kasir() {
   const [products, setProducts]     = useState([]);
   const [updatedAt, setUpdatedAt]   = useState(null);
   const [q, setQ]                   = useState('');
-  const [barcode, setBarcode]       = useState('');
   const [cart, setCart]             = useState({});
   const [payment, setPayment]       = useState('tunai');
   const [selectedBranch, setSelectedBranch] = useState(user?.role === 'owner' ? '' : user?.branch || '');
@@ -232,18 +232,48 @@ export default function Kasir() {
       branch_name: branchName || 'SRC Alfiamart',
     });
     toast.success(online ? 'Transaksi berhasil disimpan' : 'Tersimpan di perangkat (offline)');
+    setTimeout(() => window.print(), 120);
     if (navigator.onLine) doSync();
   };
 
-  const addScannedProduct = (event) => {
-    event.preventDefault();
-    const code = barcode.trim();
-    const product = findProductByBarcode(products, code);
-    if (product) add(product);
-    else if (code) toast.error(`Barcode "${code}" tidak ditemukan di katalog.`);
-    setBarcode('');
-    event.currentTarget.querySelector('input')?.focus();
-  };
+  // Global barcode scanner listener: tanpa perlu klik input apa pun, scan langsung masuk ke keranjang
+  useEffect(() => {
+    let buffer = '';
+    let timer = null;
+
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+      if (e.key === 'Enter') {
+        const code = buffer.trim();
+        buffer = '';
+        if (timer) clearTimeout(timer);
+        if (code.length >= 2) {
+          e.preventDefault();
+          const product = findProductByBarcode(products, code);
+          if (product) add(product);
+          else toast.error(`Barcode "${code}" tidak ditemukan di katalog.`);
+        }
+        return;
+      }
+
+      if (e.key.length === 1) {
+        buffer += e.key;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => { buffer = ''; }, 150);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (timer) clearTimeout(timer);
+    };
+  }, [products, toast]);
 
   const retry   = async (t) => { await putOutbox({ ...t, status: 'tertunda', error: undefined }); await reloadOutbox(); doSync(); };
   const discard = async (t) => {
@@ -269,6 +299,7 @@ export default function Kasir() {
 
   return (
     <>
+    <ReceiptPrint receipt={receipt} />
     <div className="space-y-6 pb-12">
       {/* ── Status Bar Kasir & Sinkronisasi ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
@@ -343,21 +374,6 @@ export default function Kasir() {
 
         {/* ---- Bagian Kiri: Pencarian & Grid Produk ---- */}
         <section aria-label="Daftar produk" className="space-y-4">
-          <form onSubmit={addScannedProduct} className="relative">
-            <Tag size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D6212A]" />
-            <label htmlFor="scan-barcode" className="sr-only">Scan barcode produk</label>
-            <input
-              id="scan-barcode"
-              type="text"
-              inputMode="none"
-              autoComplete="off"
-              autoFocus
-              className="field !pl-11 h-12 border-[#FECACA] text-sm shadow-xs placeholder:text-[#94A3B8]"
-              placeholder="Scan barcode untuk menambah ke keranjang..."
-              value={barcode}
-              onChange={(event) => setBarcode(event.target.value)}
-            />
-          </form>
           <div className="relative">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <label htmlFor="cari" className="sr-only">Cari produk kasir</label>
@@ -662,37 +678,6 @@ export default function Kasir() {
         )}
       </section>
     </div>
-    {receipt && createPortal(
-      <div id="receipt-print" className="print-receipt">
-        <header className="receipt-center">
-          <strong>SRC Alfiamart</strong>
-          <div>{receipt.branch_name}</div>
-        </header>
-        <hr />
-        <div>Waktu: {dateTime(receipt.occurred_at)}</div>
-        <div>Kasir: {receipt.cashier}</div>
-        <div>ID: {receipt.client_id.slice(0, 8).toUpperCase()}</div>
-        <hr />
-        {receipt.items.map((item) => (
-          <div key={item.product_id} className="receipt-item">
-            <div>{item.name}</div>
-            <div className="receipt-row">
-              <span>{item.qty} x {rupiah(item.unit_price)}</span>
-              <span>{rupiah(item.qty * item.unit_price)}</span>
-            </div>
-          </div>
-        ))}
-        <hr />
-        <div className="receipt-row receipt-total">
-          <strong>TOTAL</strong>
-          <strong>{rupiah(receipt.total)}</strong>
-        </div>
-        <div>Pembayaran: {receipt.payment_method.toUpperCase()}</div>
-        <hr />
-        <footer className="receipt-center">Terima kasih telah berbelanja</footer>
-      </div>,
-      document.body,
-    )}
     </>
   );
 }

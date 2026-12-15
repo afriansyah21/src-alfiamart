@@ -276,7 +276,8 @@ def _komponen_terpakai(spec: dict, path: str) -> dict:
 
 def test_skema_openapi_ringkasan_sama_dengan_sebelum_l4(client):
     """Potret diambil sebelum tugas L4 (tests/snapshot_openapi_ringkasan.json): path /v1/summaries beserta semua
-    skema yang dirujuknya (SummaryResponse, SummaryData, SalesFacts, ..., ErrorResponse)."""
+    skema yang dirujuknya (SummaryResponse, SummaryData, SalesFacts, ..., ErrorResponse).
+    Diperbarui L9 (15 Des): hanya keterangan (description) yang berubah."""
     sebelum = json.loads((Path(__file__).parent / "snapshot_openapi_ringkasan.json").read_text(encoding="utf-8"))
     sekarang = _komponen_terpakai(client.get("/openapi.json").json(), "/v1/summaries")
     assert "SummaryResponse" in sekarang["components"]
