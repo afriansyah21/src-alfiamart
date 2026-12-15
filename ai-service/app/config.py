@@ -56,7 +56,7 @@ def load_settings() -> Settings:
         internal_api_key=key,
         # Bawaan MATI (fail-closed): skenario uji hanya menyala bila sengaja diisi true.
         stub_scenarios=_flag("STUB_SCENARIOS", "false"),
-        # Boleh kosong. Layanan tetap jalan, ringkasan memakai template (fallback: true).
+        # Boleh kosong. Layanan tetap jalan, ringkasan dan jawaban chat penjualan memakai template (fallback: true).
         # Berbeda dengan INTERNAL_API_KEY: tanpa LLM layanan masih aman dan berguna, tanpa kunci internal tidak.
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),

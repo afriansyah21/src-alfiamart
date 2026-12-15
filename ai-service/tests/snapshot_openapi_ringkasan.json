@@ -23,7 +23,7 @@
     "ErrorBody": {
       "properties": {
         "code": {
-          "description": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | MODEL_UNAVAILABLE | INTERNAL_ERROR",
+          "description": "VALIDATION_ERROR | UNAUTHORIZED | MODEL_UNAVAILABLE | INTERNAL_ERROR dari endpoint /v1/*; NOT_FOUND | METHOD_NOT_ALLOWED untuk path atau metode HTTP yang tidak ada; HTTP_ERROR untuk galat HTTP lain dari kerangka (jarang)",
           "title": "Code",
           "type": "string"
         },
@@ -235,7 +235,7 @@
           "type": "boolean"
         },
         "generated_at": {
-          "description": "Kapan ringkasan dibuat (ringkasan disimpan di cache)",
+          "description": "Waktu ringkasan dibuat layanan AI (WIB, +07:00). Layanan AI tidak menyimpan cache; cache ringkasan ada di Express, jadi waktu ini bisa lebih awal dari saat dasbor dibuka",
           "format": "date-time",
           "title": "Generated At",
           "type": "string"

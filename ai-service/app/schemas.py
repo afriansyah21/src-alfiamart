@@ -54,7 +54,11 @@ class ChatRequest(BaseModel):
 
     message: str = Field(min_length=1, max_length=500, description="Pesan owner, 1-500 karakter")
     session_id: UUID = Field(description="Dibuat Express, satu per percakapan. Dipakai untuk jejak di log")
-    channel: Literal["web", "telegram"] = Field(default="web", description="Asal pesan; menentukan format jawaban")
+    channel: Literal["web", "telegram"] = Field(
+        default="web",
+        description='Asal pesan; menentukan format jawaban. Dasbor mengirim "web"; "telegram" tersisa dari rencana '
+        'awal (integrasi Telegram sudah dihapus) dan tetap diterima demi kontrak',
+    )
     history: list[ChatTurn] = Field(
         default_factory=list,
         max_length=6,
@@ -165,7 +169,10 @@ class SummaryData(BaseModel):
     facts: SalesFacts | PriceChangeFacts | None = Field(description="Angka untuk program; null bila data belum bisa diambil")
     text: str = Field(min_length=1, description="Kalimat ringkasan untuk owner")
     fallback: bool = False
-    generated_at: datetime = Field(description="Kapan ringkasan dibuat (ringkasan disimpan di cache)")
+    generated_at: datetime = Field(
+        description="Waktu ringkasan dibuat layanan AI (WIB, +07:00). Layanan AI tidak menyimpan cache; cache "
+        "ringkasan ada di Express, jadi waktu ini bisa lebih awal dari saat dasbor dibuka"
+    )
 
 
 class SummaryResponse(BaseModel):
@@ -179,7 +186,9 @@ class HealthData(BaseModel):
     status: Literal["ok"]
     model_intent: Literal["loaded", "stub"]
     llm: Literal["aktif", "nonaktif"] = Field(
-        default="nonaktif", description="aktif = kunci LLM terpasang; nonaktif = teks ringkasan memakai template"
+        default="nonaktif",
+        description="aktif = kunci LLM terpasang: teks ringkasan dan jawaban chat penjualan ditulis LLM (template bila "
+        "LLM gagal); nonaktif = keduanya selalu memakai template",
     )
 
 
@@ -194,7 +203,11 @@ class ErrorDetail(BaseModel):
 
 
 class ErrorBody(BaseModel):
-    code: str = Field(description="VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | MODEL_UNAVAILABLE | INTERNAL_ERROR")
+    code: str = Field(
+        description="VALIDATION_ERROR | UNAUTHORIZED | MODEL_UNAVAILABLE | INTERNAL_ERROR dari endpoint /v1/*; "
+        "NOT_FOUND | METHOD_NOT_ALLOWED untuk path atau metode HTTP yang tidak ada; HTTP_ERROR untuk galat HTTP lain "
+        "dari kerangka (jarang)"
+    )
     message: str
     details: list[ErrorDetail] | None = None
 

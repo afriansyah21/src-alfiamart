@@ -592,7 +592,8 @@ def test_skenario_no_data_tidak_memanggil_backend_dan_llm(client, pasang):
 
 def test_skema_openapi_chat_sama_dengan_sebelum_l6(client):
     """Potret diambil sebelum tugas L6 (tests/snapshot_openapi_chat.json): path /v1/chat beserta semua skema yang
-    dirujuknya (ChatRequest, ChatResponse, ChatData, PriceProposal, PriceRevert, Source, ErrorResponse, ...)."""
+    dirujuknya (ChatRequest, ChatResponse, ChatData, PriceProposal, PriceRevert, Source, ErrorResponse, ...).
+    Diperbarui L9 (15 Des): hanya keterangan (description) yang berubah."""
     sebelum = json.loads((Path(__file__).parent / "snapshot_openapi_chat.json").read_text(encoding="utf-8"))
     sekarang = _komponen_terpakai(client.get("/openapi.json").json(), "/v1/chat")
     assert "ChatResponse" in sekarang["components"]
