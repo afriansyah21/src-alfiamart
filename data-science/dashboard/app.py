@@ -123,7 +123,7 @@ def tampil(fig: go.Figure) -> None:
 
 
 def info_kurang(pesan: str) -> None:
-    st.info(f"ℹ️ {pesan}")
+    st.info(pesan, icon=":material/info:")
 
 
 def pertanyaan(teks: str) -> None:
@@ -462,14 +462,17 @@ with tab[3]:
                             customdata=np.c_[b["stok"], b["terjual_per_hari"], b["hari_tersisa"]],
                             hovertemplate="<b>%{y}</b><br>Stok %{customdata[0]:,.0f}<br>Terjual %{customdata[1]:.1f}/hari"
                                           "<br>Cukup %{customdata[2]:.1f} hari<extra></extra>")
-        for batas, label in [(3, "3 hari"), (7, "7 hari")]:
-            fig.add_vline(x=batas, line_width=1, line_dash="dot", line_color=NETRAL,
-                          annotation_text=label, annotation_position="top")
+        # Label garis 3 dan 7 hari ditulis di keterangan, bukan di grafik: di layar HP kedua label bertumpuk.
+        for batas in (3, 7):
+            fig.add_vline(x=batas, line_width=1, line_dash="dot", line_color=NETRAL)
         fig.update_layout(barmode="overlay")
         fig.update_yaxes(categoryorder="array", categoryarray=list(bag["produk"]))
         st.markdown(f"**Stok cukup untuk berapa hari? ({A.NAMA_CABANG[pilih]})**")
-        tampil(tata(fig, max(360, 22 * len(bag)), None).update_xaxes(title="Cukup untuk ... hari (dipotong di 60)",
-                                                                      range=[0, 68]))
+        st.caption("Garis titik-titik = batas 3 hari (kritis) dan 7 hari (menipis). Batang lebih dari 60 hari "
+                   "dipotong di 60.")
+        # margin kanan memberi ruang label "90,6 hari" di ujung batang (di HP grafiknya sempit)
+        tampil(tata(fig, max(360, 22 * len(bag)), None).update_xaxes(title="Cukup untuk berapa hari", range=[0, 68])
+               .update_layout(margin_r=64))
 
 
 # ---------------------------------------------------------------- Prediksi
@@ -585,9 +588,11 @@ with tab[5]:
                             line=dict(color=WARNA_CABANG["alfiamart1"], width=2), name="Rata-rata 7 hari",
                             hovertemplate="Rata-rata 7 hari %{y:,.1f}<extra></extra>")
             fig.add_vline(x=u["tanggal"], line_width=1, line_dash="dot", line_color=NETRAL)
-            fig.add_annotation(x=u["tanggal"], y=1, yref="paper", showarrow=False, xanchor="left", yanchor="top",
-                               text=f" Harga {A.rupiah(u['harga_lama'])} → {A.rupiah(u['harga_baru'])}")
             fig.update_layout(hovermode="x unified")
+            # Keterangan harga ditulis di luar grafik: anotasi teks di dalam grafik membuat sumbu tanggal melebar
+            # jauh melewati data terakhir, terutama di layar HP.
+            st.caption(f"Garis titik-titik = {A.tanggal_id(u['tanggal'])}, harga {A.rupiah(u['harga_lama'])} → "
+                       f"{A.rupiah(u['harga_baru'])}.")
             tampil(tata(fig, 340, f"Terjual ({u['produk']})"))
 
 
