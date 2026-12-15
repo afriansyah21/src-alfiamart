@@ -86,6 +86,8 @@ DATABASE_URL=postgres://... JWT_SECRET=x SERVICE_API_KEY=svc npm test
   Minta kuncinya ke FS dan jangan masukkan ke repo.
 
 ## Cara kerja mode offline kasir
+- **Scan barcode:** scanner yang bertindak sebagai keyboard (keyboard-wedge) dapat dipakai pada kolom scan di halaman kasir; barcode harus sama dengan SKU produk. Owner memasukkan barcode saat menambahkan produk. Kasir memindai barcode untuk menambahkan produk ke keranjang.
+- **Cetak struk:** setelah transaksi disimpan ke perangkat, dialog cetak browser terbuka otomatis, termasuk saat offline. Pilih printer Epson yang terpasang di laptop dan ukuran kertas yang sesuai.
 - **Setiap transaksi ditulis dulu ke IndexedDB** (`outbox`) dengan `client_id` unik, baru dikirim. Jadi tidak ada transaksi yang hilang
   walaupun tab ditutup atau internet putus di tengah pengiriman.
 - **Daftar produk dan harga** disalin ke IndexedDB setiap kali online. Saat offline, kasir memakai salinan terakhir dan
@@ -106,7 +108,7 @@ DATABASE_URL=postgres://... JWT_SECRET=x SERVICE_API_KEY=svc npm test
 4. Uji menyeluruh bersama PIC UMKM, panduan penggunaan, dan dokumentasi (FS-15).
 
 ## Belum ada di starter ini (sengaja)
-Impor langsung `.xlsx` (saat ini CSV; Excel bisa disimpan sebagai CSV), deploy, rate limiting login, pencetakan struk,
+Impor langsung `.xlsx` (saat ini CSV; Excel bisa disimpan sebagai CSV), deploy, rate limiting login,
 serta penghubung chatbot (AE) dan dasbor (DS) ke web.
 Bagian itu menyusul sesuai langkah di spreadsheet urutan pengerjaan.
 

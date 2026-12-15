@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
 import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox, replaceProducts } from '../offline/db.js';
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
+import { findProductByBarcode } from '../utils/barcode.js';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
 import Select from '../components/Select.jsx';
@@ -45,6 +47,7 @@ export default function Kasir() {
   const [products, setProducts]     = useState([]);
   const [updatedAt, setUpdatedAt]   = useState(null);
   const [q, setQ]                   = useState('');
+  const [barcode, setBarcode]       = useState('');
   const [cart, setCart]             = useState({});
   const [payment, setPayment]       = useState('tunai');
   const [selectedBranch, setSelectedBranch] = useState(user?.role === 'owner' ? '' : user?.branch || '');
@@ -52,6 +55,8 @@ export default function Kasir() {
   const [online, setOnline]         = useState(navigator.onLine);
   const [syncing, setSyncing]       = useState(false);
   const [serverDown, setServerDown] = useState(false);
+  const [receipt, setReceipt]       = useState(null);
+  const printedReceiptId = useRef(null);
 
   const reloadOutbox = useCallback(async () => setOutbox(await getOutbox()), []);
 
@@ -112,6 +117,22 @@ export default function Kasir() {
     const id = setInterval(doSync, 20000);
     return () => clearInterval(id);
   }, [pending, online, doSync]);
+
+  useEffect(() => {
+    if (!receipt || printedReceiptId.current === receipt.client_id) return;
+    printedReceiptId.current = receipt.client_id;
+    const clearReceipt = () => {
+      setReceipt((current) => current?.client_id === receipt.client_id ? null : current);
+    };
+    window.addEventListener('afterprint', clearReceipt, { once: true });
+    try {
+      window.print();
+    } catch (err) {
+      window.removeEventListener('afterprint', clearReceipt);
+      setReceipt(null);
+      toast.error(`Dialog cetak gagal dibuka: ${err.message}`);
+    }
+  }, [receipt, toast]);
 
   /* ---- Kalkulasi Keranjang ---- */
   const byId  = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -181,11 +202,12 @@ export default function Kasir() {
       }
     }
     const now = new Date().toISOString();
-    await putOutbox({
+    const transaction = {
       client_id: uuid(), payment_method: payment, occurred_at: now, created_at: now, status: 'tertunda', total,
       ...(isOwner ? { branch: selectedBranch } : {}),
       items: lines.map((l) => ({ product_id: l.id, name: l.name, qty: l.qty, unit_price: l.price })),
-    });
+    };
+    await putOutbox(transaction);
     // Kurangi stok lokal (state & IndexedDB) agar saat mode offline stok langsung berkurang
     const qtyById = new Map(lines.map((l) => [l.id, l.qty]));
     const nextProducts = products.map((p) => {
@@ -204,8 +226,23 @@ export default function Kasir() {
     await replaceProducts(nextProducts);
     setCart({});
     await reloadOutbox();
+    setReceipt({
+      ...transaction,
+      cashier: user?.name || user?.username || 'Kasir',
+      branch_name: branchName || 'SRC Alfiamart',
+    });
     toast.success(online ? 'Transaksi berhasil disimpan' : 'Tersimpan di perangkat (offline)');
     if (navigator.onLine) doSync();
+  };
+
+  const addScannedProduct = (event) => {
+    event.preventDefault();
+    const code = barcode.trim();
+    const product = findProductByBarcode(products, code);
+    if (product) add(product);
+    else if (code) toast.error(`Barcode "${code}" tidak ditemukan di katalog.`);
+    setBarcode('');
+    event.currentTarget.querySelector('input')?.focus();
   };
 
   const retry   = async (t) => { await putOutbox({ ...t, status: 'tertunda', error: undefined }); await reloadOutbox(); doSync(); };
@@ -231,6 +268,7 @@ export default function Kasir() {
   const shown    = filtered.slice(0, SHOW_MAX);
 
   return (
+    <>
     <div className="space-y-6 pb-12">
       {/* ── Status Bar Kasir & Sinkronisasi ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
@@ -305,6 +343,21 @@ export default function Kasir() {
 
         {/* ---- Bagian Kiri: Pencarian & Grid Produk ---- */}
         <section aria-label="Daftar produk" className="space-y-4">
+          <form onSubmit={addScannedProduct} className="relative">
+            <Tag size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D6212A]" />
+            <label htmlFor="scan-barcode" className="sr-only">Scan barcode produk</label>
+            <input
+              id="scan-barcode"
+              type="text"
+              inputMode="none"
+              autoComplete="off"
+              autoFocus
+              className="field !pl-11 h-12 border-[#FECACA] text-sm shadow-xs placeholder:text-[#94A3B8]"
+              placeholder="Scan barcode untuk menambah ke keranjang..."
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+            />
+          </form>
           <div className="relative">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <label htmlFor="cari" className="sr-only">Cari produk kasir</label>
@@ -609,5 +662,37 @@ export default function Kasir() {
         )}
       </section>
     </div>
+    {receipt && createPortal(
+      <div id="receipt-print" className="print-receipt">
+        <header className="receipt-center">
+          <strong>SRC Alfiamart</strong>
+          <div>{receipt.branch_name}</div>
+        </header>
+        <hr />
+        <div>Waktu: {dateTime(receipt.occurred_at)}</div>
+        <div>Kasir: {receipt.cashier}</div>
+        <div>ID: {receipt.client_id.slice(0, 8).toUpperCase()}</div>
+        <hr />
+        {receipt.items.map((item) => (
+          <div key={item.product_id} className="receipt-item">
+            <div>{item.name}</div>
+            <div className="receipt-row">
+              <span>{item.qty} x {rupiah(item.unit_price)}</span>
+              <span>{rupiah(item.qty * item.unit_price)}</span>
+            </div>
+          </div>
+        ))}
+        <hr />
+        <div className="receipt-row receipt-total">
+          <strong>TOTAL</strong>
+          <strong>{rupiah(receipt.total)}</strong>
+        </div>
+        <div>Pembayaran: {receipt.payment_method.toUpperCase()}</div>
+        <hr />
+        <footer className="receipt-center">Terima kasih telah berbelanja</footer>
+      </div>,
+      document.body,
+    )}
+    </>
   );
 }

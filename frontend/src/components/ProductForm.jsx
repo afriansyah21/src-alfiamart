@@ -225,8 +225,24 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             </div>
           </div>
           <div>
-            <label htmlFor="sku" className="label">SKU (kode produk)</label>
-            <input id="sku" className="field" value={form.sku} onChange={set('sku')} disabled={editing} autoFocus={!editing} />
+            <label htmlFor="sku" className="label">SKU / barcode produk</label>
+            <input
+              id="sku"
+              className="field"
+              value={form.sku}
+              onChange={set('sku')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !editing) {
+                  e.preventDefault();
+                  document.getElementById('pname')?.focus();
+                }
+              }}
+              disabled={editing}
+              autoFocus={!editing}
+              autoComplete="off"
+              placeholder="Scan barcode atau masukkan SKU"
+            />
+            {!editing && <p className="hint mt-1">Scan barcode; nilainya disimpan sebagai SKU unik produk.</p>}
             {errors.sku && <p className="error-text mt-1">{errors.sku}</p>}
           </div>
           <div>
