@@ -84,7 +84,7 @@
       "properties": {
         "channel": {
           "default": "web",
-          "description": "Asal pesan; menentukan format jawaban",
+          "description": "Asal pesan; menentukan format jawaban. Dasbor mengirim \"web\"; \"telegram\" tersisa dari rencana awal (integrasi Telegram sudah dihapus) dan tetap diterima demi kontrak",
           "enum": [
             "web",
             "telegram"
@@ -167,7 +167,7 @@
     "ErrorBody": {
       "properties": {
         "code": {
-          "description": "VALIDATION_ERROR | UNAUTHORIZED | NOT_FOUND | MODEL_UNAVAILABLE | INTERNAL_ERROR",
+          "description": "VALIDATION_ERROR | UNAUTHORIZED | MODEL_UNAVAILABLE | INTERNAL_ERROR dari endpoint /v1/*; NOT_FOUND | METHOD_NOT_ALLOWED untuk path atau metode HTTP yang tidak ada; HTTP_ERROR untuk galat HTTP lain dari kerangka (jarang)",
           "title": "Code",
           "type": "string"
         },

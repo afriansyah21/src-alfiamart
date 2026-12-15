@@ -1,15 +1,23 @@
 # Layanan AI SRC Alfiamart
 
-**Status: sebagian stub.** Bentuk request dan response sudah sesuai kontrak. Chat untuk `tanya_produk`, `ubah_harga`,
-`tanya_panduan`, dan `di_luar_konteks` sudah memakai data produk asli dari Express bila `BACKEND_URL` diisi (lihat
-[Jawaban chat per intent](#jawaban-chat-per-intent)). Angka ringkasan (`/v1/summaries`) dan jawaban chat
-`cek_penjualan` serta `analisis_bisnis` dihitung dari data transaksi dan riwayat harga asli bila `BACKEND_URL` dan
-`SERVICE_API_KEY` terisi (lihat [Ringkasan dari data asli](#ringkasan-dari-data-asli) dan
-[Chat penjualan dari data asli](#chat-penjualan-dari-data-asli)). Angka contoh hanya muncul di mode data contoh
-(`USE_SAMPLE_DATA=true`, lihat [Sumber data](#sumber-data)).
-Teks ringkasan dan jawaban penjualan ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; kalau LLM gagal, template dipakai
-(`fallback: true`).
-Intent pesan sudah ditebak **model intent** (TF-IDF + Logistic Regression, akurasi test 82,8%) bila `model/intent_model.joblib` ada.
+**Status.** Bentuk request dan response sesuai kontrak (`app/schemas.py`).
+
+- Bila `BACKEND_URL` dan `SERVICE_API_KEY` terisi, `tanya_produk` dan `ubah_harga` memakai data produk asli dari Express
+  (pembatalan harga juga memakai riwayat harga; lihat [Jawaban chat per intent](#jawaban-chat-per-intent)). Angka
+  ringkasan (`/v1/summaries`) dihitung dari transaksi dan riwayat harga asli, jawaban `cek_penjualan` serta
+  `analisis_bisnis` dari transaksi asli (lihat [Ringkasan dari data asli](#ringkasan-dari-data-asli) dan
+  [Chat penjualan dari data asli](#chat-penjualan-dari-data-asli)).
+- Teks ringkasan dan jawaban penjualan ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; bila kunci kosong, LLM gagal, atau
+  jawabannya ditolak penjaga, template dipakai (`fallback: true`).
+- `tanya_panduan` dijawab RAG FAQ bila `RAG_ENABLED=true` (butuh juga `LLM_API_KEY` dan index FAQ yang cocok); bila LLM
+  gagal, isi potongan FAQ teratas yang dikirim (`fallback: true`). Bila RAG nonaktif, embedding gagal, atau tidak ada
+  potongan yang cukup mirip, bot membalas penunjuk ke dokumen FAQ (`FAQ_URL`).
+- `di_luar_konteks` dan pesan yang ditolak pengaman topik (`app/domain_guard.py`) dijawab penolakan sopan.
+- Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka (lihat
+  [Sumber data](#sumber-data)).
+
+Intent pesan ditebak **model intent** (TF-IDF + Logistic Regression, model 13 Des: akurasi test 86,2%, macro-F1 0,859)
+bila `model/intent_model.joblib` ada.
 Penjelasan model, hasil evaluasi, dan cara melatih ulang ada di [`training/README.md`](training/README.md).
 
 ## Menjalankan di lokal
@@ -59,6 +67,8 @@ contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" 
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
 | `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
 | `app/entities.py` | Pengambil entitas: harga, periode, cabang (dipakai di `chat_flow.py`) | AE-1 |
+| `app/rag.py` | RAG FAQ untuk `tanya_panduan`: cari potongan `knowledge/faq/*.md` yang paling mirip, lalu LLM menulis jawaban lewat penjaga. Nonaktif bawaan (`RAG_ENABLED=false`) | AE-4 |
+| `app/domain_guard.py` | Pengaman topik sesudah model intent: pesan tanpa kata khas intentnya ditolak sebagai di luar konteks | AE-5 |
 | `training/` | Skrip training, evaluasi entitas, laporan hasil, dan README model intent | AE-1 |
 | `tests/` | Tes kontrak, periode, pengaturan, klien LLM, ringkasan, jawaban chat penjualan, model intent, entitas, pencocokan produk, dan alur chat | Semua |
 
@@ -225,8 +235,11 @@ yang sama dengan kartu ringkasan (`app/fakta.py`); LLM hanya menulis kalimatnya 
   memperhatikan cabang dengan penurunan terbesar; bila tidak, menjaga stok produk terlaris. Saran tidak memuat angka
   baru, dan LLM hanya boleh memakai saran ini.
 
-**Privasi.** Pesan owner tidak dikirim ke Gemini (keputusan tim: yang dikirim hanya angka agregat). Gemini hanya
-menerima DATA (fakta agregat yang sudah ditulis kode) dan tugas yang dipilih kode. Log mencatat satu baris per jawaban:
+**Privasi.** Untuk chat penjualan (`cek_penjualan` dan `analisis_bisnis`), pesan owner tidak dikirim ke Gemini
+(keputusan tim: yang dikirim hanya angka agregat). Gemini hanya menerima DATA (fakta agregat yang sudah ditulis kode)
+dan tugas yang dipilih kode. Pengecualian di layanan ini: bila RAG aktif, pesan `tanya_panduan` dikirim ke Gemini (untuk
+embedding dan penulisan jawaban), sesuai keputusan tim 9 Des (lihat [`training/README.md`](training/README.md)). Pesan
+intent lain tidak pernah dikirim ke Gemini. Log chat penjualan mencatat satu baris per jawaban:
 intent, mode, periode, cabang, jumlah baris, status LLM, dan `fallback`, tanpa pesan owner, angka bisnis, atau nama
 produk.
 
