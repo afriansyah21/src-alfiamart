@@ -69,7 +69,7 @@ Hal yang perlu diperhatikan:
 di folder `backend` (tidak butuh Python). Jalankan dari folder `backend`:
 
 ```powershell
-node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --cek     # lihat rencana, database tidak disentuh
+node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --cek     # periksa isi database dan rencana, tidak ada yang diubah
 node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs           # muat
 node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --batal   # kembalikan ke kondisi sebelum dimuat
 ```
@@ -77,8 +77,15 @@ node --env-file=.env ../data-science/data/demo/muat_ke_database.mjs --batal   # 
 - **Pertama kali:** 10 produk seed diganti nama, satuan, kategori, dan stoknya sesuai `produk.csv`, 18 produk lain
   ditambahkan, lalu transaksi dan perubahan harga **sampai jam sekarang** dimuat. Data "masa depan" tidak pernah dimuat.
   Harga produk mengikuti perubahan harga yang sudah lewat, dengan tanggal persis dari `riwayat_harga.csv`.
-- **Dijalankan lagi:** hanya menambah transaksi dan perubahan harga yang belum ada sampai jam sekarang. Jalankan sekali
-  sehari (atau sebelum demo) supaya "hari ini" tidak kosong.
+- **Dijalankan lagi:** menambah transaksi dan perubahan harga yang belum ada sampai jam sekarang, lalu menyamakan nama,
+  kategori, dan satuan produk (juga nama produk di transaksi demo) dengan data demo terbaru. Harga dan stok tidak
+  disentuh. Database yang pernah dimuat dengan data demo versi 9 Des (ID transaksinya sama) ikut diperbarui. Jalankan
+  sekali sehari (atau sebelum demo) supaya "hari ini" tidak kosong.
+- **Chatbot membaca database, bukan file CSV ini.** Setelah `git pull`, data baru baru terlihat di chatbot setelah skrip
+  ini dijalankan ke database di `backend/.env`. Pastikan juga log ai-service saat menyala menulis `Sumber data: backend`,
+  bukan `data contoh (USE_SAMPLE_DATA=true)`.
+- Skrip berhenti bila database sudah berisi lebih dari 100 transaksi lain sejak tanggal awal data demo, karena data demo
+  kemungkinan pernah dimuat dengan cara lain dan bisa jadi dobel. Pakai `--paksa` bila memang mau tetap dimuat.
 - `--tanpa-perubahan-harga`: perubahan harga tidak dimuat, misalnya bila mau dimasukkan manual lewat dasbor saat demo
   (lihat [Perubahan harga](#perubahan-harga)).
 - Semua dalam satu transaksi database: kalau gagal, tidak ada yang tersimpan. Sebelum pemuatan pertama, isi produk dan
