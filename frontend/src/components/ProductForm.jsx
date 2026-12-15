@@ -7,6 +7,7 @@ import { useToast } from './Toast.jsx';
 import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
 
 const LABELS = {
+  sku: 'SKU / Barcode',
   name: 'Nama',
   category: 'Kategori',
   unit: 'Satuan',
@@ -43,7 +44,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
 
   const validate = () => {
     const e = {};
-    if (!editing && !form.sku.trim()) e.sku = 'SKU wajib diisi';
+    if (!form.sku.trim()) e.sku = 'SKU wajib diisi';
     if (!form.name.trim()) e.name = 'Nama produk wajib diisi';
     if (parsePrice(form.price) === '') e.price = 'Harga wajib diisi dengan angka';
     if (form.stock_alfiamart1.trim() === '' || isNaN(Number(form.stock_alfiamart1)) || Number(form.stock_alfiamart1) < 0) {
@@ -90,6 +91,7 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
       const s2 = Math.max(0, parseInt(form.stock_alfiamart2, 10) || 0);
       const totalStock = s1 + s2;
       const body = {
+        sku:              form.sku.trim(),
         name:             form.name.trim(),
         category:         form.category.trim() || 'Lainnya',
         unit:             form.unit.trim() || 'pcs',
@@ -114,6 +116,20 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
       toast.error(errorMessage(err));
       setReviewing(false);
     } finally { setBusy(false); }
+  };
+
+  const removeProduct = async () => {
+    if (!editing || !window.confirm(`Hapus produk "${product.name}"? Riwayat transaksi lama tetap tersimpan, namun produk akan dihapus dari katalog.`)) return;
+    setBusy(true);
+    try {
+      await api.delete(`/products/${product.id}`);
+      toast.success('Produk dihapus dari katalog');
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = (e) => {
@@ -237,7 +253,6 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
                   document.getElementById('pname')?.focus();
                 }
               }}
-              disabled={editing}
               autoFocus={!editing}
               autoComplete="off"
               placeholder="Scan barcode atau masukkan SKU"
@@ -316,11 +331,24 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             </div>
             <p className="hint text-[11px]">Total stok otomatis dijumlahkan dari kedua cabang.</p>
           </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {editing ? 'Tinjau perubahan' : busy ? 'Menyimpan…' : 'Tambah produk'}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {editing ? (
+              <button
+                type="button"
+                className="btn btn-secondary text-[#DC2626] hover:bg-[#FEF2F2]"
+                onClick={removeProduct}
+                disabled={busy}
+              >
+                <Trash2 size={15} />
+                <span>Hapus Produk</span>
+              </button>
+            ) : <span />}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {editing ? 'Tinjau perubahan' : busy ? 'Menyimpan…' : 'Tambah produk'}
+              </button>
+            </div>
           </div>
         </form>
       )}

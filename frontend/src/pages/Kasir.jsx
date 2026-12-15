@@ -47,7 +47,6 @@ export default function Kasir() {
   const [products, setProducts]     = useState([]);
   const [updatedAt, setUpdatedAt]   = useState(null);
   const [q, setQ]                   = useState('');
-  const [barcode, setBarcode]       = useState('');
   const [cart, setCart]             = useState({});
   const [payment, setPayment]       = useState('tunai');
   const [selectedBranch, setSelectedBranch] = useState(user?.role === 'owner' ? '' : user?.branch || '');
@@ -235,15 +234,44 @@ export default function Kasir() {
     if (navigator.onLine) doSync();
   };
 
-  const addScannedProduct = (event) => {
-    event.preventDefault();
-    const code = barcode.trim();
-    const product = findProductByBarcode(products, code);
-    if (product) add(product);
-    else if (code) toast.error(`Barcode "${code}" tidak ditemukan di katalog.`);
-    setBarcode('');
-    event.currentTarget.querySelector('input')?.focus();
-  };
+  // Global barcode scanner listener: tanpa perlu klik input apa pun, scan langsung masuk ke keranjang
+  useEffect(() => {
+    let buffer = '';
+    let timer = null;
+
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+      if (e.key === 'Enter') {
+        const code = buffer.trim();
+        buffer = '';
+        if (timer) clearTimeout(timer);
+        if (code.length >= 2) {
+          e.preventDefault();
+          const product = findProductByBarcode(products, code);
+          if (product) add(product);
+          else toast.error(`Barcode "${code}" tidak ditemukan di katalog.`);
+        }
+        return;
+      }
+
+      if (e.key.length === 1) {
+        buffer += e.key;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => { buffer = ''; }, 150);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (timer) clearTimeout(timer);
+    };
+  }, [products, toast]);
 
   const retry   = async (t) => { await putOutbox({ ...t, status: 'tertunda', error: undefined }); await reloadOutbox(); doSync(); };
   const discard = async (t) => {
@@ -343,21 +371,6 @@ export default function Kasir() {
 
         {/* ---- Bagian Kiri: Pencarian & Grid Produk ---- */}
         <section aria-label="Daftar produk" className="space-y-4">
-          <form onSubmit={addScannedProduct} className="relative">
-            <Tag size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D6212A]" />
-            <label htmlFor="scan-barcode" className="sr-only">Scan barcode produk</label>
-            <input
-              id="scan-barcode"
-              type="text"
-              inputMode="none"
-              autoComplete="off"
-              autoFocus
-              className="field !pl-11 h-12 border-[#FECACA] text-sm shadow-xs placeholder:text-[#94A3B8]"
-              placeholder="Scan barcode untuk menambah ke keranjang..."
-              value={barcode}
-              onChange={(event) => setBarcode(event.target.value)}
-            />
-          </form>
           <div className="relative">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <label htmlFor="cari" className="sr-only">Cari produk kasir</label>

@@ -10,7 +10,7 @@ import {
 const FIELDS = 'id, sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description, is_active, created_at, updated_at';
 
 async function searchProducts({ q, category, page, limit }, { onlyActive }) {
-  const where = [];
+  const where = ['deleted_at IS NULL'];
   const params = [];
   if (onlyActive) where.push('is_active = TRUE');
   if (q) { params.push(`%${q.toLowerCase()}%`); where.push(`(lower(name) LIKE $${params.length} OR lower(sku) LIKE $${params.length})`); }
@@ -35,7 +35,7 @@ catalogRouter.get('/', validate(productListQuery, 'query'), async (req, res, nex
 
 catalogRouter.get('/categories', async (_req, res, next) => {
   try {
-    const { rows } = await query('SELECT category, count(*)::int AS total FROM products WHERE is_active = TRUE GROUP BY category ORDER BY category');
+    const { rows } = await query('SELECT category, count(*)::int AS total FROM products WHERE is_active = TRUE AND deleted_at IS NULL GROUP BY category ORDER BY category');
     res.json({ success: true, data: rows });
   } catch (err) { next(err); }
 });
@@ -109,15 +109,15 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       if (changes.is_active !== undefined || stockChanged) next.auto_disabled_by_stock = false;
       const { rows } = await c.query(
         `UPDATE products 
-         SET name=$2, category=$3, unit=$4, price=$5, stock=$6, stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9, description=$10, is_active=$11, auto_disabled_by_stock=$12, updated_at=now()
+         SET sku=$2, name=$3, category=$4, unit=$5, price=$6, stock=$7, stock_alfiamart1=$8, stock_alfiamart2=$9, image_url=$10, description=$11, is_active=$12, auto_disabled_by_stock=$13, updated_at=now()
          WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
+        [id, next.sku, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);
       }
       return rows[0];
-    });
+    }).catch((err) => { throw err.code === '23505' ? conflict(`SKU "${changes.sku}" sudah dipakai produk lain`, 'SKU_EXISTS') : err; });
     res.json({ success: true, data: product });
   } catch (err) { next(err); }
 });
@@ -130,8 +130,8 @@ router.delete('/:id', requireRole('owner'), validate(idParam, 'params'), async (
       // Cek apakah produk pernah digunakan dalam transaksi
       const hasTx = (await c.query('SELECT 1 FROM transaction_items WHERE product_id = $1 LIMIT 1', [id])).rows.length > 0;
       if (hasTx) {
-        // Jika ada transaksi, jangan hapus fisik agar integrity laporan kasir tetap utuh, tandai is_active = FALSE
-        await c.query('UPDATE products SET is_active = FALSE, auto_disabled_by_stock = FALSE, updated_at = now() WHERE id = $1', [id]);
+        // Jika ada transaksi, simpan data lama untuk riwayat transaksi namun sembunyikan dari katalog owner, kasir, dan publik
+        await c.query('UPDATE products SET deleted_at = now(), is_active = FALSE, auto_disabled_by_stock = FALSE, updated_at = now() WHERE id = $1', [id]);
       } else {
         // Jika belum pernah ditransaksikan, hapus fisik sepenuhnya dari database
         await c.query('DELETE FROM price_history WHERE product_id = $1', [id]);
