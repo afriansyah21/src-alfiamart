@@ -114,7 +114,11 @@ export default function Akun() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
-          {users.map((u) => {
+          {users
+            .filter((u, idx, arr) =>
+              arr.findIndex((x) => x.role === u.role && (x.branch || '') === (u.branch || '')) === idx
+            )
+            .map((u) => {
             const f = forms[u.id] || { username: '', password: '' };
             const isOwnerAcc = u.role === 'owner';
             const isBusy = savingId === u.id;
