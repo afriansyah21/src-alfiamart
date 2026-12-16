@@ -1,3 +1,5 @@
+import api from './api/client.js';
+
 // Default banner promo minimarket SRC Alfiamart
 export const DEFAULT_BANNERS = [
   {
@@ -67,4 +69,25 @@ export function saveStoredBanners(banners) {
   } catch (err) {
     console.error('Gagal menyimpan banner ke localStorage', err);
   }
+}
+
+export async function fetchBanners() {
+  try {
+    const res = await api.get('/banners');
+    const rows = res.data?.data;
+    if (Array.isArray(rows) && rows.length > 0) {
+      saveStoredBanners(rows);
+      return rows;
+    }
+  } catch (err) {
+    console.error('Gagal memuat banner dari server', err);
+  }
+  return getStoredBanners();
+}
+
+export async function saveBannersToApi(banners) {
+  const res = await api.put('/banners', { banners });
+  const saved = Array.isArray(res.data?.data) && res.data.data.length > 0 ? res.data.data : banners;
+  saveStoredBanners(saved);
+  return saved;
 }
