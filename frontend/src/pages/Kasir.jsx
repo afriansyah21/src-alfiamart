@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
 import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox, replaceProducts } from '../offline/db.js';
@@ -232,7 +231,6 @@ export default function Kasir() {
       branch_name: branchName || 'SRC Alfiamart',
     });
     toast.success(online ? 'Transaksi berhasil disimpan' : 'Tersimpan di perangkat (offline)');
-    setTimeout(() => window.print(), 120);
     if (navigator.onLine) doSync();
   };
 

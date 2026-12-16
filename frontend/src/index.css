@@ -352,26 +352,6 @@ select.field:disabled {
 .badge-ok       { background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; }
 .badge-fail     { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
 
-.print-receipt { display: none; }
-
-@media print {
-  @page { margin: 4mm; }
-  body > #root { display: none !important; }
-  body > #receipt-print {
-    display: block !important;
-    width: 72mm;
-    color: #000;
-    background: #fff;
-    font: 10px/1.4 "Courier New", monospace;
-  }
-  #receipt-print hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-  #receipt-print .receipt-center { text-align: center; }
-  #receipt-print .receipt-center strong { font-size: 14px; }
-  #receipt-print .receipt-item { margin: 4px 0; }
-  #receipt-print .receipt-row { display: flex; justify-content: space-between; gap: 8px; }
-  #receipt-print .receipt-total { font-size: 12px; }
-}
-
 /* ------------------------------------------------------------------ */
 /*  BOTTOM BAR & SHEET KASIR                                            */
 /* ------------------------------------------------------------------ */
@@ -475,23 +455,30 @@ select.field:disabled {
     size: 58mm auto;
     margin: 0;
   }
-  body * {
-    visibility: hidden !important;
+
+  html,
+  body {
+    width: 58mm;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  #receipt-print,
-  #receipt-print * {
-    visibility: visible !important;
+
+  body > #root {
+    display: none !important;
   }
+
   #receipt-print {
     display: block !important;
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
-    max-width: 44mm;
+    position: static;
+    width: 44mm;
+    max-width: 100%;
+    margin: 0;
     padding: 2mm 3mm;
     box-sizing: border-box;
     background: #fff;
     color: #000;
+    font-family: Arial, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
