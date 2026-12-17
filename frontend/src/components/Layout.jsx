@@ -214,18 +214,18 @@ export default function Layout() {
               );
             })}
           </nav>
-            <div className="border-t border-line p-3">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn btn-secondary w-full"
-              >
-                <LogOut size={16} />
-                Keluar
-              </button>
-            </div>
-          </aside>
-        </div>
+          <div className="border-t border-line p-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="btn btn-secondary w-full"
+            >
+              <LogOut size={16} />
+              Keluar
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* ── Main Konten ── */}
       <main className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">

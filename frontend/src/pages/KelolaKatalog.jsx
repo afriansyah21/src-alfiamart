@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
-import { getStoredBanners, saveStoredBanners } from '../banners.js';
+import { fetchBanners, getStoredBanners, saveBannersToApi } from '../banners.js';
 import ProductImage from '../components/ProductImage.jsx';
 import { processBannerImage } from '../utils/imageProcessor.js';
 import { useToast } from '../components/Toast.jsx';
@@ -22,6 +22,10 @@ function initials(name) {
 export default function KelolaKatalog() {
   const toast = useToast();
   const [banners, setBanners] = useState(getStoredBanners);
+
+  useEffect(() => {
+    fetchBanners().then(setBanners);
+  }, []);
   const [activeBanner, setActiveBanner] = useState(0);
 
   // Modal edit banner
@@ -77,15 +81,19 @@ export default function KelolaKatalog() {
     });
   };
 
-  const handleSaveBanner = (e) => {
+  const handleSaveBanner = async (e) => {
     e.preventDefault();
     if (!editingBanner) return;
 
     const updated = banners.map((b) => (b.id === editingBanner.id ? { ...b, ...bannerForm } : b));
-    setBanners(updated);
-    saveStoredBanners(updated);
-    toast.success(`Banner #${editingBanner.id} berhasil diperbarui`);
-    setEditingBanner(null);
+    try {
+      const saved = await saveBannersToApi(updated);
+      setBanners(saved);
+      toast.success(`Banner #${editingBanner.id} berhasil diperbarui`);
+      setEditingBanner(null);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   };
 
   // Upload file gambar lokal: auto-crop ke rasio bingkai 1120x256 (tanpa stretch) & kompres <= 300 KB

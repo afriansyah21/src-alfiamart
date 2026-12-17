@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
-import { getStoredBanners } from '../banners.js';
+import { fetchBanners, getStoredBanners } from '../banners.js';
 import ProductImage from '../components/ProductImage.jsx';
 import Modal from '../components/Modal.jsx';
 import { Search, Package, AlertCircle, ChevronLeft, ChevronRight, Tag, ShoppingBag, Sparkles, Store, MapPin, ExternalLink } from 'lucide-react';
@@ -32,8 +32,9 @@ export default function Katalog() {
   // Produk yang diklik untuk melihat detail
   const [selectedProduct, setSelectedProduct] = useState(null);
 
-  // Dengarkan perubahan banner dari menu Kelola Katalog Owner
+  // Dengarkan perubahan banner dari menu Kelola Katalog Owner & muat dari database
   useEffect(() => {
+    fetchBanners().then(setBanners);
     const handleUpdate = () => setBanners(getStoredBanners());
     window.addEventListener('banners:updated', handleUpdate);
     return () => window.removeEventListener('banners:updated', handleUpdate);

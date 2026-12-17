@@ -4,9 +4,10 @@ import { dateTime, rupiah } from '../format.js';
 import Modal from '../components/Modal.jsx';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
+import ReceiptPrint from '../components/ReceiptPrint.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useAuth } from '../auth.jsx';
-import { ChevronLeft, ChevronRight, Download, Eye, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Eye, FileText, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 
 const LIMIT = 20;
 const BRANCH_NAMES = { alfiamart1: 'Alfiamart 1', alfiamart2: 'Alfiamart 2' };
@@ -52,6 +53,26 @@ export default function TransactionHistory() {
   const [busy, setBusy] = useState(false);
   const [newProductId, setNewProductId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
+  const [printReceipt, setPrintReceipt] = useState(null);
+
+  const handlePrintReceipt = (tx) => {
+    if (!tx) return;
+    setPrintReceipt({
+      client_id: tx.client_id || tx.id,
+      occurred_at: tx.occurred_at,
+      cashier_name: tx.cashier_name,
+      branch: tx.branch,
+      payment_method: tx.payment_method,
+      total: tx.total,
+      items: (tx.items || []).map((item) => ({
+        product_id: item.product_id,
+        name: item.product_name,
+        qty: item.qty,
+        unit_price: item.unit_price,
+      })),
+    });
+    setTimeout(() => window.print(), 120);
+  };
   const [exporting, setExporting] = useState('');
 
   const load = useCallback(async () => {
@@ -520,18 +541,25 @@ export default function TransactionHistory() {
                   </tfoot>
                 </table>
               </div>
-              {isOwner && !selected.cancelled_at && (
-                <div className="flex flex-wrap justify-end gap-2 border-t border-[#E2E8F0] pt-4">
-                  <button type="button" className="btn btn-danger" disabled={busy} onClick={cancelTransaction}>Batalkan transaksi</button>
-                  <button type="button" className="btn btn-primary" disabled={busy || productsLoading} onClick={startEditing}>
-                    <Pencil size={15} /> {productsLoading ? 'Memuat produk…' : 'Ubah transaksi'}
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-wrap justify-end gap-2 border-t border-[#E2E8F0] pt-4">
+                <button type="button" className="btn btn-secondary" onClick={() => handlePrintReceipt(selected)}>
+                  <Printer size={15} />
+                  <span>Cetak Struk</span>
+                </button>
+                {isOwner && !selected.cancelled_at && (
+                  <>
+                    <button type="button" className="btn btn-danger" disabled={busy} onClick={cancelTransaction}>Batalkan transaksi</button>
+                    <button type="button" className="btn btn-primary" disabled={busy || productsLoading} onClick={startEditing}>
+                      <Pencil size={15} /> {productsLoading ? 'Memuat produk…' : 'Ubah transaksi'}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </Modal>
       )}
+      <ReceiptPrint receipt={printReceipt} />
     </div>
   );
 }
