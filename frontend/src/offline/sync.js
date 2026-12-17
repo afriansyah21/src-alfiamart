@@ -23,6 +23,9 @@ export async function syncOutbox() {
           transactions: chunk.map((t) => ({
             client_id: t.client_id,
             payment_method: t.payment_method,
+            ...(t.cash_received != null ? { cash_received: t.cash_received } : {}),
+            ...(t.change_amount != null ? { change_amount: t.change_amount } : {}),
+            ...(t.bank_name ? { bank_name: t.bank_name } : {}),
             occurred_at: t.occurred_at,
             ...(t.branch ? { branch: t.branch } : {}),
             items: t.items.map(({ product_id, qty, unit_price }) => ({ product_id, qty, unit_price })),

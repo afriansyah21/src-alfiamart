@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   cashier_id      UUID NOT NULL REFERENCES users(id),
   branch          TEXT,
   payment_method  TEXT NOT NULL CHECK (payment_method IN ('tunai', 'qris', 'transfer')),
+  cash_received   NUMERIC(12,2),
+  change_amount   NUMERIC(12,2),
+  bank_name       TEXT,
   total           INTEGER NOT NULL CHECK (total >= 0),
   occurred_at     TIMESTAMPTZ NOT NULL,                     -- waktu transaksi di perangkat kasir
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),       -- waktu diterima server (sinkron)

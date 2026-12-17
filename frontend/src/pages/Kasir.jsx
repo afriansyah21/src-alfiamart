@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage } from '../api/client.js';
+import api, { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
 import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox, replaceProducts } from '../offline/db.js';
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
@@ -9,10 +9,11 @@ import { useAuth } from '../auth.jsx';
 import Select from '../components/Select.jsx';
 import ReceiptPrint from '../components/ReceiptPrint.jsx';
 import ProductImage from '../components/ProductImage.jsx';
+import KelolaTransaksiModal from '../components/KelolaTransaksiModal.jsx';
 import {
   Search, ShoppingCart, Wifi, WifiOff, RefreshCw, Send,
   Plus, Minus, Trash2, AlertCircle, Package, X, CheckCircle2,
-  Clock, XCircle, CreditCard, Banknote, QrCode, Tag
+  Clock, XCircle, CreditCard, Banknote, QrCode, Tag, Settings, Landmark
 } from 'lucide-react';
 
 const PAYMENTS = [
@@ -55,7 +56,30 @@ export default function Kasir() {
   const [syncing, setSyncing]       = useState(false);
   const [serverDown, setServerDown] = useState(false);
   const [receipt, setReceipt]       = useState(null);
+  const [cashReceived, setCashReceived] = useState('');
+  const [selectedBankId, setSelectedBankId] = useState('');
+  const [kelolaOpen, setKelolaOpen] = useState(false);
+  const [paymentSettings, setPaymentSettings] = useState(() => {
+    try {
+      const cached = localStorage.getItem('src_payment_settings');
+      return cached ? JSON.parse(cached) : { qris_image: '', banks: [] };
+    } catch {
+      return { qris_image: '', banks: [] };
+    }
+  });
   const printedReceiptId = useRef(null);
+
+  useEffect(() => {
+    api.get('/payment-settings')
+      .then((res) => {
+        const data = res.data?.data;
+        if (data) {
+          setPaymentSettings(data);
+          try { localStorage.setItem('src_payment_settings', JSON.stringify(data)); } catch {}
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const reloadOutbox = useCallback(async () => setOutbox(await getOutbox()), []);
 
@@ -191,6 +215,13 @@ export default function Kasir() {
       toast.error('Pilih cabang sebelum menyimpan transaksi.');
       return;
     }
+    if (payment === 'tunai') {
+      const cashNum = cashReceived === '' ? 0 : Number(cashReceived);
+      if (cashReceived === '' || !Number.isFinite(cashNum) || cashNum < total) {
+        toast.error(`Uang diterima minimal ${rupiah(total)} untuk pembayaran tunai.`);
+        return;
+      }
+    }
     // Validasi stok sebelum submit
     for (const l of lines) {
       const p = byId.get(l.id);
@@ -201,8 +232,15 @@ export default function Kasir() {
       }
     }
     const now = new Date().toISOString();
+    const cashNum = payment === 'tunai' && cashReceived !== '' ? Number(cashReceived) : null;
+    const changeNum = cashNum !== null ? Math.max(0, cashNum - total) : null;
+    const chosenBank = payment === 'transfer'
+      ? (paymentSettings?.banks || []).find((b) => b.id === selectedBankId) || null
+      : null;
     const transaction = {
       client_id: uuid(), payment_method: payment, occurred_at: now, created_at: now, status: 'tertunda', total,
+      ...(cashNum !== null ? { cash_received: cashNum, change_amount: changeNum } : {}),
+      ...(chosenBank ? { bank_name: `${chosenBank.bank_name} (${chosenBank.account_number})` } : {}),
       ...(isOwner ? { branch: selectedBranch } : {}),
       items: lines.map((l) => ({ product_id: l.id, name: l.name, qty: l.qty, unit_price: l.price })),
     };
@@ -298,7 +336,32 @@ export default function Kasir() {
   return (
     <>
     <ReceiptPrint receipt={receipt} />
+    <KelolaTransaksiModal
+      open={kelolaOpen}
+      onClose={() => setKelolaOpen(false)}
+      settings={paymentSettings}
+      onSaved={(data) => {
+        setPaymentSettings(data);
+        try { localStorage.setItem('src_payment_settings', JSON.stringify(data)); } catch {}
+      }}
+    />
     <div className="space-y-6 pb-12">
+      {user?.role === 'owner' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 shadow-xs">
+          <div>
+            <p className="text-sm font-bold text-[#991B1B]">Kelola Transaksi (Owner)</p>
+            <p className="text-xs text-[#B91C1C]">Atur foto QRIS dan daftar rekening bank untuk metode pembayaran.</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setKelolaOpen(true)}
+          >
+            <Settings size={15} />
+            Kelola Transaksi
+          </button>
+        </div>
+      )}
       {/* ── Status Bar Kasir & Sinkronisasi ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">
         <div className="flex items-center gap-3">
@@ -609,11 +672,118 @@ export default function Kasir() {
               </div>
             </div>
 
+            {/* Detail Pembayaran Sesuai Metode */}
+            {payment === 'tunai' && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-3">
+                <div className="flex items-center justify-between text-xs text-[#475569]">
+                  <span className="font-semibold">Total Harga Belanja</span>
+                  <span className="font-mono font-bold text-[#0F172A]">{rupiah(total)}</span>
+                </div>
+                <div>
+                  <label htmlFor="cash-received" className="block text-xs font-semibold text-[#475569] mb-1">
+                    Uang Diterima
+                  </label>
+                  <input
+                    id="cash-received"
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="Masukkan nominal uang..."
+                    className="field text-sm font-mono"
+                    value={cashReceived}
+                    onChange={(e) => setCashReceived(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2 text-sm">
+                  <span className="font-semibold text-[#475569]">Kembalian</span>
+                  {(() => {
+                    const receivedNum = Number(cashReceived) || 0;
+                    const diff = receivedNum - total;
+                    if (!cashReceived) {
+                      return <span className="font-mono font-bold text-[#64748B]">Rp 0</span>;
+                    }
+                    if (diff < 0) {
+                      return <span className="font-mono font-bold text-[#DC2626]">Kurang {rupiah(Math.abs(diff))}</span>;
+                    }
+                    return <span className="font-mono font-bold text-[#059669]">{rupiah(diff)}</span>;
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {payment === 'qris' && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-center">
+                {paymentSettings?.qris_image ? (
+                  <img
+                    src={paymentSettings.qris_image}
+                    alt="QRIS Pembayaran"
+                    className="mx-auto max-h-36 object-contain"
+                  />
+                ) : (
+                  <p className="text-xs text-[#64748B] py-4">
+                    Gambar QRIS belum diunggah oleh Owner.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {payment === 'transfer' && (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-2.5">
+                {Array.isArray(paymentSettings?.banks) && paymentSettings.banks.length > 0 ? (
+                  paymentSettings.banks.map((b) => {
+                    const active = selectedBankId === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setSelectedBankId(active ? '' : b.id)}
+                        className={`w-full text-left flex items-center gap-3 rounded-lg border p-2.5 transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#D6212A] bg-[#FEF2F2] ring-1 ring-[#D6212A]'
+                            : 'border-[#F1F5F9] bg-[#F8FAFC] hover:border-[#CBD5E1]'
+                        }`}
+                      >
+                        {b.logo_url ? (
+                          <img src={b.logo_url} alt={b.bank_name} className="h-9 w-9 shrink-0 object-contain rounded border border-[#E2E8F0] bg-white p-0.5" />
+                        ) : (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#E2E8F0] text-[#475569]">
+                            <Landmark size={16} />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-[#0F172A]">{b.bank_name}</p>
+                          <p className="text-xs font-mono font-semibold text-[#D6212A]">{b.account_number}</p>
+                          <p className="text-[11px] text-[#475569] truncate">a.n. {b.account_name}</p>
+                        </div>
+                        {active && (
+                          <span className="shrink-0 rounded-full bg-[#D6212A] px-2 py-0.5 text-[10px] font-bold text-white">
+                            Dipilih
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="text-xs text-[#64748B] text-center py-3">
+                    Rekening bank transfer belum ditambahkan oleh Owner.
+                  </p>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               className="btn btn-primary w-full h-12 text-base font-bold shadow-sm"
               disabled={lines.length === 0 || ownerNeedsBranch}
-              onClick={submit}
+              onClick={async () => {
+                if (payment === 'tunai' && (cashReceived === '' || Number(cashReceived) < total)) {
+                  await submit();
+                  return;
+                }
+                await submit();
+                setCashReceived('');
+                setSelectedBankId('');
+              }}
             >
               Simpan Transaksi
             </button>

@@ -470,10 +470,10 @@ select.field:disabled {
   #receipt-print {
     display: block !important;
     position: static;
-    width: 44mm;
-    max-width: 100%;
-    margin: 0;
-    padding: 2mm 3mm;
+    width: 100%;
+    max-width: 54mm;
+    margin: 0 auto;
+    padding: 2mm;
     box-sizing: border-box;
     background: #fff;
     color: #000;

@@ -15,9 +15,23 @@ const MAX_TOTAL = 2_000_000_000; // batas INTEGER PostgreSQL
 const BRANCHES = ['alfiamart1', 'alfiamart2'];
 const stockColumn = (branch) => branch === 'alfiamart2' ? 'stock_alfiamart2' : 'stock_alfiamart1';
 
+let paymentColsReady = false;
+async function ensurePaymentColumns(clientOrPool = { query }) {
+  if (paymentColsReady) return;
+  await clientOrPool.query(`
+    ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS cash_received NUMERIC(12,2),
+    ADD COLUMN IF NOT EXISTS change_amount NUMERIC(12,2),
+    ADD COLUMN IF NOT EXISTS bank_name TEXT
+  `);
+  paymentColsReady = true;
+}
+
 async function loadTransaction(clientOrPool, where, param) {
+  await ensurePaymentColumns(clientOrPool);
   const t = (await clientOrPool.query(
     `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at,
+            t.cash_received, t.change_amount, t.bank_name,
             t.cashier_id, t.branch, t.cancelled_at, t.cancelled_by, u.name AS cashier_name
      FROM transactions t JOIN users u ON u.id = t.cashier_id WHERE ${where}`, [param])).rows[0];
   if (!t) return null;
@@ -105,10 +119,21 @@ export async function createTransaction(payload, user) {
     const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
     if (total > MAX_TOTAL) throw badRequest('Total transaksi melebihi batas yang diizinkan');
 
+    await ensurePaymentColumns(c);
     const ins = await c.query(
-      `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at)
-       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
-      [payload.client_id, user.id, branch, payload.payment_method, total, payload.occurred_at]);
+      `INSERT INTO transactions (client_id, cashier_id, branch, payment_method, total, occurred_at, cash_received, change_amount, bank_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (client_id) DO NOTHING RETURNING id`,
+      [
+        payload.client_id,
+        user.id,
+        branch,
+        payload.payment_method,
+        total,
+        payload.occurred_at,
+        payload.cash_received ?? null,
+        payload.change_amount ?? null,
+        payload.bank_name || null,
+      ]);
     if (!ins.rows[0]) {
       const duplicate = await loadTransaction(c, 't.client_id = $1', payload.client_id);
       assertCanReadDuplicate(duplicate, user, branch);
@@ -327,8 +352,10 @@ router.get('/', validate(dateRangeQuery, 'query'), async (req, res, next) => {
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = Number((await query(`SELECT count(*) FROM transactions t ${clause}`, params)).rows[0].count);
     params.push(limit, (page - 1) * limit);
+    await ensurePaymentColumns();
     const { rows } = await query(
       `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at,
+              t.cash_received, t.change_amount, t.bank_name,
               t.cashier_id, t.branch, t.cancelled_at, t.cancelled_by, u.name AS cashier_name
        FROM transactions t JOIN users u ON u.id = t.cashier_id ${clause}
        ORDER BY t.occurred_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);

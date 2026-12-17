@@ -76,6 +76,9 @@ const transactionItemSchema = Joi.object({
 export const transactionSchema = Joi.object({
   client_id: Joi.string().guid().required(),
   payment_method: Joi.string().valid('tunai', 'qris', 'transfer').required(),
+  cash_received: Joi.number().min(0).allow(null),
+  change_amount: Joi.number().min(0).allow(null),
+  bank_name: Joi.string().trim().max(150).allow('', null),
   branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
   // Toleransi 5 menit untuk jam perangkat kasir yang sedikit lebih maju dari server
   occurred_at: occurredAt.required(),

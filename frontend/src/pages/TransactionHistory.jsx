@@ -63,6 +63,9 @@ export default function TransactionHistory() {
       cashier_name: tx.cashier_name,
       branch: tx.branch,
       payment_method: tx.payment_method,
+      cash_received: tx.cash_received,
+      change_amount: tx.change_amount,
+      bank_name: tx.bank_name,
       total: tx.total,
       items: (tx.items || []).map((item) => ({
         product_id: item.product_id,
@@ -518,6 +521,15 @@ export default function TransactionHistory() {
                 <div><dt className="text-xs text-[#64748B]">Waktu</dt><dd className="font-medium">{dateTime(selected.occurred_at)}</dd></div>
                 <div><dt className="text-xs text-[#64748B]">Kasir</dt><dd className="font-medium">{selected.cashier_name}</dd></div>
                 <div><dt className="text-xs text-[#64748B]">Metode pembayaran</dt><dd className="font-medium capitalize">{selected.payment_method}</dd></div>
+                {selected.payment_method === 'tunai' && (
+                  <>
+                    <div><dt className="text-xs text-[#64748B]">Uang diterima</dt><dd className="font-medium font-mono">{selected.cash_received != null ? rupiah(selected.cash_received) : '-'}</dd></div>
+                    <div><dt className="text-xs text-[#64748B]">Kembalian</dt><dd className="font-medium font-mono">{selected.cash_received != null ? rupiah(selected.change_amount ?? Math.max(0, Number(selected.cash_received) - Number(selected.total))) : '-'}</dd></div>
+                  </>
+                )}
+                {selected.payment_method === 'transfer' && (
+                  <div><dt className="text-xs text-[#64748B]">Transfer ke</dt><dd className="font-medium">{selected.bank_name || '-'}</dd></div>
+                )}
                 <div><dt className="text-xs text-[#64748B]">Status</dt><dd className="font-medium">{selected.cancelled_at ? `Dibatalkan ${dateTime(selected.cancelled_at)}` : 'Selesai'}</dd></div>
                 {selected.cancelled_by && <div><dt className="text-xs text-[#64748B]">Dibatalkan oleh</dt><dd className="font-medium">{selected.cancelled_by}</dd></div>}
               </dl>

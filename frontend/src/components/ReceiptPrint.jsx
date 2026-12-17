@@ -37,10 +37,6 @@ export default function ReceiptPrint({ receipt }) {
           <span>{dateTime(receipt.occurred_at)}</span>
         </div>
         <div className="flex justify-between">
-          <span>Kasir</span>
-          <span>{receipt.cashier || receipt.cashier_name || '-'}</span>
-        </div>
-        <div className="flex justify-between">
           <span>Bayar</span>
           <span className="uppercase font-bold">{receipt.payment_method}</span>
         </div>
@@ -71,6 +67,24 @@ export default function ReceiptPrint({ receipt }) {
           <span>TOTAL</span>
           <span>{rupiah(receipt.total)}</span>
         </div>
+        {receipt.payment_method === 'tunai' && receipt.cash_received != null && (
+          <>
+            <div className="flex justify-between text-[10px]">
+              <span>Uang Diterima</span>
+              <span>{rupiah(receipt.cash_received)}</span>
+            </div>
+            <div className="flex justify-between text-[10px]">
+              <span>Kembalian</span>
+              <span>{rupiah(receipt.change_amount ?? Math.max(0, Number(receipt.cash_received) - Number(receipt.total)))}</span>
+            </div>
+          </>
+        )}
+        {receipt.payment_method === 'transfer' && receipt.bank_name && (
+          <div className="flex justify-between text-[10px] gap-2">
+            <span className="shrink-0">Transfer ke</span>
+            <span className="text-right">{receipt.bank_name}</span>
+          </div>
+        )}
       </div>
 
       {/* Footer */}

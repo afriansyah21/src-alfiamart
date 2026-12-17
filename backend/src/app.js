@@ -8,6 +8,7 @@ import productsRouter, { catalogRouter, priceHistoryRouter } from './routes/prod
 import transactionsRouter from './routes/transactions.js';
 import exportsRouter from './routes/exports.js';
 import bannersRouter from './routes/banners.js';
+import paymentSettingsRouter from './routes/paymentSettings.js';
 import { createChatRouter } from './routes/chat.js';
 import { askAiChat } from './services/aiClient.js';
 import { createSummariesRouter } from './routes/summaries.js';
@@ -29,6 +30,7 @@ export function createApp(options = {}) {
   api.use('/transactions', transactionsRouter);
   api.use('/export', exportsRouter);
   api.use('/banners', bannersRouter);
+  api.use('/payment-settings', paymentSettingsRouter);
   api.use('/chat', createChatRouter({ askAiChat: options.askAiChat || askAiChat }));
   api.use('/summaries', createSummariesRouter({
     getSummaries: options.getAiSummaries || getAiSummaries,
