@@ -59,6 +59,7 @@ export default function Kasir() {
   const [cashReceived, setCashReceived] = useState('');
   const [selectedBankId, setSelectedBankId] = useState('');
   const [kelolaOpen, setKelolaOpen] = useState(false);
+  const [qrisZoomed, setQrisZoomed] = useState(false);
   const [paymentSettings, setPaymentSettings] = useState(() => {
     try {
       const cached = localStorage.getItem('src_payment_settings');
@@ -714,11 +715,18 @@ export default function Kasir() {
             {payment === 'qris' && (
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 text-center">
                 {paymentSettings?.qris_image ? (
-                  <img
-                    src={paymentSettings.qris_image}
-                    alt="QRIS Pembayaran"
-                    className="mx-auto max-h-36 object-contain"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setQrisZoomed(true)}
+                    className="mx-auto block cursor-zoom-in"
+                    title="Klik untuk memperbesar QRIS"
+                  >
+                    <img
+                      src={paymentSettings.qris_image}
+                      alt="QRIS Pembayaran"
+                      className="mx-auto max-h-36 object-contain"
+                    />
+                  </button>
                 ) : (
                   <p className="text-xs text-[#64748B] py-4">
                     Gambar QRIS belum diunggah oleh Owner.
@@ -846,6 +854,31 @@ export default function Kasir() {
         )}
       </section>
     </div>
+    {qrisZoomed && paymentSettings?.qris_image && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
+        onClick={() => setQrisZoomed(false)}
+      >
+        <div
+          className="relative max-h-[90vh] max-w-[90vw] bg-white p-3 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setQrisZoomed(false)}
+            aria-label="Tutup QRIS"
+            className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#0F172A] shadow-md border border-[#E2E8F0] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+          <img
+            src={paymentSettings.qris_image}
+            alt="QRIS Pembayaran"
+            className="max-h-[82vh] max-w-[85vw] object-contain"
+          />
+        </div>
+      </div>
+    )}
     </>
   );
 }
