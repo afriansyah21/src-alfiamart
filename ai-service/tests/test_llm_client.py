@@ -250,7 +250,8 @@ def test_di_dalam_permintaan_trace_hanya_dari_format_log(caplog, hasil):
 
     asyncio.run(dalam_permintaan())
     semua = _baris_terformat(caplog)
-    assert len(semua) == (2 if hasil == "gagal" else 1)   # 503 diulang sekali: satu baris per percobaan
+    # 503 diulang sekali: satu baris per percobaan, ditambah satu baris alasan percobaan kedua dimulai.
+    assert len(semua) == (3 if hasil == "gagal" else 1)
     for baris in semua:
         assert baris.count("trace=") == 1 and "trace=ringkasan-sales-kemarin llm " in baris
 

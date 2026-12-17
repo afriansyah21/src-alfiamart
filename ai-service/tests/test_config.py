@@ -51,6 +51,31 @@ def test_model_cadangan_kosong_bila_tidak_diisi(monkeypatch):
     assert load_settings().llm_model_cadangan == "gemini-cadangan"
 
 
+def test_hedge_bawaan_3_5_detik(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
+    monkeypatch.delenv("LLM_HEDGE_SECONDS", raising=False)
+    monkeypatch.delenv("LLM_TIMEOUT_SECONDS", raising=False)
+    assert load_settings().llm_hedge_s == 3.5
+
+
+@pytest.mark.parametrize("hedge, batas", [("0", "8"), ("3.5", "8"), ("7.9", "8"), ("1", "2")])
+def test_hedge_0_atau_di_bawah_batas_diterima(monkeypatch, hedge, batas):
+    monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
+    monkeypatch.setenv("LLM_HEDGE_SECONDS", hedge)
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", batas)
+    assert load_settings().llm_hedge_s == float(hedge)
+
+
+@pytest.mark.parametrize("hedge, batas", [("-1", "8"), ("8", "8"), ("9", "8"), ("3.5", "3"), ("nan", "8")],
+                         ids=["negatif", "sama-dengan-batas", "lebih-dari-batas", "batas-diturunkan", "nan"])
+def test_hedge_tidak_valid_ditolak(monkeypatch, hedge, batas):
+    monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
+    monkeypatch.setenv("LLM_HEDGE_SECONDS", hedge)
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", batas)
+    with pytest.raises(RuntimeError, match="LLM_HEDGE_SECONDS"):
+        load_settings()
+
+
 def test_tanpa_kunci_llm_layanan_tetap_jalan(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
     monkeypatch.setenv("LLM_API_KEY", "")

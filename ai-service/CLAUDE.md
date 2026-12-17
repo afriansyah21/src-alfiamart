@@ -67,7 +67,11 @@ diterima demi kontrak dan diperlakukan sama dengan web, jadi jangan menambah log
    - Seluruh pengambilan data dalam satu permintaan, termasuk beberapa endpoint dan percobaan ulang, maksimal 5 detik total.
      Pengambilan `/export/*` boleh diulang SATU kali hanya untuk timeout, 5xx, atau 429, dan hanya bila sisa anggaran masih cukup.
    - Batas LLM ditegakkan dengan `asyncio.wait_for`, BUKAN parameter timeout di SDK, karena server Gemini menolak batas
-     di bawah 10 detik. LLM tetap tanpa percobaan ulang (retry).
+     di bawah 10 detik. Batas 8 detik itu berlaku untuk SEMUA percobaan LLM bersama-sama. `LLMClient.write` memakai
+     paling banyak dua percobaan: percobaan 2 (model `LLM_MODEL_CADANGAN`, atau `LLM_MODEL` bila kosong) dimulai bila
+     percobaan 1 gagal dengan error server (5xx) dan sisa waktu minimal 2,5 detik, atau bila percobaan 1 belum selesai
+     setelah `LLM_HEDGE_SECONDS` (hedging: percobaan 1 tidak dibatalkan, jawaban berhasil yang lebih dulu dipakai).
+     Kategori lain (kuota, konfigurasi, jaringan, kosong) tidak pernah diulang, dan `embed()` tidak pernah diulang.
    - Cadangan 2 detik tidak punya timer sendiri: itu ruang untuk menyusun template, menjalankan penjaga, membentuk JSON,
      dan perjalanan jaringan ke Express, supaya layanan selalu menjawab sebelum batas 15 detik Express.
 6. AI tidak pernah mengubah harga. Intent `ubah_harga` hanya menghasilkan action `price_proposal` atau `price_revert`.
@@ -104,7 +108,9 @@ Sumber: `app/config.py` dan `.env.example`. Jangan pernah menulis nilai asli kun
 | `LLM_API_KEY` | Kunci Gemini. Kosong = LLM nonaktif, teks memakai template | kosong |
 | `LLM_MODEL` | ID model Gemini dari AI Studio | `gemini-3.5-flash-lite` |
 | `LLM_THINKING` | Tingkat thinking. Kosongkan bila model menolak pengaturan thinking | `minimal` |
-| `LLM_TIMEOUT_SECONDS` | Batas LLM dalam detik, ditegakkan dengan `asyncio.wait_for` | `8` |
+| `LLM_TIMEOUT_SECONDS` | Batas LLM dalam detik untuk semua percobaan bersama-sama, ditegakkan dengan `asyncio.wait_for` | `8` |
+| `LLM_MODEL_CADANGAN` | Model percobaan kedua (setelah error server atau hedging). Kosong = `LLM_MODEL` lagi | kosong |
+| `LLM_HEDGE_SECONDS` | Hedging: percobaan kedua dikirim bersamaan bila percobaan pertama belum selesai setelah sekian detik. `0` = mati; selain 0 harus lebih kecil dari `LLM_TIMEOUT_SECONDS` | `3.5` |
 | `INTENT_MODEL_PATH` | Lokasi model intent, relatif ke `ai-service/`. Kosong atau file tidak ada = aturan kata kunci | `model/intent_model.joblib` |
 | `INTENT_THRESHOLD` | Ambang confidence 0 sampai 1; di bawahnya bot bertanya balik | `0.6` |
 | `BACKEND_URL` | Alamat API Express untuk `/export/*`. Kosong = `SampleData` atau `UnavailableData`, tergantung `USE_SAMPLE_DATA` | kosong |

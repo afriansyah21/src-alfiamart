@@ -74,8 +74,12 @@ def test_503_lalu_berhasil():
     hasil = asyncio.run(llm.write("aturan", "isi"))
     assert hasil.ok and hasil.category == "ok" and hasil.text == "Omzet kemarin Rp2.486.500."
     assert hasil.percobaan == 2 and hasil.model == "model-utama"
+    assert hasil.menang == 2 and hasil.alasan == "server"
     assert gemini.model_dipanggil == ["model-utama", "model-utama"]   # cadangan kosong: model yang sama
-    assert hasil.seconds >= ULANG_JEDA_S                               # jeda ikut dihitung di total
+    # Jeda ikut dihitung di total. Toleransi 0,03 detik: di Windows (Python 3.12) timer asyncio boleh berbunyi sampai
+    # sekitar 16 milidetik lebih awal, jadi sleep(0,3) kadang terukur 0,298 detik (sekitar 6% percobaan, sudah terjadi
+    # sebelum hedging ditambahkan).
+    assert hasil.seconds >= ULANG_JEDA_S - 0.03
 
 
 def test_503_dua_kali_tanpa_percobaan_ketiga():
@@ -161,10 +165,12 @@ def test_setiap_percobaan_dicatat_tanpa_isi(caplog):
     llm, _ = _llm(gagal(_err(503, "UNAVAILABLE")), berhasil("JAWABAN-RAHASIA"), model_cadangan="model-cadangan")
     asyncio.run(llm.write("ATURAN-RAHASIA", "PROMPT-RAHASIA"))
     baris = [r.getMessage() for r in caplog.records if r.name == "ai-service.llm"]
-    assert len(baris) == 2
+    assert len(baris) == 3   # percobaan 1, alasan percobaan 2 dimulai, percobaan 2
     assert baris[0].startswith("llm gagal trace=- kategori=server ")
     assert baris[0].endswith(" percobaan=1 model=model-utama")
-    assert baris[1].startswith("llm ok trace=- detik=") and baris[1].endswith(" percobaan=2 model=model-cadangan")
+    assert baris[1].startswith("llm percobaan kedua dimulai trace=- alasan=server detik=")
+    assert baris[1].endswith(" percobaan=2 model=model-cadangan")
+    assert baris[2].startswith("llm ok trace=- detik=") and baris[2].endswith(" percobaan=2 model=model-cadangan")
     assert all(" detik=" in b for b in baris)
     assert "RAHASIA" not in caplog.text
 
@@ -173,5 +179,6 @@ def test_llmresult_lama_tetap_bisa_dibuat():
     """Pemanggil dan LLM tiruan lama membuat LLMResult(text, category, seconds) tanpa field baru."""
     hasil = LLMResult("teks", "ok", 1.0)
     assert hasil.ok and hasil.percobaan == 1 and hasil.model == ""
+    assert hasil.menang == 0 and hasil.alasan == ""
     nonaktif = asyncio.run(LLMClient("", "model-utama").write("aturan", "isi"))
     assert nonaktif.category == "nonaktif" and nonaktif.percobaan == 1

@@ -34,6 +34,7 @@ class Settings:
     embedding_dim: int
     rag_min_score: float
     llm_model_cadangan: str = ""
+    llm_hedge_s: float = 3.5
 
 
 def load_settings() -> Settings:
@@ -53,6 +54,11 @@ def load_settings() -> Settings:
     rag_min_score = float(os.getenv("RAG_MIN_SCORE", "0.7"))
     if not 0 <= rag_min_score <= 1:
         raise RuntimeError('"RAG_MIN_SCORE" harus di antara 0 dan 1')
+    llm_timeout_s = float(os.getenv("LLM_TIMEOUT_SECONDS", "8"))
+    llm_hedge_s = float(os.getenv("LLM_HEDGE_SECONDS", "3.5"))
+    if not (llm_hedge_s == 0 or 0 < llm_hedge_s < llm_timeout_s):
+        raise RuntimeError('"LLM_HEDGE_SECONDS" harus 0 (hedging mati), atau lebih dari 0 dan lebih kecil dari '
+                           '"LLM_TIMEOUT_SECONDS"')
     return Settings(
         internal_api_key=key,
         # Bawaan MATI (fail-closed): skenario uji hanya menyala bila sengaja diisi true.
@@ -62,10 +68,13 @@ def load_settings() -> Settings:
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_thinking=os.getenv("LLM_THINKING", "minimal").strip(),
-        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_SECONDS", "8")),
-        # Model untuk percobaan kedua setelah error server Gemini (5xx), lihat app/llm_client.py. Boleh kosong:
-        # percobaan kedua memakai LLM_MODEL lagi. Kuota habis dan batas waktu tidak pernah diulang.
+        llm_timeout_s=llm_timeout_s,
+        # Model untuk percobaan kedua (setelah error server Gemini 5xx, atau hedging), lihat app/llm_client.py. Boleh
+        # kosong: percobaan kedua memakai LLM_MODEL lagi. Kuota habis tidak pernah diulang.
         llm_model_cadangan=os.getenv("LLM_MODEL_CADANGAN", "").strip(),
+        # Hedging: bila percobaan pertama belum selesai setelah sekian detik, percobaan kedua dikirim bersamaan dan
+        # jawaban berhasil yang lebih dulu dipakai. Batas total tetap LLM_TIMEOUT_SECONDS. 0 = mati.
+        llm_hedge_s=llm_hedge_s,
         # Lokasi file model hasil training/train_intent.py, relatif terhadap folder ai-service.
         # Kosong atau file belum ada = memakai aturan kata kunci sementara (stub).
         intent_model_path=os.getenv("INTENT_MODEL_PATH", "model/intent_model.joblib").strip(),

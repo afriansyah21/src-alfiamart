@@ -62,7 +62,7 @@ contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" 
 | `app/routers/chat.py` | `POST /v1/chat` | Sesi 2 |
 | `app/routers/summaries.py` | `GET /v1/summaries` | Sesi 3 |
 | `app/config.py` | Membaca `.env`. Layanan menolak jalan kalau `INTERNAL_API_KEY` kosong atau masih teks contoh; `STUB_SCENARIOS` mati bila tidak diisi | Sesi 5 |
-| `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for`, tanpa retry, tidak pernah melempar error | Eksperimen Gemini |
+| `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for` untuk semua percobaan bersama-sama, paling banyak dua percobaan (lihat [LLM: percobaan kedua](#llm-percobaan-kedua)), tidak pernah melempar error | Eksperimen Gemini |
 | `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
 | `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
@@ -277,6 +277,37 @@ penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar kont
 - Sama dengan ringkasan, periode panjang dengan data banyak bisa melewati batas 5 detik dan dijawab "Data belum bisa
   diambil".
 
+## LLM: percobaan kedua
+
+Variabel `.env` untuk LLM:
+
+| Variabel | Bawaan | Keterangan |
+|---|---|---|
+| `LLM_API_KEY` | kosong | Kunci Gemini. Kosong = LLM nonaktif, teks memakai template. Jangan di-commit |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Model percobaan pertama |
+| `LLM_THINKING` | `minimal` | Tingkat thinking; kosongkan bila model menolaknya |
+| `LLM_TIMEOUT_SECONDS` | `8` | Batas **total** satu panggilan LLM, termasuk percobaan kedua |
+| `LLM_MODEL_CADANGAN` | kosong | Model percobaan kedua. Kosong = `LLM_MODEL` lagi |
+| `LLM_HEDGE_SECONDS` | `3.5` | Detik sebelum percobaan kedua dikirim bersamaan (hedging). `0` = mati; selain 0 harus lebih kecil dari `LLM_TIMEOUT_SECONDS` |
+
+Setiap panggilan LLM (`LLMClient.write`) memakai paling banyak dua percobaan, dan keduanya berbagi batas
+`LLM_TIMEOUT_SECONDS`, jadi Express tetap mendapat jawaban sebelum batas 15 detiknya. Percobaan kedua dimulai karena
+salah satu alasan berikut:
+
+- **Error server.** Percobaan pertama gagal dengan error server Gemini (5xx, biasanya 503) dan sisa waktu masih minimal
+  2,5 detik. Setelah jeda 0,3 detik, percobaan kedua berjalan dengan sisa waktu itu.
+- **Lambat (hedging).** Percobaan pertama belum selesai setelah `LLM_HEDGE_SECONDS`. Percobaan pertama **tidak**
+  dibatalkan: keduanya berjalan bersamaan, jawaban berhasil yang datang lebih dulu dipakai, dan yang lain dibatalkan.
+  Bila satu gagal, yang lain ditunggu sampai batas total. Pengukuran 17 Des malam: sekitar 30% panggilan kena batas
+  8 detik, padahal kebanyakan jawaban selesai dalam 1,5 sampai 2,5 detik.
+
+Kuota habis (429), kesalahan konfigurasi, jaringan, dan jawaban kosong tidak memicu percobaan kedua. Saat batas total
+tercapai, semua percobaan yang masih berjalan dihentikan dan owner mendapat template (`fallback: true`). Panggilan yang
+kena hedging memakai dua permintaan Gemini, jadi kuota terpakai lebih banyak. Log mencatat setiap percobaan (nomor,
+model, kategori, detik), baris `llm percobaan kedua dimulai alasan=server|lambat`, dan baris `llm dibatalkan` untuk
+percobaan yang kalah, tanpa isi prompt atau jawaban. Hasil pengukuran ada di
+[`training/hasil_keandalan_llm.md`](training/hasil_keandalan_llm.md) (dibuat `training/uji_keandalan_llm.py`).
+
 ## LLM: diagnosis dan pemanasan
 
 - **Pesan error konfigurasi.** Bila Gemini menolak karena kunci, model, atau parameter salah (kode 400, 401, 403, 404),
@@ -289,7 +320,8 @@ penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar kont
 - **Pemanasan.** Setiap kali instance menyala dan LLM aktif, layanan mengirim satu panggilan Gemini kecil di latar
   belakang (batas 20 detik, terpisah dari batas 8 detik untuk owner), supaya panggilan pertama owner tidak kena koneksi
   yang masih dingin. Startup dan `/health` tidak menunggunya. Hasilnya satu baris: `llm pemanasan ok detik=...` atau
-  `llm pemanasan gagal kategori=... detik=...`. Satu panggilan ini ikut terhitung di kuota Gemini harian.
+  `llm pemanasan gagal kategori=... detik=...`. Satu panggilan ini ikut terhitung di kuota Gemini harian (dua
+  permintaan bila percobaan pertamanya lebih lama dari `LLM_HEDGE_SECONDS`, karena pemanasan juga lewat hedging).
 
 ## Aturan
 

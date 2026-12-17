@@ -6,20 +6,27 @@ Aturan modul ini (hasil eksperimen langkah 2 dan 3):
 - Batas waktu ditegakkan di sini dengan asyncio.wait_for. JANGAN isi timeout di http_options:
   SDK mengubahnya menjadi header X-Server-Timeout, dan server Gemini menolak nilai di bawah 10 detik.
 - Tidak pernah melempar error ke pemanggil. Gagal = text None + kategori, lalu pemanggil memakai template.
-- write() mengulang SEKALI, hanya untuk kategori "server" (HTTP 5xx, kebanyakan 503 UNAVAILABLE): bila sisa waktu dari
-  batas total (LLM_TIMEOUT_SECONDS) masih minimal ULANG_MIN_SISA_S (2,5 detik), tunggu ULANG_JEDA_S (0,3 detik), lalu
-  coba lagi dengan sisa waktu itu sebagai batasnya. Percobaan kedua memakai LLM_MODEL_CADANGAN bila diisi (model lain
-  biasanya dilayani kapasitas yang lain), atau model yang sama bila kosong.
-  Alasannya: 503 berarti server Google sedang penuh, dan jawabannya sering cepat dan sementara (uji 17 Des: 16 dari 18
-  error 503 datang dalam 5,5 detik pertama), jadi percobaan kedua masih muat di dalam batas yang sama. Batas total
-  tidak berubah, jadi anggaran 15 detik Express tetap aman. Di bawah 2,5 detik, percobaan kedua hampir pasti terpotong
-  (panggilan yang berhasil butuh median 1,3 sampai 1,8 detik) dan hanya menghabiskan kuota.
-- Kategori lain tidak diulang: kuota (429) tidak pulih dalam hitungan detik, lambat berarti batas waktu sudah habis,
-  konfigurasi pasti gagal lagi, sedangkan jaringan dan kosong tidak membaik dengan mengulang permintaan yang sama.
-  embed() tidak pernah diulang.
+- write() memakai paling banyak DUA percobaan, dan batas total (LLM_TIMEOUT_SECONDS) berlaku untuk keduanya bersama-sama,
+  jadi anggaran 15 detik Express tetap aman. Percobaan 1 memakai LLM_MODEL. Percobaan 2 memakai LLM_MODEL_CADANGAN bila
+  diisi (model lain biasanya dilayani kapasitas yang lain), atau model yang sama bila kosong. Percobaan 2 dimulai karena
+  salah satu dari dua alasan:
+  a. server: percobaan 1 gagal dengan kategori "server" (HTTP 5xx, kebanyakan 503 UNAVAILABLE) dan sisa waktu masih
+     minimal ULANG_MIN_SISA_S (2,5 detik). Setelah jeda ULANG_JEDA_S (0,3 detik), percobaan 2 berjalan dengan sisa waktu
+     itu. Alasannya: 503 berarti server Google sedang penuh, dan jawabannya sering cepat dan sementara (uji 17 Des: 16
+     dari 18 error 503 datang dalam 5,5 detik pertama). Di bawah 2,5 detik, percobaan kedua hampir pasti terpotong
+     (panggilan yang berhasil butuh median 1,3 sampai 1,8 detik) dan hanya menghabiskan kuota.
+  b. lambat (hedging): percobaan 1 belum selesai setelah LLM_HEDGE_SECONDS (bawaan 3,5 detik). Percobaan 1 TIDAK
+     dibatalkan: keduanya berjalan bersamaan, jawaban berhasil yang datang lebih dulu dipakai, dan yang lain dibatalkan.
+     Bila satu gagal, yang lain ditunggu sampai batas total. Alasannya: pengukuran 17 Des malam mencatat sekitar 30%
+     panggilan kena batas 8 detik, padahal kebanyakan jawaban selesai dalam 1,5 sampai 2,5 detik. LLM_HEDGE_SECONDS=0
+     mematikan hedging; aturan a tetap berlaku.
+  Saat batas total tercapai, semua percobaan yang masih berjalan dipotong dan hasilnya berkategori "lambat".
+- Kategori lain di percobaan 1 tidak memicu percobaan 2: kuota (429) tidak pulih dalam hitungan detik, konfigurasi pasti
+  gagal lagi, sedangkan jaringan dan kosong tidak membaik dengan mengulang permintaan yang sama. Batas waktu pustaka HTTP
+  SDK yang datang lebih awal (kategori lambat) juga tidak. embed() tidak pernah diulang.
 - Isi prompt dan jawaban tidak dicatat di log (kontrak 3.6). Yang dicatat per percobaan: kategori, waktu, nomor
   percobaan, model, jumlah token, dan untuk kategori konfigurasi saja, pesan error dari Google (menjelaskan kunci,
-  model, atau parameter yang salah).
+  model, atau parameter yang salah). Juga dicatat: alasan percobaan 2 dimulai, dan percobaan yang dibatalkan.
 - Pemanasan (pemanasan()): satu panggilan kecil di latar belakang saat layanan menyala, supaya panggilan pertama owner
   tidak kena batas 8 detik karena koneksi ke Gemini masih dingin (temuan Render 9 Des: 8,56 detik).
 """
@@ -49,11 +56,16 @@ ULANG_JEDA_S = 0.3              # jeda sebelum percobaan kedua
 
 @dataclass(frozen=True)
 class LLMResult:
+    """Hasil write(). category dan model menjelaskan percobaan yang sama: percobaan yang menang bila berhasil; bila
+    gagal, percobaan yang terakhir selesai (bila dua percobaan selesai bersamaan: percobaan 2)."""
+
     text: str | None  # None berarti gagal; pemanggil memakai template
-    category: str     # ok | kosong | nonaktif | kuota | konfigurasi | server | lambat | jaringan (percobaan terakhir)
+    category: str     # ok | kosong | nonaktif | kuota | konfigurasi | server | lambat | jaringan
     seconds: float    # total semua percobaan, termasuk jeda; tidak pernah melebihi batas waktu
-    percobaan: int = 1  # 2 bila percobaan pertama gagal karena error server lalu diulang
-    model: str = ""     # model yang dipakai percobaan terakhir ("" bila tidak ada panggilan, mis. LLM nonaktif)
+    percobaan: int = 1  # jumlah percobaan yang dimulai: 2 bila ada percobaan kedua (lihat `alasan`)
+    model: str = ""     # model percobaan yang dilaporkan di category ("" bila tidak ada panggilan, mis. LLM nonaktif)
+    menang: int = 0     # nomor percobaan yang jawabannya dipakai (1 atau 2); 0 bila gagal atau tidak ada panggilan
+    alasan: str = ""    # alasan percobaan 2 dimulai: "server" atau "lambat" (hedging); "" bila tidak ada percobaan 2
 
     @property
     def ok(self) -> bool:
@@ -112,11 +124,14 @@ class LLMClient:
     """Dibuat sekali saat layanan menyala, lalu dipakai bersama (tidak membuka koneksi baru tiap panggilan)."""
 
     def __init__(self, api_key: str, model: str, thinking: str = "", timeout_s: float = 8.0, client: Any = None,
-                 model_cadangan: str = ""):
+                 model_cadangan: str = "", hedge_s: float = 0.0):
         self.model = model
-        self.model_cadangan = model_cadangan.strip()   # percobaan kedua setelah error server; kosong = model yang sama
+        self.model_cadangan = model_cadangan.strip()   # model percobaan kedua; kosong = model yang sama
         self.thinking = thinking.strip().upper()
         self.timeout_s = timeout_s
+        # LLM_HEDGE_SECONDS. Bawaan konstruktor 0 (mati), supaya klien di skrip dan tes tidak berubah perilakunya;
+        # layanan memakai nilai dari config lewat get_llm(). Hedging hanya berjalan bila 0 < hedge_s < batas panggilan.
+        self.hedge_s = hedge_s
         # `client` hanya diisi di tes (client tiruan). Tanpa kunci, LLM nonaktif dan layanan memakai template.
         self._client = client if client is not None else (genai.Client(api_key=api_key) if api_key else None)
 
@@ -142,37 +157,96 @@ class LLMClient:
 
         `trace` dipakai untuk jejak di log bila konteks permintaan tidak punya jejak (lihat _jejak).
         `timeout_s` mengganti batas bawaan (LLM_TIMEOUT_SECONDS) untuk panggilan ini saja; hanya dipakai pemanasan.
-        Batas itu berlaku untuk SEMUA percobaan bersama-sama. Error server diulang sekali bila sisa waktunya cukup
-        (lihat docstring modul); kategori lain langsung dikembalikan.
+        Batas itu berlaku untuk SEMUA percobaan bersama-sama: setiap percobaan dipotong di tenggat yang sama. Aturan
+        percobaan kedua (error server dan hedging) ada di docstring modul.
+
+        Setiap percobaan berjalan sebagai task sendiri. Sebelum write() kembali (termasuk bila write() sendiri
+        dibatalkan pemanggil), percobaan yang masih berjalan dibatalkan dan ditunggu sampai berhenti, jadi tidak ada task
+        yang tertinggal.
         """
         if not self.enabled:
             return LLMResult(None, "nonaktif", 0.0)
         batas = self.timeout_s if timeout_s is None else timeout_s
         config = self._config(system_instruction, max_output_tokens)
         mulai = time.perf_counter()
-        model, percobaan = self.model, 1
-        text, category = await self._coba(percobaan, model, content, config, batas, trace)
+        tenggat = mulai + batas
+        model_kedua = self.model_cadangan or self.model
+        percobaan: dict[asyncio.Task, tuple[int, str, float]] = {}   # task -> (nomor, model, waktu mulai)
+        menang = 0
 
-        if category == "server":
-            sisa = batas - (time.perf_counter() - mulai)
-            if sisa >= ULANG_MIN_SISA_S:
+        def jalankan(nomor: int, model: str, alasan: str = "") -> asyncio.Task:
+            if alasan:
+                logger.info("llm percobaan kedua dimulai%s alasan=%s detik=%.2f percobaan=%d model=%s", _jejak(trace),
+                            alasan, time.perf_counter() - mulai, nomor, model)
+            task = asyncio.create_task(self._coba(nomor, model, content, config, tenggat, trace))
+            percobaan[task] = (nomor, model, time.perf_counter())
+            return task
+
+        def hasil(text: str | None, category: str, nomor: int, model: str, alasan: str = "") -> LLMResult:
+            nonlocal menang
+            menang = nomor if text is not None else 0
+            return LLMResult(text, category, time.perf_counter() - mulai, len(percobaan), model, menang, alasan)
+
+        pertama = jalankan(1, self.model)
+        try:
+            # Tahap 1: tunggu percobaan 1, paling lama LLM_HEDGE_SECONDS bila hedging aktif dan muat di dalam batas.
+            # asyncio.wait (bukan wait_for) supaya percobaan 1 tetap berjalan saat waktu tunggu ini habis.
+            await asyncio.wait({pertama}, timeout=self.hedge_s if 0 < self.hedge_s < batas else None)
+            if pertama.done():
+                text, category = pertama.result()
+                if category != "server":
+                    return hasil(text, category, 1, self.model)
+                sisa = tenggat - time.perf_counter()
+                if sisa < ULANG_MIN_SISA_S:
+                    logger.info("llm tidak diulang%s sisa=%.2f minimal=%.1f", _jejak(trace), sisa, ULANG_MIN_SISA_S)
+                    return hasil(text, category, 1, self.model)
                 await asyncio.sleep(ULANG_JEDA_S)
-                model, percobaan = self.model_cadangan or self.model, 2
-                # Sisa dihitung ulang sesudah jeda, supaya total kedua percobaan tidak melebihi batas.
-                sisa = batas - (time.perf_counter() - mulai)
-                text, category = await self._coba(percobaan, model, content, config, sisa, trace)
-            else:
-                logger.info("llm tidak diulang%s sisa=%.2f minimal=%.1f", _jejak(trace), sisa, ULANG_MIN_SISA_S)
-        return LLMResult(text, category, time.perf_counter() - mulai, percobaan, model)
+                text, category = await jalankan(2, model_kedua, "server")
+                return hasil(text, category, 2, model_kedua, "server")
+
+            # Tahap 2 (hedging): percobaan 1 belum selesai. Percobaan 2 berjalan bersamaan tanpa membatalkan percobaan 1;
+            # jawaban berhasil yang datang lebih dulu menang. Yang gagal tidak memicu percobaan ketiga.
+            jalankan(2, model_kedua, "lambat")
+            belum = set(percobaan)
+            terakhir: tuple[str | None, str, int, str] = (None, "lambat", 1, self.model)
+            while belum:
+                selesai, belum = await asyncio.wait(belum, return_when=asyncio.FIRST_COMPLETED)
+                for task in sorted(selesai, key=lambda t: percobaan[t][0]):
+                    text, category = task.result()
+                    nomor, model, _ = percobaan[task]
+                    if text is not None:
+                        return hasil(text, category, nomor, model, "lambat")
+                    terakhir = (text, category, nomor, model)
+            return hasil(*terakhir, "lambat")
+        finally:
+            await self._batalkan(percobaan, "kalah" if menang else "dihentikan", trace)
+
+    @staticmethod
+    async def _batalkan(percobaan: dict[asyncio.Task, tuple[int, str, float]], alasan: str, trace: str) -> None:
+        """Batalkan percobaan yang masih berjalan, catat, lalu tunggu sampai benar-benar berhenti.
+
+        alasan "kalah": percobaan lain sudah berhasil. alasan "dihentikan": write() sendiri dibatalkan pemanggil (mis.
+        pemanasan saat layanan berhenti). Percobaan yang dipotong tenggat tidak lewat sini: dicatat oleh _coba sebagai
+        "llm gagal kategori=lambat". Menunggu sampai berhenti mencegah peringatan "Task was destroyed but it is pending".
+        """
+        dibatalkan = [t for t in percobaan if not t.done() or t.cancelled()]
+        for task in dibatalkan:
+            nomor, model, mulai = percobaan[task]
+            task.cancel()
+            logger.info("llm dibatalkan%s alasan=%s detik=%.2f percobaan=%d model=%s", _jejak(trace), alasan,
+                        time.perf_counter() - mulai, nomor, model)
+        if dibatalkan:
+            await asyncio.gather(*dibatalkan, return_exceptions=True)
 
     async def _coba(self, percobaan: int, model: str, content: str, config: types.GenerateContentConfig,
-                    batas: float, trace: str) -> tuple[str | None, str]:
-        """Satu percobaan generate_content dengan batas `batas` detik: (teks atau None, kategori). Dicatat satu baris log."""
+                    tenggat: float, trace: str) -> tuple[str | None, str]:
+        """Satu percobaan generate_content sampai `tenggat` (waktu time.perf_counter, sama untuk semua percobaan):
+        (teks atau None, kategori). Dicatat satu baris log. Hanya CancelledError yang bisa keluar dari sini."""
         start = time.perf_counter()
         try:
             response = await asyncio.wait_for(
                 self._client.aio.models.generate_content(model=model, contents=content, config=config),
-                timeout=batas,
+                timeout=tenggat - start,
             )
         except Exception as e:  # noqa: BLE001 - sengaja semua: owner harus tetap dapat jawaban
             seconds = time.perf_counter() - start
@@ -264,5 +338,5 @@ def get_llm() -> LLMClient:
     global _llm
     if _llm is None:
         _llm = LLMClient(settings.llm_api_key, settings.llm_model, settings.llm_thinking, settings.llm_timeout_s,
-                         model_cadangan=settings.llm_model_cadangan)
+                         model_cadangan=settings.llm_model_cadangan, hedge_s=settings.llm_hedge_s)
     return _llm
