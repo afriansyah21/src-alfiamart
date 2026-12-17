@@ -12,6 +12,7 @@ os.environ["LLM_API_KEY"] = ""
 os.environ["LLM_MODEL"] = "gemini-3.5-flash-lite"
 os.environ["LLM_THINKING"] = "minimal"
 os.environ["LLM_TIMEOUT_SECONDS"] = "8"
+os.environ["LLM_MODEL_CADANGAN"] = ""
 # Tes kontrak memakai aturan kata kunci (stub), supaya hasilnya sama walaupun di laptop sudah ada file model.
 # Model asli diuji terpisah di test_intent_model.py.
 os.environ["INTENT_MODEL_PATH"] = ""

@@ -33,6 +33,7 @@ class Settings:
     embedding_model: str
     embedding_dim: int
     rag_min_score: float
+    llm_model_cadangan: str = ""
 
 
 def load_settings() -> Settings:
@@ -62,6 +63,9 @@ def load_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_thinking=os.getenv("LLM_THINKING", "minimal").strip(),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_SECONDS", "8")),
+        # Model untuk percobaan kedua setelah error server Gemini (5xx), lihat app/llm_client.py. Boleh kosong:
+        # percobaan kedua memakai LLM_MODEL lagi. Kuota habis dan batas waktu tidak pernah diulang.
+        llm_model_cadangan=os.getenv("LLM_MODEL_CADANGAN", "").strip(),
         # Lokasi file model hasil training/train_intent.py, relatif terhadap folder ai-service.
         # Kosong atau file belum ada = memakai aturan kata kunci sementara (stub).
         intent_model_path=os.getenv("INTENT_MODEL_PATH", "model/intent_model.joblib").strip(),

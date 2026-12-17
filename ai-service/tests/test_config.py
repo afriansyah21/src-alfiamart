@@ -42,6 +42,15 @@ def test_conftest_mengisi_semua_variabel_config():
     assert dibaca == diisi
 
 
+def test_model_cadangan_kosong_bila_tidak_diisi(monkeypatch):
+    """Kosong = percobaan kedua setelah error server memakai LLM_MODEL lagi (app/llm_client.py)."""
+    monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
+    monkeypatch.delenv("LLM_MODEL_CADANGAN", raising=False)
+    assert load_settings().llm_model_cadangan == ""
+    monkeypatch.setenv("LLM_MODEL_CADANGAN", "  gemini-cadangan  ")
+    assert load_settings().llm_model_cadangan == "gemini-cadangan"
+
+
 def test_tanpa_kunci_llm_layanan_tetap_jalan(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_KEY", "kunci-tes")
     monkeypatch.setenv("LLM_API_KEY", "")
