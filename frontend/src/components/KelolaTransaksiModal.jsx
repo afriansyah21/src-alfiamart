@@ -306,7 +306,7 @@ export default function KelolaTransaksiModal({ open, onClose, settings, onSaved 
           </button>
           <button type="button" className="btn btn-primary" disabled={saving} onClick={handleSaveAll}>
             <Save size={16} />
-            {saving ? 'Menyimpan...' : 'Simpan ke Database'}
+            {saving ? 'Menyimpan...' : 'Simpan'}
           </button>
         </div>
       </div>
