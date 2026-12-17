@@ -10,16 +10,26 @@ Sumber: frontend/src/pages/TransactionHistory.jsx
 
 ## Bagaimana cara mengubah atau membatalkan transaksi?
 
-Hanya owner yang dapat mengubah atau membatalkan transaksi. Di Riwayat Transaksi, owner membuka transaksi untuk
-mengubah isinya lalu menekan Simpan perubahan, atau menekan Batalkan transaksi. Transaksi yang dibatalkan tetap
-terlihat dengan status Dibatalkan beserta siapa yang membatalkannya, dan stok barangnya dikembalikan.
+Hanya owner yang dapat mengubah atau membatalkan transaksi. Di Riwayat Transaksi, owner menekan Detail pada
+transaksinya, lalu menekan Ubah transaksi untuk mengganti metode pembayaran, waktu, barang, jumlah, atau harga satuan
+dan menekan Simpan perubahan, atau menekan Batalkan transaksi. Transaksi yang dibatalkan tetap terlihat dengan status
+Dibatalkan beserta waktu pembatalannya, dan stok barangnya dikembalikan.
 
-Sumber: frontend/src/pages/TransactionHistory.jsx, backend/src/routes/transactions.js (PUT dan DELETE khusus owner)
+Sumber: frontend/src/pages/TransactionHistory.jsx (Ubah transaksi, Batalkan transaksi), backend/src/routes/transactions.js (PUT dan DELETE khusus owner)
 
 ## Kenapa transaksi tidak bisa diedit?
 
-Transaksi yang sudah dibatalkan tidak dapat diedit lagi, dan aplikasi menampilkan pesan "Transaksi yang dibatalkan
-tidak dapat diedit". Bila Anda kasir, riwayat transaksi hanya bisa dibaca; minta owner untuk mengubah atau
-membatalkan transaksi.
+Transaksi yang sudah dibatalkan tidak dapat diedit lagi, jadi tombol Ubah transaksi dan Batalkan transaksi tidak
+muncul di detailnya. Bila Anda kasir, riwayat transaksi hanya bisa dibaca dan dicetak ulang struknya; minta owner
+untuk mengubah atau membatalkan transaksi.
 
-Sumber: backend/src/routes/transactions.js
+Sumber: frontend/src/pages/TransactionHistory.jsx (tombol owner hanya untuk transaksi yang belum dibatalkan), backend/src/routes/transactions.js (editTransaction)
+
+## Bagaimana cara mencetak ulang struk?
+
+Buka menu Riwayat Transaksi, tekan Detail pada transaksi yang dimaksud, lalu tekan Cetak Struk. Kasir dan owner
+sama-sama bisa mencetak ulang struk. Nomor transaksi di struk cetak ulang sama dengan struk pertama, sedangkan barang,
+total, metode bayar, dan waktunya mengikuti data transaksi saat ini, termasuk perubahan oleh owner. Transaksi yang
+masih Menunggu Kirim belum ada di Riwayat Transaksi, jadi struknya baru bisa dicetak ulang setelah terkirim.
+
+Sumber: frontend/src/pages/TransactionHistory.jsx (handlePrintReceipt, Cetak Struk), frontend/src/components/ReceiptPrint.jsx

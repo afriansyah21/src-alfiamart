@@ -19,11 +19,13 @@ Sumber: frontend/src/App.jsx, frontend/src/components/Layout.jsx, catatan pemeri
 
 ## Apa itu dashboard analitik?
 
-Dashboard analitik hanya dapat dilihat oleh owner. Dashboard ini menampilkan ringkasan kondisi penjualan toko untuk
-membantu owner mengambil keputusan. Kasir tidak dapat membuka dashboard ini. **[cek FS: nama menu dan isi utamanya,
-misalnya omzet, produk terlaris, atau grafik per cabang]**
+Dashboard analitik dibuka lewat menu Analitik dan hanya dapat dilihat oleh owner; kasir tidak dapat membukanya.
+Halaman Dasbor Analitik menampilkan dasbor penjualan buatan tim Data Science di dalam aplikasi, berisi tren
+penjualan, produk terlaris, stok, dan prediksi 7 hari. Bila lebih dari 12 jam tidak dibuka, dasbor tertidur: tekan
+Bangunkan dasbor, lalu klik tombol biru di jendela kecil yang terbuka, dan dasbor menyala dalam sekitar 30 detik.
+Tombol Muat ulang dasbor memuat ulang tampilannya.
 
-Sumber: catatan pemeriksaan FS
+Sumber: frontend/src/pages/DasborAnalitik.jsx, frontend/src/components/responsiveNav.js, frontend/src/components/Layout.jsx, frontend/src/App.jsx
 
 ## Kenapa saya tiba-tiba diminta login lagi?
 

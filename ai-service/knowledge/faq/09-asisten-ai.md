@@ -11,10 +11,10 @@ Sumber: frontend/src/components/OwnerChat.jsx, ai-service/app/chat_flow.py
 
 ## Apakah Asisten AI bisa mengubah harga langsung?
 
-Tidak. Bila owner meminta perubahan harga, Asisten menampilkan Pratinjau usulan harga berisi harga saat ini dan
-harga usulan. Usulan itu tidak mengubah harga. Untuk menyimpannya, owner mengubah harga sendiri lewat Ubah Produk di
-Katalog Owner, lalu Tinjau perubahan dan Simpan perubahan. **[cek FS: teks di kartu usulan menyebut "Kelola Katalog",
-padahal harga diubah di Katalog Owner. Mana yang benar?]**
+Tidak. Bila owner meminta perubahan harga, Asisten menampilkan kartu Pratinjau usulan harga berisi Harga saat ini dan
+Usulan, dengan catatan "Usulan AI tidak mengubah harga. Tinjau kembali dan lakukan perubahan melalui Katalog Owner."
+Untuk menyimpannya, owner mengubah harga sendiri lewat Ubah Produk di Katalog Owner, lalu Tinjau perubahan dan Simpan
+perubahan.
 
 Sumber: frontend/src/components/OwnerChat.jsx (ActionPreview), ai-service/app/schemas.py (PriceProposal)
 
