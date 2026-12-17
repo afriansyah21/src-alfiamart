@@ -1,0 +1,20 @@
+event,tahun,mulai,selesai,keterangan
+ramadan_awal,2024,2024-03-12,2024-03-30,1 Ramadan s.d. H-11 Idulfitri
+ramadan_akhir,2024,2024-03-31,2024-04-09,H-10 s.d. H-1 Idulfitri
+lebaran,2024,2024-04-10,2024-04-12,Idulfitri s.d. H+2
+pasca_lebaran,2024,2024-04-13,2024-04-17,H+3 s.d. H+7
+ramadan_awal,2025,2025-03-01,2025-03-20,1 Ramadan s.d. H-11 Idulfitri
+ramadan_akhir,2025,2025-03-21,2025-03-30,H-10 s.d. H-1 Idulfitri
+lebaran,2025,2025-03-31,2025-04-02,Idulfitri s.d. H+2
+pasca_lebaran,2025,2025-04-03,2025-04-07,H+3 s.d. H+7
+ramadan_awal,2026,2026-02-19,2026-03-10,1 Ramadan s.d. H-11 Idulfitri
+ramadan_akhir,2026,2026-03-11,2026-03-20,H-10 s.d. H-1 Idulfitri
+lebaran,2026,2026-03-21,2026-03-23,Idulfitri s.d. H+2
+pasca_lebaran,2026,2026-03-24,2026-03-28,H+3 s.d. H+7
+iduladha,2024,2024-06-14,2024-06-17,H-3 s.d. hari H
+iduladha,2025,2025-06-03,2025-06-06,H-3 s.d. hari H
+iduladha,2026,2026-05-24,2026-05-27,H-3 s.d. hari H (tanggal 2026 masih perkiraan)
+natal_tahun_baru,2023,2023-12-20,2024-01-01,20 Des s.d. 1 Jan (di data hanya 1 Jan 2024)
+natal_tahun_baru,2024,2024-12-20,2025-01-01,20 Des s.d. 1 Jan
+natal_tahun_baru,2025,2025-12-20,2026-01-01,20 Des s.d. 1 Jan
+natal_tahun_baru,2026,2026-12-20,2026-12-21,20 Des s.d. akhir data
