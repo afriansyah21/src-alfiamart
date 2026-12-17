@@ -9,8 +9,10 @@ Selain pencarian, skrip ini juga memeriksa jalur chat yang sebenarnya, tanpa pan
 menebak tanya_panduan (dengan confidence di atas ambang) dan apakah pengaman topik meloloskannya. RAG hanya dipakai bila
 keduanya lolos, jadi pertanyaan yang gagal di sini tidak akan sampai ke RAG saat owner bertanya lewat chat.
 
-Butuh LLM_API_KEY dan knowledge/faq_index.npz. Satu pertanyaan = satu panggilan embedding (sekitar 21 panggilan).
-Opsi --jawab ikut memanggil LLM untuk menulis jawaban (sekitar 21 panggilan Flash-Lite tambahan).
+Butuh LLM_API_KEY dan knowledge/faq_index.npz. Ada 32 pertanyaan (26 dapat dijawab, 6 tidak ada di FAQ); satu
+pertanyaan = satu panggilan embedding, jadi 32 panggilan. Opsi --jawab menambah, per pertanyaan, satu panggilan
+embedding lagi (di dalam FaqRag.jawab) dan satu panggilan Flash-Lite bila ada potongan dengan skor minimal
+RAG_MIN_SCORE: paling banyak 64 panggilan tambahan.
 
 Jalankan dari folder ai-service:
     python training/uji_rag.py
@@ -61,9 +63,20 @@ PERTANYAAN = [
     ("pelanggan bisa lihat daftar harga dari hp?", "08-katalog-dan-stok", "Apa itu katalog pelanggan"),
     ("asisten bisa langsung ganti harga nggak", "09-asisten-ai", "Apakah Asisten AI bisa mengubah harga langsung"),
     ("nulis harga di chat formatnya gimana", "10-cara-bertanya-ke-asisten", "Bagaimana format perintah"),
-    ("cara cetak struk di kasir gimana?", None, None),
+    ("cara cetak struk di kasir gimana?", "05-kasir", "Kapan struk dicetak di kasir"),
+    ("kembalian dihitung otomatis nggak?", "05-kasir", "Bagaimana cara mencatat pembayaran tunai"),
+    ("pembeli mau bayar pakai qris gimana?", "05-kasir", "Bagaimana cara menerima pembayaran QRIS"),
+    ("cara masukin nomor rekening toko buat transfer", "05-kasir", "Bagaimana cara owner mengatur gambar QRIS"),
+    ("barang bisa discan pakai alat barcode?", "05-kasir", "Bagaimana cara scan barcode di kasir"),
+    ("kode sku produk boleh diganti?", "02-produk-dan-harga", "Bagaimana cara mengubah SKU"),
+    ("struk transaksi kemarin bisa dicetak lagi?", "07-riwayat-transaksi", "Bagaimana cara mencetak ulang struk"),
+    ("riwayat transaksi bisa didownload ke excel?", "07-riwayat-transaksi", "Bagaimana cara mengekspor riwayat transaksi"),
     ("gimana cara kirim nota ke whatsapp pelanggan?", None, None),
     ("cara ganti tema aplikasi jadi gelap?", None, None),
+    ("cara atur jadwal shift kasir?", None, None),
+    ("bisa hitung gaji karyawan di aplikasi ini?", None, None),
+    ("gimana cara kirim promo ke pelanggan lewat sms?", None, None),
+    ("cara backup data ke google drive?", None, None),
 ]
 
 

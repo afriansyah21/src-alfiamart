@@ -33,3 +33,13 @@ total, metode bayar, dan waktunya mengikuti data transaksi saat ini, termasuk pe
 masih Menunggu Kirim belum ada di Riwayat Transaksi, jadi struknya baru bisa dicetak ulang setelah terkirim.
 
 Sumber: frontend/src/pages/TransactionHistory.jsx (handlePrintReceipt, Cetak Struk), frontend/src/components/ReceiptPrint.jsx
+
+## Bagaimana cara mengekspor riwayat transaksi ke CSV atau PDF?
+
+Hanya owner yang bisa mengekspor. Di Riwayat Transaksi, atur filter bila perlu, lalu tekan Ekspor CSV atau Ekspor PDF
+di bagian atas halaman. Yang diekspor adalah semua transaksi yang cocok dengan filter Dari tanggal, Sampai tanggal,
+Cabang, dan Metode pembayaran, termasuk yang Dibatalkan, bukan hanya halaman yang sedang tampil. CSV berisi satu baris
+per barang dengan pemisah titik koma, sedangkan PDF berisi satu baris per transaksi. Belum ada ekspor langsung ke
+berkas Excel (.xlsx).
+
+Sumber: frontend/src/pages/TransactionHistory.jsx (exportTransactions, Ekspor CSV, Ekspor PDF), frontend/src/utils/export.js, backend/src/routes/transactions.js (GET /export khusus owner)
