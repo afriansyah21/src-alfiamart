@@ -55,9 +55,10 @@ POTONGAN = [
 ]
 
 
-def buat_rag(llm, min_skor=0.3):
+def buat_rag(llm, min_skor=0.3, min_skor_template=None):
     vektor = np.array([vektor_tiruan(p.teks) for p in POTONGAN], dtype=np.float32)
-    return FaqRag(POTONGAN, vektor, model="m", dimensi=DIM, min_skor=min_skor, llm=llm)
+    return FaqRag(POTONGAN, vektor, model="m", dimensi=DIM, min_skor=min_skor, min_skor_template=min_skor_template,
+                  llm=llm)
 
 
 def jawab(r, teks):
@@ -125,6 +126,8 @@ def test_muat_rag_berhasil(tmp_path):
     faq, index = _siapkan_folder(tmp_path)
     r, alasan = muat_rag(_cfg(), faq_dir=faq, index_path=index, llm=LLMTiruan())
     assert r is not None and "1 potongan" in alasan
+    assert r.min_skor == chat_flow.settings.rag_min_score == 0.6                      # dari conftest
+    assert r.min_skor_template == chat_flow.settings.rag_template_min_score == 0.75   # RAG_TEMPLATE_MIN_SCORE
 
 
 @pytest.mark.parametrize("ubah, kata_alasan", [
@@ -186,6 +189,52 @@ def test_angka_karangan_ditolak_penjaga():
     assert hasil.status == "template" and "100.000.000" in hasil.teks
 
 
+# ---------- RAG_TEMPLATE_MIN_SCORE: isi potongan apa adanya hanya bila skornya cukup ----------
+
+TANYA_GAGAL = "status gagal di kasir"
+
+
+def _skor(pertanyaan: str) -> float:
+    """Skor teratas pertanyaan ini dengan embedding tiruan (dipakai untuk memasang ambang tepat di sekitarnya)."""
+    return jawab(buat_rag(LLMTiruan()), pertanyaan).skor
+
+
+def test_skor_tes_berada_di_antara_ambang():
+    assert 0.3 < _skor(TANYA_GAGAL) < 0.99   # syarat tes di bawah: di atas RAG_MIN_SCORE, di bawah 0,99
+
+
+@pytest.mark.parametrize("geser", [-0.05, 0.0], ids=["skor-di-atas-ambang", "skor-tepat-di-ambang"])
+def test_llm_gagal_skor_minimal_ambang_template_memakai_isi_potongan(geser):
+    ambang = _skor(TANYA_GAGAL) + geser
+    hasil = jawab(buat_rag(LLMTiruan(LLMResult(None, "server", 0.1)), min_skor_template=ambang), TANYA_GAGAL)
+    assert hasil.status == "template" and hasil.fallback is True
+    assert "Gagal artinya server menolak transaksi" in hasil.teks
+
+
+@pytest.mark.parametrize("tulisan", [
+    LLMResult(None, "lambat", 8.0),                           # LLM gagal
+    LLMResult(None, "kosong", 0.1),                           # jawaban kosong
+    LLMResult("Tekan Coba Lagi 3 kali.", "ok", 0.1),          # ditolak penjaga: angka 3 tidak ada di FAQ
+], ids=["gagal", "kosong", "ditolak-penjaga"])
+def test_llm_gagal_skor_di_bawah_ambang_template_membalas_tautan(tulisan):
+    skor = _skor(TANYA_GAGAL)
+    hasil = jawab(buat_rag(LLMTiruan(tulisan), min_skor_template=skor + 0.01), TANYA_GAGAL)
+    assert hasil.teks is None and hasil.status == "llm_gagal" and hasil.fallback is True
+    assert hasil.skor == pytest.approx(skor) and [s.id for s in hasil.sources] == ["faq-a-1"]   # untuk log
+
+
+def test_ambang_template_tidak_pernah_di_bawah_skor_minimum():
+    r = buat_rag(LLMTiruan(), min_skor=0.6, min_skor_template=0.5)
+    assert r.min_skor_template == 0.6
+    assert buat_rag(LLMTiruan(), min_skor=0.6).min_skor_template == 0.6   # tanpa nilai: sama dengan min_skor
+
+
+def test_ambang_template_tidak_berlaku_bila_llm_berhasil():
+    skor = _skor(TANYA_GAGAL)
+    hasil = jawab(buat_rag(LLMTiruan(), min_skor_template=skor + 0.01), TANYA_GAGAL)
+    assert hasil.status == "rag" and hasil.teks == "Tekan Coba Lagi pada transaksi itu."
+
+
 def test_angka_dari_faq_diterima():
     llm = LLMTiruan(LLMResult("Harga paling besar Rp100.000.000.", "ok", 0.1))
     assert jawab(buat_rag(llm), "harga maksimal berapa").status == "rag"
@@ -230,6 +279,19 @@ def test_chat_rag_tidak_ketemu_kembali_ke_tautan(client, panduan):
     panduan(buat_rag(LLMTiruan(), min_skor=0.99))
     data = kirim(client, "status aplikasi kasir")
     assert "dokumen FAQ" in data["reply"] and data["sources"][0]["id"] == "faq" and data["fallback"] is False
+
+
+def test_chat_llm_gagal_skor_di_bawah_ambang_template_tautan_dengan_fallback(client, panduan):
+    panduan(buat_rag(LLMTiruan(LLMResult(None, "kuota", 0.1)), min_skor_template=0.99))
+    data = kirim(client, "status gagal di kasir artinya apa")
+    assert "dokumen FAQ" in data["reply"] and data["sources"][0]["id"] == "faq" and data["fallback"] is True
+
+
+def test_chat_llm_gagal_skor_di_atas_ambang_template_isi_potongan(client, panduan):
+    panduan(buat_rag(LLMTiruan(LLMResult(None, "kuota", 0.1)), min_skor_template=0.3))
+    data = kirim(client, "status gagal di kasir artinya apa")
+    assert "Gagal artinya server menolak transaksi" in data["reply"]
+    assert data["sources"][0]["id"] == "faq-a-1" and data["fallback"] is True
 
 
 def test_chat_embedding_gagal_tautan_dengan_fallback(client, panduan):

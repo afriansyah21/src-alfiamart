@@ -70,6 +70,22 @@ def test_log_startup_memuat_panjang_dan_awalan_kunci_saja(pasang_llm_startup, ca
     assert "PENANDA" not in caplog.text
 
 
+@pytest.mark.parametrize("cadangan, hedge, akhir", [
+    ("gemini-cadangan", 3.5, "model=gemini-cadangan, hedging aktif setelah 3.5 detik, diulang untuk error server dan "
+                             "kuota"),
+    ("", 3.5, "(LLM_MODEL_CADANGAN kosong), hedging mati, diulang hanya untuk error server"),
+], ids=["hedging-aktif", "tanpa-cadangan"])
+def test_log_startup_mencatat_status_hedging_dan_model(pasang_llm_startup, caplog, monkeypatch, cadangan, hedge, akhir):
+    pasang_llm_startup(LLMPemanasan(), kunci=KUNCI_TIRUAN)
+    monkeypatch.setattr(main, "settings", dataclasses.replace(main.settings, llm_model_cadangan=cadangan,
+                                                              llm_hedge_s=hedge))
+    with TestClient(main.app) as c:
+        assert c.get("/health").status_code == 200
+    [baris] = _baris(caplog, "LLM percobaan kedua: ")
+    assert baris.endswith(akhir)
+    assert "PENANDA" not in caplog.text
+
+
 # ---------- Pemanasan (G.3) ----------
 
 def test_pemanasan_dipanggil_tepat_sekali_dengan_batas_20_detik(pasang_llm_startup, caplog):
@@ -80,6 +96,7 @@ def test_pemanasan_dipanggil_tepat_sekali_dengan_batas_20_detik(pasang_llm_start
     assert len(llm.calls) == 1
     assert llm.calls[0]["timeout_s"] == 20
     assert llm.calls[0]["max_output_tokens"] == 64
+    assert llm.calls[0]["satu_percobaan"] is True   # tanpa ulang dan tanpa hedging
     assert len(_baris(caplog, "llm pemanasan ok detik=")) == 1
     assert llm.urutan == ["ditutup"]
 

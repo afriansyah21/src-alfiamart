@@ -19,11 +19,14 @@ Sumber: frontend/src/components/ProductForm.jsx, backend/src/routes/products.js,
 
 ## Aturan penulisan harga apa saja?
 
-Harga ditulis dalam rupiah sebagai bilangan bulat, misalnya 18000. Harga tidak boleh memakai koma atau angka desimal. Harga tidak boleh negatif dan
-paling besar Rp100.000.000. Bila aturan ini dilanggar, aplikasi menolak dan menampilkan pesannya, misalnya
-"Harga harus berupa angka" atau "Harga tidak boleh negatif".
+Di kolom Harga form produk (Tambah Produk dan Ubah Produk di Katalog Owner) dan kolom harga berkas CSV untuk impor,
+harga ditulis dalam rupiah sebagai angka bulat tanpa koma dan tanpa angka desimal, misalnya 18000, paling besar
+Rp100.000.000. Kolom ini hanya membaca angkanya; tanda lain seperti Rp, titik, dan koma dibuang tanpa pesan, jadi 18,5
+terbaca 185 dan 18rb terbaca 18. Karena itu, periksa harga di pratinjau sebelum menyimpan. Kolom Harga yang kosong di
+form ditolak dengan pesan "Harga wajib diisi dengan angka". Aturan tanpa koma ini tidak berlaku untuk chat Asisten AI:
+di chat, penulisan seperti 18rb dan 18,5rb tetap dikenali; lihat format perintah untuk mengubah harga.
 
-Sumber: backend/src/schemas.js, README.md (Harga = integer rupiah)
+Sumber: frontend/src/format.js (parsePrice), frontend/src/components/ProductForm.jsx (validate), frontend/src/components/ImportDialog.jsx (toApiRow), backend/src/schemas.js (price: bilangan bulat 0 sampai 100.000.000)
 
 ## Apa bedanya Nonaktifkan dan Hapus produk?
 

@@ -193,15 +193,61 @@ def test_hedge_tidak_berjalan_bila_batas_panggilan_lebih_pendek():
 
 # ---------- Model percobaan 2 ----------
 
-@pytest.mark.parametrize("cadangan, model_kedua", [("model-cadangan", "model-cadangan"), ("", "model-utama")],
-                         ids=["cadangan-diisi", "cadangan-kosong"])
-def test_model_cadangan_dipakai_di_percobaan_2_hedging(cadangan, model_kedua):
-    llm, gemini = _llm(berhasil(setelah=1.0), berhasil("jawaban percobaan 2"), model_cadangan=cadangan)
+def test_model_cadangan_dipakai_di_percobaan_2_hedging():
+    llm, gemini = _llm(berhasil(setelah=1.0), berhasil("jawaban percobaan 2"), model_cadangan="model-cadangan")
     hasil, _ = _tulis(llm)
-    assert gemini.model_dipanggil == ["model-utama", model_kedua]
-    assert hasil.model == model_kedua and hasil.menang == 2 and hasil.text == "jawaban percobaan 2"
+    assert gemini.model_dipanggil == ["model-utama", "model-cadangan"]
+    assert hasil.model == "model-cadangan" and hasil.menang == 2 and hasil.text == "jawaban percobaan 2"
     # Isi dan pengaturan (thinking, temperature, batas token) sama di kedua percobaan.
     assert gemini.calls[1]["contents"] == "isi" and gemini.calls[1]["config"] is gemini.calls[0]["config"]
+
+
+@pytest.mark.parametrize("cadangan", ["", "model-utama", "  model-utama  "], ids=["kosong", "sama", "sama-berspasi"])
+def test_hedging_mati_bila_cadangan_kosong_atau_sama(cadangan):
+    """LLM_HEDGE_SECONDS > 0 tetapi tidak ada cadangan: percobaan 1 ditunggu sendirian, tanpa permintaan kedua."""
+    llm, gemini = _llm(berhasil("jawaban percobaan 1", setelah=0.5), berhasil("jawaban percobaan 2"),
+                       model_cadangan=cadangan)
+    assert llm.hedge_s == HEDGE and llm.hedging_aktif is False
+    hasil, _ = _tulis(llm)
+    assert hasil.ok and hasil.text == "jawaban percobaan 1" and hasil.menang == 1
+    assert hasil.percobaan == 1 and hasil.alasan == "" and gemini.model_dipanggil == ["model-utama"]
+
+
+def test_tanpa_cadangan_error_server_tetap_diulang_ke_model_yang_sama():
+    """Hedging mati tanpa cadangan, tetapi ulang-sekali untuk error server tetap berlaku seperti sebelumnya."""
+    llm, gemini = _llm(gagal(_err(503, "UNAVAILABLE")), berhasil(), timeout_s=3.0, model_cadangan="")
+    hasil, _ = _tulis(llm)
+    assert hasil.ok and hasil.alasan == "server" and gemini.model_dipanggil == ["model-utama", "model-utama"]
+
+
+@pytest.mark.parametrize("model, cadangan, hedge, harapan", [
+    ("m-utama", "m-cadangan", 3.5, "model=m-cadangan, hedging aktif setelah 3.5 detik, diulang untuk error server dan kuota"),
+    ("m-utama", "m-cadangan", 0.0, "model=m-cadangan, hedging mati (LLM_HEDGE_SECONDS=0), diulang untuk error server dan "
+                                   "kuota"),
+    ("m-utama", "", 3.5, "model=m-utama (LLM_MODEL_CADANGAN kosong), hedging mati, diulang hanya untuk error server"),
+    ("m-utama", "m-utama", 3.5, "model=m-utama (LLM_MODEL_CADANGAN sama dengan LLM_MODEL), hedging mati, diulang hanya "
+                                "untuk error server"),
+], ids=["aktif", "hedge-0", "cadangan-kosong", "cadangan-sama"])
+def test_keterangan_percobaan_kedua_untuk_log_startup(model, cadangan, hedge, harapan):
+    assert llm_client.keterangan_percobaan_kedua(model, cadangan, hedge) == harapan
+
+
+# ---------- Pemanasan: satu percobaan, tanpa hedging ----------
+
+@pytest.mark.parametrize("langkah_1, kategori", [
+    (berhasil("ok", setelah=0.5), "ok"),                       # lebih lama dari LLM_HEDGE_SECONDS: tanpa hedging
+    (gagal(_err(503, "UNAVAILABLE")), "server"),               # tanpa ulang untuk error server
+    (gagal(_err(429, "RESOURCE_EXHAUSTED")), "kuota"),         # tanpa ulang untuk kuota walau ada cadangan
+], ids=["lambat", "server", "kuota"])
+def test_pemanasan_satu_percobaan_tanpa_hedging(caplog, langkah_1, kategori):
+    caplog.set_level(logging.INFO)
+    llm, gemini = _llm(langkah_1, berhasil("tidak boleh dipanggil"), timeout_s=3.0)
+    assert llm.hedging_aktif   # ada cadangan dan hedging 0,2 detik: tanpa satu_percobaan, permintaan kedua terkirim
+    asyncio.run(llm_client.pemanasan(llm))
+    assert gemini.model_dipanggil == ["model-utama"]
+    [hasil] = [m for m in _pesan(caplog) if m.startswith("llm pemanasan")]
+    assert hasil.startswith("llm pemanasan ok detik=" if kategori == "ok" else f"llm pemanasan gagal kategori={kategori} ")
+    assert not [m for m in _pesan(caplog) if "percobaan kedua" in m]
 
 
 def test_get_llm_memakai_pengaturan_hedging(monkeypatch):

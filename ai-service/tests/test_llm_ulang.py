@@ -1,4 +1,7 @@
-"""Ulang sekali untuk error server di LLMClient.write (app/llm_client.py). Client Gemini tiruan, tanpa panggilan asli."""
+"""Ulang sekali untuk error server, dan untuk kuota bila ada model cadangan, di LLMClient.write (app/llm_client.py).
+
+Client Gemini tiruan, tanpa panggilan asli.
+"""
 import asyncio
 import logging
 import time
@@ -106,17 +109,59 @@ def test_503_dengan_sisa_waktu_cukup_diulang():
 
 
 @pytest.mark.parametrize("langkah, kategori", [
-    (gagal(_err(429, "RESOURCE_EXHAUSTED")), "kuota"),
     (gagal(TimeoutError()), "lambat"),            # batas waktu pustaka HTTP SDK, datang saat sisa waktu masih banyak
     (gagal(_err(400, "INVALID_ARGUMENT")), "konfigurasi"),
     (gagal(ConnectionError()), "jaringan"),
     (berhasil(None), "kosong"),
-], ids=["429-kuota", "batas-waktu", "konfigurasi", "jaringan", "kosong"])
-def test_kategori_selain_server_tidak_diulang(langkah, kategori):
+], ids=["batas-waktu", "konfigurasi", "jaringan", "kosong"])
+def test_kategori_selain_server_dan_kuota_tidak_diulang(langkah, kategori):
+    """Walaupun ada model cadangan. Kuota (429) diuji terpisah di bawah karena diulang bila ada cadangan."""
     llm, gemini = _llm(langkah, berhasil(), model_cadangan="model-cadangan")
     hasil = asyncio.run(llm.write("aturan", "isi"))
     assert hasil.category == kategori and hasil.text is None
     assert hasil.percobaan == 1 and gemini.model_dipanggil == ["model-utama"]
+
+
+# ---------- Kuota (429): diulang hanya ke model cadangan yang berbeda ----------
+
+def test_429_dengan_cadangan_berbeda_diulang_ke_model_cadangan(caplog):
+    caplog.set_level(logging.INFO)
+    llm, gemini = _llm(gagal(_err(429, "RESOURCE_EXHAUSTED")), berhasil(), model_cadangan="model-cadangan")
+    hasil = asyncio.run(llm.write("aturan", "isi"))
+    assert hasil.ok and hasil.menang == 2 and hasil.percobaan == 2 and hasil.alasan == "kuota"
+    assert hasil.model == "model-cadangan" and gemini.model_dipanggil == ["model-utama", "model-cadangan"]
+    assert hasil.seconds >= ULANG_JEDA_S - 0.03                    # jeda yang sama dengan error server
+    baris = [r.getMessage() for r in caplog.records if r.name == "ai-service.llm"]
+    assert baris[0].startswith("llm gagal trace=- kategori=kuota ")
+    assert baris[1].startswith("llm percobaan kedua dimulai trace=- alasan=kuota detik=")
+    assert baris[1].endswith(" percobaan=2 model=model-cadangan")
+
+
+@pytest.mark.parametrize("cadangan", ["", "model-utama", "  model-utama  "], ids=["kosong", "sama", "sama-berspasi"])
+def test_429_tanpa_cadangan_atau_cadangan_sama_tidak_diulang(cadangan):
+    llm, gemini = _llm(gagal(_err(429, "RESOURCE_EXHAUSTED")), berhasil(), model_cadangan=cadangan)
+    hasil = asyncio.run(llm.write("aturan", "isi"))
+    assert hasil.category == "kuota" and hasil.text is None
+    assert hasil.percobaan == 1 and hasil.alasan == "" and gemini.model_dipanggil == ["model-utama"]
+
+
+@pytest.mark.parametrize("batas, setelah", [(2.0, 0.0), (3.0, 0.6)], ids=["batas-2-detik", "429-setelah-0,6-detik"])
+def test_429_dengan_sisa_waktu_di_bawah_2_5_detik_tidak_diulang(caplog, batas, setelah):
+    caplog.set_level(logging.INFO)
+    llm, gemini = _llm(gagal(_err(429, "RESOURCE_EXHAUSTED"), setelah=setelah), berhasil(), timeout_s=batas,
+                       model_cadangan="model-cadangan")
+    hasil = asyncio.run(llm.write("aturan", "isi"))
+    assert hasil.category == "kuota" and hasil.percobaan == 1 and len(gemini.calls) == 1
+    assert any(r.getMessage().startswith("llm tidak diulang trace=- sisa=") and r.getMessage().endswith(" kategori=kuota")
+               for r in caplog.records)
+
+
+def test_429_di_model_cadangan_juga_tanpa_percobaan_ketiga():
+    llm, gemini = _llm(gagal(_err(429, "RESOURCE_EXHAUSTED")), gagal(_err(429, "RESOURCE_EXHAUSTED")),
+                       model_cadangan="model-cadangan")
+    hasil = asyncio.run(llm.write("aturan", "isi"))
+    assert not hasil.ok and hasil.category == "kuota" and hasil.model == "model-cadangan"
+    assert hasil.percobaan == 2 and hasil.alasan == "kuota" and len(gemini.calls) == 2
 
 
 def test_batas_waktu_kita_tidak_diulang():

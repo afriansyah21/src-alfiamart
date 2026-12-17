@@ -38,10 +38,11 @@ Sumber: frontend/src/pages/Kasir.jsx (fetchPrices, Perbarui Katalog)
 
 ## Kapan struk dicetak di kasir?
 
-Struk dicetak setiap kali kasir menekan Simpan Transaksi dan transaksinya tersimpan: aplikasi langsung membuka dialog
-cetak untuk struk transaksi itu, juga saat Mode Offline. Transaksi sudah tersimpan sebelum dialog cetak muncul, jadi
-menutup dialog cetak tidak membatalkan transaksi. Struk yang belum tercetak bisa dicetak ulang lewat tombol Cetak
-Struk di Riwayat Transaksi setelah transaksinya terkirim ke server.
+Struk dicetak setiap kali kasir menekan Simpan Transaksi dan transaksinya tersimpan, juga saat Mode Offline. Langkahnya:
+tekan Simpan Transaksi, lalu dialog cetak browser terbuka sendiri untuk struk transaksi itu; di dialog itu pilih printer
+struk, lalu tekan Cetak. Transaksi sudah tersimpan sebelum dialog cetak muncul, jadi menutup dialog cetak tanpa
+mencetak tidak membatalkan transaksi. Struk yang belum tercetak bisa dicetak ulang lewat tombol Cetak Struk di Riwayat
+Transaksi setelah transaksinya terkirim ke server.
 
 Sumber: frontend/src/pages/Kasir.jsx (submit, window.print), frontend/src/pages/TransactionHistory.jsx (Cetak Struk)
 

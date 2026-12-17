@@ -14,7 +14,13 @@
             └─ cukup mirip ─► LLM menulis jawaban HANYA dari potongan itu ─► penjaga
                   ├─ lolos                    ─► jawaban + sources (potongan yang dipakai)
                   ├─ LLM bilang TIDAK_ADA     ─► None: tautan FAQ (fallback false)
-                  └─ LLM gagal / ditolak      ─► isi potongan teratas apa adanya (fallback true)
+                  └─ LLM gagal / ditolak
+                        ├─ skor teratas minimal RAG_TEMPLATE_MIN_SCORE ─► isi potongan teratas apa adanya (fallback true)
+                        └─ di bawahnya                                 ─► None: tautan FAQ (fallback true)
+
+    RAG_TEMPLATE_MIN_SCORE (bawaan 0,75, tidak pernah di bawah RAG_MIN_SCORE): tanpa LLM yang menyaring, potongan yang
+    hanya mirip topiknya bisa dikirim apa adanya walau tidak menjawab pertanyaan (uji 17 Des: "nulis harga di chat
+    formatnya gimana", skor 0,712, dijawab template). Status log: "template" atau "llm_gagal".
 
 Aturan yang diikuti (CLAUDE.md):
 - Semua panggilan Gemini lewat app/llm_client.py (write dan embed).
@@ -194,7 +200,7 @@ def template(p: Potongan) -> str:
 @dataclass
 class HasilRag:
     teks: str | None                 # None = chat_flow membalas tautan FAQ
-    status: str                      # rag | template | rendah | tidak_ada | embedding_gagal
+    status: str                      # rag | template | llm_gagal | rendah | tidak_ada | embedding_gagal
     fallback: bool = False
     sources: list[Source] = field(default_factory=list)
     skor: float = 0.0
@@ -202,10 +208,12 @@ class HasilRag:
 
 class FaqRag:
     def __init__(self, potongan: list[Potongan], vektor: np.ndarray, *, model: str, dimensi: int, min_skor: float,
-                 llm=None):
+                 min_skor_template: float | None = None, llm=None):
         self.potongan = potongan
         self.pencari = PencariVektor(vektor)
         self.model, self.dimensi, self.min_skor = model, dimensi, min_skor
+        # RAG_TEMPLATE_MIN_SCORE (muat_rag mengisinya dari config). None = sama dengan min_skor; tidak pernah di bawahnya.
+        self.min_skor_template = max(min_skor, min_skor if min_skor_template is None else min_skor_template)
         self._llm = llm   # diisi di tes; di layanan memakai get_llm()
 
     @property
@@ -242,8 +250,11 @@ class FaqRag:
             panduan = "\n".join(p.teks for p in dipakai)
             if teks and not angka_asing(teks, panduan):
                 return HasilRag(teks, "rag", sources=sumber, skor=skor_teratas)
-        # LLM gagal, kosong, atau jawabannya memuat angka yang tidak ada di FAQ: isi potongan teratas apa adanya
-        return HasilRag(template(dipakai[0]), "template", fallback=True, sources=sumber[:1], skor=skor_teratas)
+        # LLM gagal, kosong, atau jawabannya memuat angka yang tidak ada di FAQ: isi potongan teratas apa adanya, tetapi
+        # hanya bila potongan itu cukup mirip. Di bawah RAG_TEMPLATE_MIN_SCORE, tautan FAQ (sources tetap diisi untuk log).
+        if skor_teratas >= self.min_skor_template:
+            return HasilRag(template(dipakai[0]), "template", fallback=True, sources=sumber[:1], skor=skor_teratas)
+        return HasilRag(None, "llm_gagal", fallback=True, sources=sumber[:1], skor=skor_teratas)
 
 
 # ---------- Memuat saat layanan menyala ----------
@@ -268,7 +279,7 @@ def muat_rag(cfg=None, *, faq_dir: Path = FAQ_DIR, index_path: Path = INDEX_PATH
     if meta.get("sidik") != sidik(potongan) or len(vektor) != len(potongan):
         return None, "isi FAQ berubah setelah index dibuat; jalankan ulang training/bangun_index_faq.py"
     rag = FaqRag(potongan, vektor, model=cfg.embedding_model, dimensi=cfg.embedding_dim,
-                 min_skor=cfg.rag_min_score, llm=llm)
+                 min_skor=cfg.rag_min_score, min_skor_template=cfg.rag_template_min_score, llm=llm)
     return rag, f"{len(potongan)} potongan, pencarian {rag.pencari.mesin}"
 
 
@@ -286,7 +297,8 @@ def catat_status_rag() -> None:
     """Satu baris log saat layanan menyala (dipanggil lifespan di app/main.py)."""
     rag, alasan = _rag_dan_alasan()
     if rag is not None:
-        logger.info("RAG FAQ aktif: %s, model=%s, skor minimum %.2f", alasan, rag.model, rag.min_skor)
+        logger.info("RAG FAQ aktif: %s, model=%s, skor minimum %.2f, skor minimum template %.2f", alasan, rag.model,
+                    rag.min_skor, rag.min_skor_template)
     elif settings.rag_enabled:
         logger.warning("RAG FAQ NONAKTIF: %s. tanya_panduan membalas tautan FAQ", alasan)
     else:

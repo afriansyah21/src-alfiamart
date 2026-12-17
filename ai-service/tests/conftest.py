@@ -29,6 +29,7 @@ os.environ["RAG_ENABLED"] = "false"
 os.environ["EMBEDDING_MODEL"] = "gemini-embedding-2"
 os.environ["EMBEDDING_DIM"] = "768"
 os.environ["RAG_MIN_SCORE"] = "0.6"
+os.environ["RAG_TEMPLATE_MIN_SCORE"] = "0.75"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
