@@ -617,6 +617,50 @@ def uji_mundur(deret: pd.Series, horizon: int = 7, lipatan: int = 4) -> tuple[pd
     return tabel, detail
 
 
+# Kelompok fitur model regresi, untuk menguji pengaruh masing-masing (ablation). Urutan kolom sama dengan _fitur.
+FITUR_REGRESI = {
+    "Hari saja": ("hari",),
+    "Hari + gajian": ("hari", "gajian"),
+    "Hari + tren": ("hari", "tren"),
+    "Hari + gajian + tren (dipakai)": ("hari", "gajian", "tren"),
+}
+
+
+def _fitur_pilih(tanggal: pd.DatetimeIndex, t0: pd.Timestamp, bagian: tuple[str, ...]) -> np.ndarray:
+    semua = _fitur(tanggal, t0)                     # kolom: 7 hari, tanggal muda, tanggal tua, tren
+    kolom = {"hari": slice(0, 7), "gajian": slice(7, 9), "tren": slice(9, 10)}
+    return np.hstack([semua[:, kolom[b]] for b in bagian])
+
+
+def uji_fitur_regresi(deret: pd.Series, horizon: int = 7, lipatan: int = 4) -> pd.DataFrame:
+    """Pengaruh tiap kelompok fitur pada model regresi (feature engineering), diuji dengan uji mundur yang sama
+    dengan ramalan(): latih sebelum titik potong, tebak `horizon` hari berikutnya, ulangi `lipatan` kali.
+    Kolom perubahan_MAE_vs_hari_saja_pct negatif = fitur tambahan membuat tebakan lebih akurat."""
+    if len(deret) < MIN_HARI_PREDIKSI:
+        raise DataTidakValid(f"Uji fitur butuh minimal {MIN_HARI_PREDIKSI} hari data; baru ada {len(deret)} hari.")
+    lipatan = min(lipatan, (len(deret) - 14) // horizon)
+    baris = []
+    for nama, bagian in FITUR_REGRESI.items():
+        galat, aktual_semua = [], []
+        for k in range(lipatan, 0, -1):
+            potong = len(deret) - k * horizon
+            riwayat, aktual = deret.iloc[:potong], deret.iloc[potong:potong + horizon]
+            reg = Ridge(alpha=1.0).fit(_fitur_pilih(riwayat.index, riwayat.index[0], bagian),
+                                       riwayat.to_numpy(dtype=float))
+            tebak = reg.predict(_fitur_pilih(aktual.index, riwayat.index[0], bagian))
+            galat.append(tebak - aktual.to_numpy(dtype=float))
+            aktual_semua.append(aktual.to_numpy(dtype=float))
+        g, a = np.concatenate(galat), np.concatenate(aktual_semua)
+        ada = a > 0
+        baris.append({"fitur": nama, "jumlah_kolom": int(_fitur_pilih(deret.index[:1], deret.index[0], bagian).shape[1]),
+                      "MAE": np.abs(g).mean(), "RMSE": math.sqrt((g ** 2).mean()),
+                      "MAPE_pct": (np.abs(g[ada]) / a[ada]).mean() * 100})
+    tabel = pd.DataFrame(baris).set_index("fitur")
+    tabel["perubahan_MAE_vs_hari_saja_pct"] = (tabel["MAE"] / tabel.loc["Hari saja", "MAE"] - 1) * 100
+    tabel.attrs["lipatan"] = lipatan
+    return tabel
+
+
 def ramalan(deret: pd.Series, horizon: int = 7, lipatan: int = 4) -> dict:
     """Pilih model dengan MAE terkecil di uji mundur, lalu tebak `horizon` hari setelah data terakhir.
 
