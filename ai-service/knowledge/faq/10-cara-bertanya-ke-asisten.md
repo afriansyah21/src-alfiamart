@@ -30,11 +30,14 @@ Sumber: ai-service/app/product_match.py
 ## Bagaimana format perintah untuk mengubah harga?
 
 Tulis nama produk dan harga barunya dalam satu kalimat, misalnya "ubah harga gula pasir jadi 18rb" atau "ganti harga
-beras 5 kg ke Rp70.000". Penulisan harga yang dikenali: 18000, 18.000, Rp18.000, 18rb, 18 ribu, 18k, 18,5rb, dan
-"delapan belas ribu". Bila ada dua harga dalam satu kalimat, misalnya "dari 17rb jadi 18rb", yang dipakai adalah harga
-terakhir. Asisten hanya menampilkan pratinjau usulan; harga baru disimpan owner sendiri di Katalog Owner.
+beras 5 kg ke Rp70.000". Penulisan harga yang dikenali di chat: 18000, 18.000, Rp18.000, 18rb, 18 ribu, 18k, 2 juta,
+dan "delapan belas ribu". Berbeda dengan form produk dan impor CSV yang harus tanpa koma, di chat koma boleh dipakai
+sebagai desimal bila diikuti rb, ribu, k, jt, atau juta: 18,5rb dibaca Rp18.500 dan 1,5jt dibaca Rp1.500.000. Untuk
+pemisah ribuan pakai titik, misalnya 18.500, karena 18,500 tanpa rb tidak dikenali sebagai harga. Bila ada dua harga
+dalam satu kalimat, misalnya "dari 17rb jadi 18rb", yang dipakai adalah harga terakhir.
+Asisten hanya menampilkan pratinjau usulan; harga baru disimpan owner sendiri di Katalog Owner.
 
-Sumber: ai-service/app/entities.py, ai-service/app/chat_flow.py
+Sumber: ai-service/app/entities.py (_POLA_HARGA_ANGKA, _angka_dari_teks, _ambil_harga), ai-service/app/chat_flow.py
 
 ## Bagaimana cara meminta pembatalan perubahan harga lewat Asisten?
 

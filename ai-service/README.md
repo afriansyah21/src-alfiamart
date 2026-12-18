@@ -10,8 +10,9 @@
 - Teks ringkasan dan jawaban penjualan ditulis LLM (Gemini) bila `LLM_API_KEY` diisi; bila kunci kosong, LLM gagal, atau
   jawabannya ditolak penjaga, template dipakai (`fallback: true`).
 - `tanya_panduan` dijawab RAG FAQ bila `RAG_ENABLED=true` (butuh juga `LLM_API_KEY` dan index FAQ yang cocok); bila LLM
-  gagal, isi potongan FAQ teratas yang dikirim (`fallback: true`). Bila RAG nonaktif, embedding gagal, atau tidak ada
-  potongan yang cukup mirip, bot membalas penunjuk ke dokumen FAQ (`FAQ_URL`).
+  gagal atau ditolak penjaga, isi potongan FAQ teratas yang dikirim (`fallback: true`), tetapi hanya bila skornya
+  minimal `RAG_TEMPLATE_MIN_SCORE` (bawaan 0,75). Bila RAG nonaktif, embedding gagal, tidak ada potongan yang cukup
+  mirip, atau LLM gagal dengan skor di bawah `RAG_TEMPLATE_MIN_SCORE`, bot membalas penunjuk ke dokumen FAQ (`FAQ_URL`).
 - `di_luar_konteks` dan pesan yang ditolak pengaman topik (`app/domain_guard.py`) dijawab penolakan sopan.
 - Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka (lihat
   [Sumber data](#sumber-data)).
@@ -62,7 +63,7 @@ contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" 
 | `app/routers/chat.py` | `POST /v1/chat` | Sesi 2 |
 | `app/routers/summaries.py` | `GET /v1/summaries` | Sesi 3 |
 | `app/config.py` | Membaca `.env`. Layanan menolak jalan kalau `INTERNAL_API_KEY` kosong atau masih teks contoh; `STUB_SCENARIOS` mati bila tidak diisi | Sesi 5 |
-| `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for`, tanpa retry, tidak pernah melempar error | Eksperimen Gemini |
+| `app/llm_client.py` | **Satu-satunya pintu ke Gemini.** Batas 8 detik dengan `asyncio.wait_for` untuk semua percobaan bersama-sama, paling banyak dua percobaan (lihat [LLM: percobaan kedua](#llm-percobaan-kedua)), tidak pernah melempar error | Eksperimen Gemini |
 | `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
 | `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
@@ -141,6 +142,7 @@ Variabel `.env` untuk data asli:
 | `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
 | `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
 | `RAG_MIN_SCORE` | `0.7` | Skor kemiripan minimum; di bawahnya bot membalas tautan FAQ |
+| `RAG_TEMPLATE_MIN_SCORE` | `0.75` | Bila LLM gagal atau jawabannya ditolak penjaga, isi potongan FAQ teratas dikirim apa adanya (`fallback: true`) hanya bila skornya minimal nilai ini; di bawahnya bot membalas tautan FAQ (`fallback: true`). Nilai di bawah `RAG_MIN_SCORE` dianggap sama dengan `RAG_MIN_SCORE` |
 
 Sumber data dipilih sekali, saat data pertama kali dibutuhkan, dan dicatat di log:
 
@@ -277,6 +279,49 @@ penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar kont
 - Sama dengan ringkasan, periode panjang dengan data banyak bisa melewati batas 5 detik dan dijawab "Data belum bisa
   diambil".
 
+## LLM: percobaan kedua
+
+Variabel `.env` untuk LLM:
+
+| Variabel | Bawaan | Keterangan |
+|---|---|---|
+| `LLM_API_KEY` | kosong | Kunci Gemini. Kosong = LLM nonaktif, teks memakai template. Jangan di-commit |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Model percobaan pertama |
+| `LLM_THINKING` | `minimal` | Tingkat thinking; kosongkan bila model menolaknya |
+| `LLM_TIMEOUT_SECONDS` | `8` | Batas **total** satu panggilan LLM, termasuk percobaan kedua |
+| `LLM_MODEL_CADANGAN` | kosong | Model percobaan kedua. Kosong atau sama dengan `LLM_MODEL` = percobaan kedua hanya untuk error server, ke `LLM_MODEL` lagi; 429 tidak diulang dan hedging mati |
+| `LLM_HEDGE_SECONDS` | `3.5` | Detik sebelum percobaan kedua dikirim bersamaan (hedging), hanya bila `LLM_MODEL_CADANGAN` diisi dan berbeda dari `LLM_MODEL`. `0` = mati; selain 0 harus lebih kecil dari `LLM_TIMEOUT_SECONDS` |
+
+Setiap panggilan LLM (`LLMClient.write`) memakai paling banyak dua percobaan, dan keduanya berbagi batas
+`LLM_TIMEOUT_SECONDS`, jadi Express tetap mendapat jawaban sebelum batas 15 detiknya. Percobaan kedua memakai
+`LLM_MODEL_CADANGAN` bila diisi. "Ada cadangan" di bawah berarti `LLM_MODEL_CADANGAN` diisi **dan** berbeda dari
+`LLM_MODEL`. Kuota Gemini dihitung per model, jadi model cadangan punya jatah per menit dan per hari sendiri
+(pengukuran 18 Des 03.00: batas per menit model utama sudah tersentuh pada sekitar 20 permintaan per menit). Percobaan
+kedua dimulai karena salah satu alasan berikut:
+
+- **Error server.** Percobaan pertama gagal dengan error server Gemini (5xx, biasanya 503) dan sisa waktu masih minimal
+  2,5 detik. Setelah jeda 0,3 detik, percobaan kedua berjalan dengan sisa waktu itu. Berlaku dengan atau tanpa
+  cadangan (tanpa cadangan, percobaan kedua ke `LLM_MODEL` lagi).
+- **Kuota (429), hanya bila ada cadangan.** Aturan sisa waktu dan jedanya sama dengan error server, dan percobaan kedua
+  dikirim ke model cadangan. Tanpa cadangan, 429 tidak diulang karena model yang sama tidak pulih dalam hitungan detik.
+- **Lambat (hedging), hanya bila ada cadangan.** Percobaan pertama belum selesai setelah `LLM_HEDGE_SECONDS`.
+  Percobaan pertama **tidak** dibatalkan: keduanya berjalan bersamaan, jawaban berhasil yang datang lebih dulu
+  dipakai, dan yang lain dibatalkan. Bila satu gagal, yang lain ditunggu sampai batas total. Pengukuran 17 Des malam:
+  sekitar 30% panggilan kena batas 8 detik, padahal kebanyakan jawaban selesai dalam 1,5 sampai 2,5 detik. Tanpa
+  cadangan, hedging mati walaupun `LLM_HEDGE_SECONDS` lebih dari 0, supaya permintaan tambahan tidak memakai jatah per
+  menit model utama sendiri.
+
+Kesalahan konfigurasi, jaringan, dan jawaban kosong tidak memicu percobaan kedua. Saat batas total tercapai, semua
+percobaan yang masih berjalan dihentikan dan owner mendapat template (`fallback: true`). Panggilan yang kena hedging
+memakai dua permintaan Gemini, satu dari jatah tiap model. Saat menyala, log mencatat satu baris
+`LLM percobaan kedua: ...` berisi model percobaan kedua, apakah hedging aktif (dan sebabnya bila mati), dan kategori
+yang diulang, misalnya `LLM percobaan kedua: model=gemini-3.1-flash-lite, hedging aktif setelah 3.5 detik, diulang
+untuk error server dan kuota`. Setiap panggilan mencatat setiap percobaan (nomor, model, kategori, detik), baris
+`llm percobaan kedua dimulai alasan=server|kuota|lambat`, baris `llm tidak diulang ... kategori=...` bila sisa waktu
+kurang dari 2,5 detik, dan baris `llm dibatalkan` untuk percobaan yang kalah, tanpa isi prompt atau jawaban. Hasil
+pengukuran ada di [`training/hasil_keandalan_llm.md`](training/hasil_keandalan_llm.md) (dibuat
+`training/uji_keandalan_llm.py`; skrip itu belum menghitung alasan `kuota` secara terpisah).
+
 ## LLM: diagnosis dan pemanasan
 
 - **Pesan error konfigurasi.** Bila Gemini menolak karena kunci, model, atau parameter salah (kode 400, 401, 403, 404),
@@ -289,7 +334,9 @@ penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar kont
 - **Pemanasan.** Setiap kali instance menyala dan LLM aktif, layanan mengirim satu panggilan Gemini kecil di latar
   belakang (batas 20 detik, terpisah dari batas 8 detik untuk owner), supaya panggilan pertama owner tidak kena koneksi
   yang masih dingin. Startup dan `/health` tidak menunggunya. Hasilnya satu baris: `llm pemanasan ok detik=...` atau
-  `llm pemanasan gagal kategori=... detik=...`. Satu panggilan ini ikut terhitung di kuota Gemini harian.
+  `llm pemanasan gagal kategori=... detik=...`. Pemanasan selalu memakai **satu percobaan saja**: tanpa hedging dan
+  tanpa ulang untuk error server atau kuota, karena permintaan kedua tidak membuat koneksi lebih hangat. Satu
+  permintaan ini ikut terhitung di kuota Gemini harian.
 
 ## Aturan
 
