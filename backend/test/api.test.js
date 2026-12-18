@@ -253,6 +253,90 @@ test('impor massal: baris valid masuk, baris salah dilaporkan', async () => {
   assert.equal(d.errors.length, 3);
 });
 
+test('impor CSV menimpa semua kolom produk yang disediakan dan menghitung ulang total stok', async () => {
+  const product = await createTestProduct('impor-timpa', 2, 3);
+  const imported = {
+    sku: product.sku,
+    name: 'Nama hasil impor',
+    category: 'Kategori hasil impor',
+    unit: 'dus',
+    price: 9000,
+    stock_alfiamart1: 8,
+    stock_alfiamart2: 4,
+    is_active: false,
+    image_url: 'https://example.test/produk.png',
+    description: 'Deskripsi hasil impor',
+  };
+  const response = await call('POST', '/products/import', {
+    token: ownerToken,
+    body: { rows: [imported] },
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.json.data.updated, 1);
+  const loaded = await call('GET', `/products/${product.id}`, { token: ownerToken });
+  assert.deepEqual({
+    name: loaded.json.data.name,
+    category: loaded.json.data.category,
+    unit: loaded.json.data.unit,
+    price: loaded.json.data.price,
+    stock_alfiamart1: loaded.json.data.stock_alfiamart1,
+    stock_alfiamart2: loaded.json.data.stock_alfiamart2,
+    stock: loaded.json.data.stock,
+    is_active: loaded.json.data.is_active,
+    image_url: loaded.json.data.image_url,
+    description: loaded.json.data.description,
+  }, {
+    name: 'Nama hasil impor',
+    category: 'Kategori hasil impor',
+    unit: 'dus',
+    price: 9000,
+    stock_alfiamart1: 8,
+    stock_alfiamart2: 4,
+    stock: 12,
+    is_active: false,
+    image_url: 'https://example.test/produk.png',
+    description: 'Deskripsi hasil impor',
+  });
+
+  const unchanged = await call('POST', '/products/import', {
+    token: ownerToken,
+    body: { rows: [imported] },
+  });
+  assert.equal(unchanged.json.data.unchanged, 1);
+  await pool.query('UPDATE products SET auto_disabled_by_stock = TRUE WHERE id = $1', [product.id]);
+
+  const partial = await call('POST', '/products/import', {
+    token: ownerToken,
+    body: { rows: [{ sku: product.sku, name: 'Nama diperbarui saja', price: 9500 }] },
+  });
+  assert.equal(partial.json.data.updated, 1);
+  const preserved = (await call('GET', `/products/${product.id}`, { token: ownerToken })).json.data;
+  assert.deepEqual({
+    name: preserved.name,
+    category: preserved.category,
+    unit: preserved.unit,
+    price: preserved.price,
+    stock_alfiamart1: preserved.stock_alfiamart1,
+    stock_alfiamart2: preserved.stock_alfiamart2,
+    is_active: preserved.is_active,
+    image_url: preserved.image_url,
+    description: preserved.description,
+  }, {
+    name: 'Nama diperbarui saja',
+    category: 'Kategori hasil impor',
+    unit: 'dus',
+    price: 9500,
+    stock_alfiamart1: 8,
+    stock_alfiamart2: 4,
+    is_active: false,
+    image_url: 'https://example.test/produk.png',
+    description: 'Deskripsi hasil impor',
+  });
+  const marker = await pool.query('SELECT auto_disabled_by_stock FROM products WHERE id = $1', [product.id]);
+  assert.equal(marker.rows[0].auto_disabled_by_stock, true);
+});
+
 let minyak, txClientId;
 test('transaksi: total dihitung server, harga snapshot tersimpan', async () => {
   minyak = (await call('GET', '/products?q=minyak', { token: kasirToken })).json.data[0];

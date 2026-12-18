@@ -1,26 +1,10 @@
 import { useState } from 'react';
 import Papa from 'papaparse';
 import api, { errorMessage } from '../api/client.js';
-import { parsePrice } from '../format.js';
 import Modal from './Modal.jsx';
 import { useToast } from './Toast.jsx';
 import { FileText, AlertCircle } from 'lucide-react';
-
-const ALIASES = {
-  sku:      ['sku', 'kode'],
-  name:     ['name', 'nama', 'nama produk'],
-  category: ['category', 'kategori'],
-  unit:     ['unit', 'satuan'],
-  price:    ['price', 'harga'],
-};
-const pick     = (row, keys) => { for (const k of keys) if (row[k] !== undefined) return String(row[k]).trim(); return ''; };
-const toApiRow = (row) => ({
-  sku:      pick(row, ALIASES.sku),
-  name:     pick(row, ALIASES.name),
-  category: pick(row, ALIASES.category) || undefined,
-  unit:     pick(row, ALIASES.unit) || undefined,
-  price:    parsePrice(pick(row, ALIASES.price)),
-});
+import { toProductImportRow } from '../utils/productCsv.js';
 
 export default function ImportDialog({ onClose, onDone }) {
   const toast = useToast();
@@ -40,11 +24,11 @@ export default function ImportDialog({ onClose, onDone }) {
     }
     setFileName(file.name);
     Papa.parse(file, {
-      header: true, skipEmptyLines: true, transformHeader: (h) => h.trim().toLowerCase(),
+      header: true, skipEmptyLines: true,       transformHeader: (h) => h.replace(/^\uFEFF/, '').trim().toLowerCase(),
       complete: (res) => {
         if (res.data.length === 0) return setParseError('Berkas kosong atau tidak memiliki baris data.');
         if (res.data.length > 1000) return setParseError('Maksimal 1000 baris per impor.');
-        setRows(res.data.map(toApiRow));
+        setRows(res.data.map(toProductImportRow));
       },
       error: () => setParseError('Berkas tidak dapat dibaca. Pastikan formatnya CSV.'),
     });
@@ -74,7 +58,7 @@ export default function ImportDialog({ onClose, onDone }) {
             {[
               ['Baris',           report.total],
               ['Produk baru',     report.created],
-              ['Harga diperbarui', report.updated],
+              ['Produk diperbarui', report.updated],
               ['Tidak berubah',   report.unchanged],
               ['Gagal',           report.failed],
             ].map(([k, v]) => (
@@ -104,8 +88,8 @@ export default function ImportDialog({ onClose, onDone }) {
         /* ── Upload form ── */
         <div className="space-y-4">
           <p className="text-sm text-[#5F6670]">
-            Kolom yang dibaca: <code>sku</code>, <code>nama</code>, <code>kategori</code>, <code>satuan</code>, <code>harga</code>.
-            SKU yang sudah ada akan diperbarui, SKU baru ditambahkan. Baris yang salah dilaporkan tanpa membatalkan baris lain.{' '}
+            Kolom yang dibaca: <code>sku</code>, <code>nama</code>, <code>kategori</code>, <code>satuan</code>, <code>harga</code>, stok cabang 1/2, status, gambar, dan deskripsi.
+            SKU yang sudah ada akan ditimpa untuk semua kolom yang tersedia di CSV; kolom yang tidak ada dibiarkan. SKU baru ditambahkan. Stok total dihitung dari stok kedua cabang. Baris yang salah dilaporkan tanpa membatalkan baris lain.{' '}
             <a className="font-semibold text-[#D6212A] underline" href="/contoh-impor.csv" download>Unduh contoh berkas</a>.
           </p>
 
@@ -135,7 +119,7 @@ export default function ImportDialog({ onClose, onDone }) {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#F4F4F5]">
                     <tr>
-                      {['SKU', 'Nama', 'Kategori', 'Satuan', 'Harga'].map((h) => (
+                      {['SKU', 'Nama', 'Kategori', 'Satuan', 'Harga', 'Stok Cabang 1', 'Stok Cabang 2', 'Status'].map((h) => (
                         <th key={h} className="px-3 py-2 font-semibold text-[#1F2328]">{h}</th>
                       ))}
                     </tr>
@@ -148,6 +132,9 @@ export default function ImportDialog({ onClose, onDone }) {
                         <td className="px-3 py-2">{r.category || '-'}</td>
                         <td className="px-3 py-2">{r.unit || '-'}</td>
                         <td className="px-3 py-2">{r.price === '' ? '-' : r.price}</td>
+                        <td className="px-3 py-2">{r.stock_alfiamart1 ?? '-'}</td>
+                        <td className="px-3 py-2">{r.stock_alfiamart2 ?? '-'}</td>
+                        <td className="px-3 py-2">{r.is_active === undefined ? '-' : r.is_active ? 'Aktif' : 'Nonaktif'}</td>
                       </tr>
                     ))}
                   </tbody>
