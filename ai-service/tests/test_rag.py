@@ -165,6 +165,41 @@ def test_jawaban_dari_llm_dengan_sumber():
     assert "PANDUAN" in llm.konten[0] and "status gagal di kasir artinya apa" in llm.konten[0]
 
 
+# ---------- Sumber yang ditampilkan: paling banyak SELISIH_SUMBER (0,03) di bawah skor teratas ----------
+
+class LLMVektorTetap(LLMTiruan):
+    """Embedding pertanyaan selalu [1, 0], jadi skor tiap potongan sama persis dengan komponen pertamanya."""
+
+    async def embed(self, text, *, model, dimensi, timeout_s):
+        return EmbedResult([1.0, 0.0], "ok", 0.1)
+
+
+def rag_dengan_skor(skor, tulisan=None, min_skor=0.5, min_skor_template=None):
+    vektor = np.array([[s, (1 - s * s) ** 0.5] for s in skor], dtype=np.float32)
+    llm = LLMVektorTetap(tulisan)
+    return FaqRag(POTONGAN[:len(skor)], vektor, model="m", dimensi=2, min_skor=min_skor,
+                  min_skor_template=min_skor_template, llm=llm), llm
+
+
+@pytest.mark.parametrize("skor, sumber, dikirim", [
+    ([0.95, 0.93, 0.80], ["faq-a-1", "faq-a-2"], 3),              # 0,80: dikirim ke LLM, tidak ditampilkan
+    ([0.95, 0.91, 0.90], ["faq-a-1"], 3),                         # selisih 0,04: hanya yang teratas
+    ([0.95, 0.94, 0.93], ["faq-a-1", "faq-a-2", "faq-a-3"], 3),   # semua dekat: paling banyak 3
+    ([0.95, 0.94, 0.40], ["faq-a-1", "faq-a-2"], 2),              # di bawah RAG_MIN_SCORE: tidak dikirim, tidak tampil
+])
+def test_sumber_hanya_yang_dekat_dengan_skor_teratas(skor, sumber, dikirim):
+    r, llm = rag_dengan_skor(skor)
+    hasil = jawab(r, "pertanyaan apa saja")
+    assert hasil.status == "rag" and [s.id for s in hasil.sources] == sumber
+    assert sum(p.judul in llm.konten[0] for p in POTONGAN) == dikirim   # potongan untuk LLM tidak berubah
+
+
+def test_sumber_template_tetap_potongan_teratas():
+    r, _ = rag_dengan_skor([0.95, 0.94, 0.93], tulisan=LLMResult(None, "server", 0.1), min_skor_template=0.5)
+    hasil = jawab(r, "pertanyaan apa saja")
+    assert hasil.status == "template" and [s.id for s in hasil.sources] == ["faq-a-1"]
+
+
 def test_skor_rendah_tidak_dijawab():
     hasil = jawab(buat_rag(LLMTiruan(), min_skor=0.99), "jadwal olahraga")
     assert hasil.teks is None and hasil.status == "rendah" and hasil.fallback is False

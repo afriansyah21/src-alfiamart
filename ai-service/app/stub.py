@@ -29,6 +29,11 @@ FALLBACK_NOTE = " (Asisten AI sedang terbatas, jawaban ini dibuat otomatis.)"
 NO_DATA_REPLY = "Data belum bisa diambil saat ini. Coba lagi beberapa menit lagi."
 CLARIFY_REPLY = ("Maaf, saya belum yakin maksudnya. Apakah Anda ingin menanyakan harga atau stok, mengubah harga, "
                  "melihat penjualan, atau menanyakan cara memakai aplikasi?")
+# Balasan sapaan dan terima kasih (R9), tanpa model dan tanpa API (app/chat_flow.py: tentukan_jalur).
+SAPAAN_REPLY = ("Halo! Saya asisten toko SRC Alfiamart. Saya bisa membantu cek harga dan stok produk, menyiapkan "
+                "usulan perubahan harga, melihat penjualan, dan menjawab cara memakai aplikasi. Silakan tulis "
+                "pertanyaannya.")
+TERIMA_KASIH_REPLY = "Sama-sama. Kalau ada yang ingin ditanyakan lagi, silakan tulis saja."
 
 
 async def apply_failure_scenario(scenario: StubScenario | None) -> None:

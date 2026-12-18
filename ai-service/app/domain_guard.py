@@ -17,6 +17,11 @@ Intent lain tidak dijaga: ubah_harga selalu butuh produk yang cocok, dan di_luar
 
 Daftar kata disusun dari isi intent di dataset (data-science/intent), bukan dari pertanyaan uji. Pengaruhnya pada
 kalimat yang benar diukur dengan `python training/evaluasi_pengaman.py`.
+
+File ini juga memuat daftar kata untuk keputusan jalur chat (app/chat_flow.py: tentukan_jalur): sapaan dan terima
+kasih (`jenis_sapaan`), kata hasil penjualan, perbandingan, cara, dan harga untuk aturan penjualan sehari-hari,
+penanda pertanyaan cara (`ada_penanda_cara`) untuk aturan cara, serta `ada_kata_hasil_penjualan` untuk syarat privasi
+jaring pengaman RAG. Dampaknya diukur dengan `python training/uji_jalur.py`.
 """
 import re
 
@@ -49,7 +54,49 @@ KATA_APLIKASI = {
     "harga", "hrg", "produk", "barang", "stok", "transaksi", "trx", "cabang", "cab", "struk", "bayar", "pembayaran",
     "qris", "tunai", "transfer", "batal", "batalkan", "batalin", "dibatalkan", "dibatalin", "hapus", "tambah", "laporan",
     "perubahan", "nota", "pelanggan",
+    # fitur kasir yang ditanyakan caranya (uji RAG 18 Des: "kembalian dihitung otomatis nggak?" ditolak)
+    "kembalian", "rekening", "barcode", "scan", "cetak", "printer",
 }
+
+# ---------- Kata untuk keputusan jalur chat (app/chat_flow.py: tentukan_jalur) ----------
+
+# Kata hasil penjualan. Dipakai aturan penjualan sehari-hari, dan pesan yang memuatnya tidak pernah dikirim ke jaring
+# pengaman RAG (privasi R4: pesan penjualan tidak dikirim ke Gemini).
+KATA_HASIL_PENJUALAN = {
+    "omzet", "omset", "penjualan", "jualan", "laku", "laris", "terlaris", "rame", "ramai", "sepi", "pendapatan",
+    "pemasukan", "transaksi", "trx", "untung", "keuntungan",
+    # "hari ini dapet berapa?". Bentuk baku "dapat" sengaja tidak dimasukkan: terlalu umum ("dapat dicetak ulang?").
+    "dapet",
+}
+KATA_PERBANDINGAN = {"naik", "turun", "dibanding", "dibandingkan", "banding", "lebih", "kenapa"}
+# Pesan dengan kata ini tidak disentuh aturan penjualan: pertanyaan cara ("cara batalin transaksi kemarin") dan
+# perintah harga tetap mengikuti tebakan model.
+KATA_CARA = {
+    "cara", "langkah", "tombol", "menu", "fitur", "batal", "batalin", "batalkan", "dibatalkan", "hapus", "edit",
+    "cetak", "ekspor", "export", "download", "unduh",
+}
+KATA_HARGA = {"harga", "hrg"}
+# Penanda pertanyaan cara untuk aturan cara (tentukan_jalur), dicocokkan per kata utuh: "caranya" dan "langkahnya"
+# ikut (akhiran -nya dibuang), "secara" tidak.
+PENANDA_CARA = {"cara", "langkah"}
+KATA_UBAH_HARGA = {"ubah", "ganti", "naikin", "naikkan", "turunin", "turunkan", "revisi"}
+
+# Sapaan dan terima kasih: pesan pendek yang HANYA berisi kata ini dibalas tanpa model dan tanpa API.
+KATA_SAPAAN = {
+    "halo", "hallo", "helo", "hello", "hai", "hay", "hi", "hey", "hei", "selamat", "met", "pagi", "siang", "sore",
+    "malam", "assalamualaikum", "asalamualaikum", "salam", "warahmatullahi", "wabarakatuh", "wr", "wb", "permisi",
+    "misi", "punten", "tes", "test", "testing", "p",
+}
+KATA_TERIMA_KASIH = {
+    "makasih", "makasi", "mksh", "makacih", "terimakasih", "terima", "kasih", "thanks", "thank", "thx", "tq", "trims",
+    "tengkyu",
+}
+KATA_PANGGILAN = {
+    "bot", "kak", "ka", "kakak", "min", "mimin", "admin", "pak", "bu", "bapak", "ibu", "gan", "bang", "mas", "mbak",
+    "mba", "sis", "bos", "boss", "asisten", "semua", "semuanya",
+}
+_PARTIKEL = {"ya", "yaa", "yah", "ok", "oke", "okay", "sip", "banyak", "deh", "dong", "nih", "you"}
+MAKS_KATA_SAPAAN = 4
 
 TOLAK_TOPIK_REPLY = ("Maaf, sepertinya itu di luar urusan toko. Saya bisa membantu harga dan stok produk, perubahan "
                      "harga, penjualan, dan cara memakai aplikasi.")
@@ -103,6 +150,36 @@ def ada_kata_dagang(teks: str) -> bool:
 
 def ada_kata_aplikasi(teks: str) -> bool:
     return _ada(teks, KATA_APLIKASI)
+
+
+def kata_pesan(teks: str) -> set[str]:
+    """Kata utuh huruf kecil, ditambah bentuk tanpa akhiran -nya ("caranya" -> "cara")."""
+    return _kata(teks)
+
+
+def ada_kata_hasil_penjualan(teks: str) -> bool:
+    return bool(_kata(teks) & KATA_HASIL_PENJUALAN)
+
+
+def ada_penanda_cara(teks: str) -> bool:
+    """True bila pesan memuat "cara", "caranya", "langkah", atau "langkahnya" sebagai kata utuh ("secara" tidak)."""
+    return bool(_kata(teks) & PENANDA_CARA)
+
+
+def jenis_sapaan(teks: str) -> str | None:
+    """"sapaan" atau "terima_kasih" bila pesan paling banyak 4 kata dan HANYA berisi sapaan atau ucapan terima kasih,
+    boleh ditambah panggilan (bot, kak, min, pak, bu, ...) dan partikel (ya, oke, banyak). Selain itu None.
+    Contoh: "halo bot", "pagi kak", "terima kasih ya" (sapaan); "halo, harga gula berapa?" (None)."""
+    kata = re.findall(r"[a-z0-9]+", re.sub(r"['’`]", "", teks.lower()))
+    if not 1 <= len(kata) <= MAKS_KATA_SAPAAN:
+        return None
+    if not all(k in KATA_SAPAAN or k in KATA_TERIMA_KASIH or k in KATA_PANGGILAN or k in _PARTIKEL for k in kata):
+        return None
+    if any(k in KATA_TERIMA_KASIH for k in kata):
+        return "terima_kasih"
+    if any(k in KATA_SAPAAN for k in kata):
+        return "sapaan"
+    return None   # hanya panggilan atau partikel ("bot", "oke"): biar model yang menebak
 
 
 def lolos_topik(intent: str, teks: str) -> bool:

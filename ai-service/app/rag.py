@@ -52,6 +52,7 @@ FAQ_DIR = AI_SERVICE_DIR / "knowledge" / "faq"
 INDEX_PATH = AI_SERVICE_DIR / "knowledge" / "faq_index.npz"
 
 TOP_K = 3                 # potongan yang dikirim ke LLM paling banyak
+SELISIH_SUMBER = 0.03     # sumber yang ditampilkan: skor paling banyak sekian di bawah skor teratas
 EMBED_BATAS_S = 3.0       # embedding pertanyaan; sisa anggaran 15 detik Express untuk LLM (8 detik) dan cadangan
 MAKS_TOKEN_JAWABAN = 400
 PENANDA_TIDAK_ADA = "TIDAK_ADA"
@@ -236,7 +237,10 @@ class FaqRag:
         dipakai = [self.potongan[i] for i, s in temuan if s >= self.min_skor]
         if not dipakai:
             return HasilRag(None, "rendah", skor=skor_teratas)
-        sumber = [Source(type="guide", id=p.id, title=p.judul) for p in dipakai]
+        # Sumber yang ditampilkan: hanya potongan yang skornya paling banyak SELISIH_SUMBER di bawah skor teratas
+        # (paling banyak TOP_K). Potongan yang dikirim ke LLM tetap semua potongan di atas RAG_MIN_SCORE (`dipakai`).
+        sumber = [Source(type="guide", id=self.potongan[i].id, title=self.potongan[i].judul) for i, s in temuan
+                  if s >= self.min_skor and s >= skor_teratas - SELISIH_SUMBER][:TOP_K]
 
         tulisan = await self.llm.write(ATURAN_RAG, susun_konten(pertanyaan, dipakai),
                                        max_output_tokens=MAKS_TOKEN_JAWABAN)

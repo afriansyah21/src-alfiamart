@@ -5,9 +5,10 @@ pencarian berdasarkan makna. Ada dua jenis:
 - dapat dijawab   : jawabannya ada di FAQ; dicatat apakah potongan yang benar ketemu di urutan 1 dan di 3 teratas.
 - tidak ada di FAQ: jawabannya memang tidak ada; RAG seharusnya TIDAK menjawab (skornya di bawah ambang).
 
-Selain pencarian, skrip ini juga memeriksa jalur chat yang sebenarnya, tanpa panggilan API tambahan: apakah model intent
-menebak tanya_panduan (dengan confidence di atas ambang) dan apakah pengaman topik meloloskannya. RAG hanya dipakai bila
-keduanya lolos, jadi pertanyaan yang gagal di sini tidak akan sampai ke RAG saat owner bertanya lewat chat.
+Selain pencarian, skrip ini juga memeriksa jalur chat yang sebenarnya, tanpa panggilan API tambahan, dengan fungsi yang
+sama dengan layanan (tentukan_jalur di app/chat_flow.py): sampai ke RAG bila jalurnya tanya_panduan (model yakin dan
+lolos pengaman topik) atau jaring pengaman RAG (model ragu, pesan lolos pengaman topik tanya_panduan, tanpa kata hasil
+penjualan). Jaring pengaman hanya menjawab bila skornya minimal RAG_MIN_SCORE; selain itu bot bertanya balik.
 
 Butuh LLM_API_KEY dan knowledge/faq_index.npz. Ada 32 pertanyaan (26 dapat dijawab, 6 tidak ada di FAQ); satu
 pertanyaan = satu panggilan embedding, jadi 32 panggilan. Opsi --jawab menambah, per pertanyaan, satu panggilan
@@ -39,11 +40,10 @@ os.environ["RAG_ENABLED"] = "true"   # uji ini selalu memakai RAG, apa pun isi .
 
 import numpy as np  # noqa: E402
 
+from app.chat_flow import Jalur, tentukan_jalur  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.domain_guard import lolos_topik  # noqa: E402
 from app.llm_client import LLMClient, LLMResult  # noqa: E402
 from app.rag import TOP_K, muat_rag  # noqa: E402
-from app.stub import classify  # noqa: E402
 
 LAPORAN = AI_SERVICE / "training" / "hasil_rag.md"
 AMBANG = (0.5, 0.55, 0.6, 0.65, 0.7, 0.75)
@@ -87,6 +87,27 @@ PERTANYAAN = [
 
 def benar(p, file: str, awal: str) -> bool:
     return p.id.startswith(f"faq-{file}-") and p.judul.startswith(awal)
+
+
+def keterangan_jalur(j: Jalur) -> str:
+    """Jalur chat dari tentukan_jalur (app/chat_flow.py). "sampai ke RAG" dan "jaring RAG ..." sama-sama sampai ke RAG;
+    jaring RAG hanya dijawab bila skornya minimal RAG_MIN_SCORE, selain itu bot bertanya balik."""
+    model = f"{j.tebakan} {j.keyakinan_model:.2f}"
+    if j.jenis == "jaring_rag":
+        return f"jaring RAG ({model})"
+    if j.jenis == "tanya_balik":
+        return f"bertanya balik ({model})"
+    if j.jenis == "tolak_topik":
+        return "ditolak pengaman topik"
+    if j.jenis in ("sapaan", "terima_kasih"):
+        return "sapaan"
+    if j.intent == "tanya_panduan":
+        return "sampai ke RAG"
+    return f"intent lain ({j.intent}, aturan {j.aturan})" if j.aturan else f"intent lain ({model})"
+
+
+def ke_rag(b: dict) -> bool:
+    return b["jalur"] == "sampai ke RAG" or b["jalur"].startswith("jaring RAG")
 
 
 class LLMTercatat(LLMClient):
@@ -138,15 +159,7 @@ async def jalankan(jawab: bool, jeda: float = 1.0, hanya: list[int] | None = Non
                     if benar(rag.potongan[i], file, awal):
                         peringkat = n
                         break
-            intent, confidence = classify(teks)   # model intent lokal, tanpa API
-            if confidence < settings.intent_threshold:
-                jalur = f"bertanya balik ({intent} {confidence:.2f})"
-            elif intent != "tanya_panduan":
-                jalur = f"intent lain ({intent} {confidence:.2f})"
-            elif not lolos_topik(intent, teks):
-                jalur = "ditolak pengaman topik"
-            else:
-                jalur = "sampai ke RAG"
+            jalur = keterangan_jalur(tentukan_jalur(teks))   # keputusan yang sama dengan layanan, tanpa API
             b = {"no": no, "teks": teks, "dapat_dijawab": file is not None, "skor": temuan[0][1],
                  "teratas": rag.potongan[temuan[0][0]].judul, "peringkat": peringkat, "jawaban": "", "jalur": jalur}
             if jawab:
@@ -192,9 +205,12 @@ def tulis(baris: list[dict], hanya: list[int] | None = None, jeda: float = 1.0) 
         "| Ukuran | Hasil |", "|---|---:|",
         f"| Potongan benar di urutan 1 | {top1} dari {len(bisa)} |",
         f"| Potongan benar di {TOP_K} teratas | {top3} dari {len(bisa)} |", "",
-        "## Jalur chat (model intent dan pengaman topik)\n",
-        f"Pertanyaan yang sampai ke RAG lewat /v1/chat: {sum(b['jalur'] == 'sampai ke RAG' for b in bisa)} dari "
-        f"{len(bisa)} pertanyaan FAQ. Rinciannya di kolom Jalur chat.\n",
+        "## Jalur chat (tentukan_jalur: model intent, aturan, pengaman topik, jaring pengaman RAG)\n",
+        f"Pertanyaan yang sampai ke RAG lewat /v1/chat: {sum(ke_rag(b) for b in bisa)} dari {len(bisa)} pertanyaan "
+        f"FAQ ({sum(b['jalur'].startswith('jaring RAG') for b in bisa)} lewat jaring pengaman RAG, "
+        f"{sum(b['jalur'].startswith('jaring RAG') and b['skor'] >= settings.rag_min_score for b in bisa)} di "
+        f"antaranya dengan skor minimal RAG_MIN_SCORE {settings.rag_min_score:g}). Pertanyaan di luar FAQ yang sampai "
+        f"ke RAG: {sum(ke_rag(b) for b in tidak)} dari {len(tidak)}. Rinciannya di kolom Jalur chat.\n",
         "## Pilihan ambang skor (RAG_MIN_SCORE)\n",
         "| Ambang | Pertanyaan FAQ yang dijawab | Pertanyaan di luar FAQ yang ikut dijawab |", "|---:|---:|---:|",
     ]
@@ -233,10 +249,11 @@ def tulis(baris: list[dict], hanya: list[int] | None = None, jeda: float = 1.0) 
             print(f"  {b['no']:>2} {b['detik']:5.1f} s  {b['status']:<15} {_llm_singkat(b['llm']):<45} {b['teks']}")
     LAPORAN.write_text("\n".join(isi) + "\n", encoding="utf-8")
     print(f"Urutan 1: {top1}/{len(bisa)}, {TOP_K} teratas: {top3}/{len(bisa)}")
-    print(f"Sampai ke RAG lewat chat: {sum(b['jalur'] == 'sampai ke RAG' for b in bisa)}/{len(bisa)} pertanyaan FAQ")
+    print(f"Sampai ke RAG lewat chat: {sum(ke_rag(b) for b in bisa)}/{len(bisa)} pertanyaan FAQ "
+          f"({sum(b['jalur'].startswith('jaring RAG') for b in bisa)} lewat jaring pengaman RAG)")
     for b in baris:
         if b["jalur"] != "sampai ke RAG":
-            print(f"  {b['jalur']:<32} {b['teks']}")
+            print(f"  {b['jalur']:<40} skor {b['skor']:.3f}  {b['teks']}")
     for a in AMBANG:
         print(f"ambang {a:.2f}: FAQ dijawab {sum(b['skor'] >= a for b in bisa)}/{len(bisa)}, "
               f"di luar FAQ ikut dijawab {sum(b['skor'] >= a for b in tidak)}/{len(tidak)}")

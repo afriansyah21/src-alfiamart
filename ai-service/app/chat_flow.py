@@ -1,6 +1,21 @@
-"""Alur POST /v1/chat: tebak intent, ambil data, lalu susun jawaban per intent.
+"""Alur POST /v1/chat: tentukan jalur, ambil data, lalu susun jawaban per intent.
 
-    pesan ─► classify() ─► confidence < ambang? ─► bertanya balik
+    Keputusan jalur ada di SATU fungsi, tentukan_jalur (tanpa API; dipakai juga training/uji_jalur.py dan uji_rag.py):
+    pesan ─► (a) hanya sapaan / terima kasih (maks. 4 kata)? ─► balasan tetap tanpa model (tanya_panduan)
+          ─► classify()
+          ─► aturan cara: penanda cara (cara, caranya, langkah) + lolos pengaman topik tanya_panduan + tanpa nominal
+                 harga + bukan permintaan saran (biar/supaya/agar bersama kata hasil penjualan), dan tebakan
+                 cek_penjualan / analisis_bisnis / tanya_produk / ubah_harga, tanya_panduan yang ragu, atau
+                 di_luar_konteks dengan kata harga? ─► tanya_panduan
+          ─► (b) bertanya balik, ditolak pengaman topik, atau ditebak di_luar_konteks / tanya_produk, DAN ada kata hasil
+                 penjualan + periode (tanpa kata harga, perintah ubah harga, atau kata cara)?
+                 ─► cek_penjualan (analisis_bisnis bila ada kata perbandingan)
+          ─► confidence < ambang?
+                 ├─ (d) lolos pengaman topik tanya_panduan dan tanpa kata hasil penjualan ─► jaring pengaman RAG:
+                 │      RAG menjawab (rag/template) = tanya_panduan; selain itu bertanya balik
+                 └─ selain itu ─► bertanya balik
+          ─► pengaman topik menolak? ─► di_luar_konteks
+          ─► intent model:
                 │
                 ├─ tanya_produk    ─► data produk     ─► harga dan stok
                 ├─ ubah_harga      ─► data produk     ─► usulan harga (PriceProposal)
@@ -18,18 +33,23 @@ Prinsip:
 """
 import logging
 from dataclasses import dataclass, field
+from typing import Literal
 
 from .config import settings
 from .data_client import DataUnavailable, Product, get_data_source
-from .domain_guard import TOLAK_TOPIK_REPLY, ada_kata_dagang, lolos_topik
-from .entities import extract_entities
+from .domain_guard import (
+    KATA_CARA, KATA_HARGA, KATA_HASIL_PENJUALAN, KATA_PERBANDINGAN, KATA_UBAH_HARGA, TOLAK_TOPIK_REPLY,
+    ada_kata_dagang, ada_kata_hasil_penjualan, ada_penanda_cara, jenis_sapaan, kata_pesan, lolos_topik,
+)
+from .entities import ada_nominal_harga, extract_entities
 from .jawab_penjualan import jawab_penjualan
 from .product_match import match_products
 from .rag import get_rag
 from .ringkasan import nama_cabang, rupiah
-from .schemas import ChatData, PriceProposal, PriceRevert, Source
+from .schemas import ChatData, Intent, PriceProposal, PriceRevert, Source
 from .stub import (
-    CLARIFY_REPLY, FALLBACK_NOTE, NO_DATA_REPLY, StubScenario, classify, sample_reply_penjualan,
+    CLARIFY_REPLY, FALLBACK_NOTE, NO_DATA_REPLY, SAPAAN_REPLY, TERIMA_KASIH_REPLY, StubScenario, classify,
+    sample_reply_penjualan,
 )
 
 logger = logging.getLogger("ai-service.chat")
@@ -162,53 +182,181 @@ async def _tanya_panduan(message: str) -> Jawaban:
     return Jawaban(hasil.teks, sources=hasil.sources, fallback=hasil.fallback)
 
 
+# ---------- Keputusan jalur ----------
+
+JenisJalur = Literal["sapaan", "terima_kasih", "tanya_balik", "tolak_topik", "intent", "jaring_rag"]
+
+# Confidence untuk intent yang ditentukan aturan, bukan model (sapaan, aturan cara, dan penjualan sehari-hari). Aturan
+# tidak punya probabilitas; nilainya sama dengan aturan kata kunci di app/stub.py (classify tanpa model).
+KEYAKINAN_ATURAN = 0.9
+
+# Kata tujuan. Bersama kata hasil penjualan, pesan cara meminta saran bisnis, bukan panduan aplikasi ("Gimana caranya
+# biar omzet cabang satu naik?"), jadi aturan cara tidak berlaku.
+KATA_TUJUAN = {"biar", "supaya", "agar"}
+
+
+@dataclass(frozen=True)
+class Jalur:
+    """Keputusan jalur satu pesan, diambil tanpa memanggil API. Dipakai build_chat_data, training/uji_jalur.py, dan
+    training/uji_rag.py, supaya angka uji selalu sama dengan perilaku layanan.
+
+    jenis:
+    - sapaan, terima_kasih : balasan tetap tanpa model (intent tanya_panduan)
+    - tanya_balik          : model ragu, bot bertanya balik
+    - tolak_topik          : pengaman topik menolak tebakan model (intent di_luar_konteks)
+    - intent               : dijawab sesuai `intent` (dari model, atau dari aturan bila `aturan` diisi)
+    - jaring_rag           : model ragu, tetapi pesan mirip pertanyaan panduan: coba RAG dulu; bila RAG tidak menjawab,
+                             bertanya balik dengan intent `tebakan`
+    """
+    jenis: JenisJalur
+    intent: Intent                 # intent di respons (jaring_rag: bila RAG menjawab)
+    confidence: float              # confidence di respons
+    tebakan: Intent | None = None  # tebakan model; None bila model tidak dipanggil (sapaan)
+    keyakinan_model: float = 0.0   # confidence tebakan model (untuk log dan uji)
+    aturan: str = ""               # "cara" atau "penjualan" bila intent dari aturan cara / penjualan sehari-hari
+
+
+def pertanyaan_cara(message: str, intent: Intent, ragu: bool) -> bool:
+    """Aturan cara: True bila pesan diarahkan ke tanya_panduan walaupun model menebak intent lain.
+
+    Syarat: pesan memuat penanda cara sebagai kata utuh (cara, caranya, langkah; "secara" tidak), lolos pengaman topik
+    untuk tanya_panduan, TIDAK memuat nominal harga ("cara naikin harga telor jadi 30rb" tetap ke alur ubah harga), dan
+    bukan permintaan saran bisnis: biar, supaya, atau agar bersama kata hasil penjualan ("Gimana caranya biar omzet
+    cabang satu naik?" tetap mengikuti tebakan model).
+    Tebakan yang diubah: cek_penjualan, analisis_bisnis, tanya_produk, dan ubah_harga (yakin atau ragu), serta
+    tanya_panduan yang ragu. Tebakan di_luar_konteks hanya diubah bila pesan memuat kata harga ("cara naikin harga
+    telor"), karena pola "cara ..." dengan kata aplikasi umum (akun, password, aplikasi, rekening) juga dipakai
+    pertanyaan di luar konteks: 20 kalimat di_luar_konteks di dataset, misalnya "Cara ganti password wifi rumah"."""
+    if intent == "tanya_panduan" and not ragu:
+        return False   # sudah ke panduan
+    kata = kata_pesan(message)
+    if intent == "di_luar_konteks" and not kata & KATA_HARGA:
+        return False
+    if kata & KATA_TUJUAN and ada_kata_hasil_penjualan(message):
+        return False   # permintaan saran bisnis
+    return (ada_penanda_cara(message) and lolos_topik("tanya_panduan", message)
+            and not ada_nominal_harga(message))
+
+
+def intent_penjualan(message: str) -> Intent | None:
+    """Aturan penjualan sehari-hari (R10): cek_penjualan atau analisis_bisnis, atau None bila aturan tidak berlaku.
+
+    Berlaku bila pesan memuat kata hasil penjualan ("rame", "laris", "omzet", ...) DAN periode yang dikenali
+    extract_entities ("kemarin", "minggu ini", ...). Ke analisis_bisnis bila ada kata perbandingan (naik, turun,
+    dibanding, lebih, kenapa). Tidak berlaku untuk pesan dengan kata harga, perintah ubah harga (kata kerja ubah harga
+    atau nominal harga), atau kata cara ("cara batalin transaksi kemarin" tetap pertanyaan panduan)."""
+    kata = kata_pesan(message)
+    if not kata & KATA_HASIL_PENJUALAN or kata & (KATA_HARGA | KATA_UBAH_HARGA | KATA_CARA):
+        return None
+    entitas = extract_entities(message, [])
+    if entitas.periode is None or entitas.harga is not None:
+        return None
+    return "analisis_bisnis" if kata & KATA_PERBANDINGAN else "cek_penjualan"
+
+
+def tentukan_jalur(message: str) -> Jalur:
+    """Urutan: (a) sapaan, (model), aturan cara, (b) penjualan sehari-hari, ragu: (d) jaring pengaman RAG atau
+    bertanya balik, pengaman topik, lalu intent model."""
+    sapaan = jenis_sapaan(message)
+    if sapaan:
+        return Jalur(sapaan, "tanya_panduan", KEYAKINAN_ATURAN)
+
+    intent, confidence = classify(message)
+    ragu = confidence < settings.intent_threshold
+    # Aturan cara tidak bertabrakan dengan (b): aturan penjualan tidak berlaku untuk pesan dengan kata cara.
+    if pertanyaan_cara(message, intent, ragu):
+        return Jalur("intent", "tanya_panduan", KEYAKINAN_ATURAN, intent, confidence, aturan="cara")
+    ditolak = not ragu and not lolos_topik(intent, message)
+
+    # (b) Hanya untuk pesan yang tadinya bertanya balik, ditolak pengaman topik, atau ditebak di_luar_konteks /
+    # tanya_produk. Tebakan yakin ubah_harga, tanya_panduan, cek_penjualan, dan analisis_bisnis tidak disentuh.
+    if ragu or ditolak or intent in ("di_luar_konteks", "tanya_produk"):
+        aturan = intent_penjualan(message)
+        if aturan:
+            return Jalur("intent", aturan, KEYAKINAN_ATURAN, intent, confidence, aturan="penjualan")
+
+    if ragu:
+        # (d) Jaring pengaman RAG: pesan lolos pengaman topik untuk tanya_panduan dan TIDAK memuat kata hasil
+        # penjualan (privasi R4: pesan penjualan tidak dikirim ke Gemini). Selain itu bertanya balik, lebih aman
+        # daripada menjalankan intent yang salah (misalnya menyiapkan usulan harga padahal owner hanya bertanya).
+        if lolos_topik("tanya_panduan", message) and not ada_kata_hasil_penjualan(message):
+            return Jalur("jaring_rag", "tanya_panduan", confidence, intent, confidence)
+        return Jalur("tanya_balik", intent, confidence, intent, confidence)
+    if ditolak:
+        # Pengaman topik (app/domain_guard.py): model yakin, tetapi pesan tidak memuat satu pun kata khas intent itu,
+        # misalnya "gimana cara ganti oli motor?" yang ditebak tanya_panduan. Ditolak dengan sopan.
+        return Jalur("tolak_topik", "di_luar_konteks", confidence, intent, confidence)
+    return Jalur("intent", intent, confidence, intent, confidence)
+
+
+async def _jaring_rag(message: str, jalur: Jalur) -> Jawaban | None:
+    """Jawaban RAG untuk pesan yang membuat model ragu, atau None (bertanya balik). Ambang skor tetap RAG_MIN_SCORE.
+    Hanya status rag dan template yang dipakai; rendah, tidak_ada, llm_gagal, embedding_gagal, atau RAG mati = None."""
+    rag = get_rag()
+    status = "rag_nonaktif" if rag is None else None
+    hasil = None if rag is None else await rag.jawab(message)
+    dijawab = hasil is not None and hasil.status in ("rag", "template")
+    # Tanpa isi pesan: hanya tebakan model, status RAG, dan keputusannya.
+    logger.info("jaring pengaman RAG: tebakan model %s %.2f, status %s, %s", jalur.tebakan, jalur.keyakinan_model,
+                status or hasil.status, "dijawab tanya_panduan" if dijawab else "bertanya balik")
+    return Jawaban(hasil.teks, sources=hasil.sources, fallback=hasil.fallback) if dijawab else None
+
+
+async def _jawab_intent(intent: Intent, message: str) -> Jawaban:
+    if intent == "tanya_produk":
+        return await _tanya_produk(message)
+    if intent == "ubah_harga":
+        return await _ubah_harga(message)
+    if intent == "tanya_panduan":
+        return await _tanya_panduan(message)
+    if intent == "di_luar_konteks":
+        return Jawaban(TOLAK_REPLY)
+    # cek_penjualan dan analisis_bisnis. Sumber diambil sekali, supaya pemeriksaan is_sample dan jawabannya memakai
+    # sumber yang sama.
+    sumber = get_data_source()
+    if sumber.is_sample:
+        # jawaban contoh hanya saat memakai data contoh
+        return Jawaban(sample_reply_penjualan(intent))
+    # Data asli: angka dari kode, kalimat dari LLM lewat penjaga (app/jawab_penjualan.py)
+    penjualan = await jawab_penjualan(intent, message, sumber)
+    return Jawaban(penjualan.reply, fallback=penjualan.fallback)
+
+
 # ---------- Pintu utama ----------
 
 async def build_chat_data(message: str, channel: str, scenario: StubScenario | None) -> ChatData:
-    intent, confidence = classify(message)
-    if confidence < settings.intent_threshold:
-        # Model ragu: lebih aman bertanya balik daripada menjalankan intent yang salah,
-        # misalnya menyiapkan usulan ubah harga padahal owner hanya bertanya.
+    jalur = tentukan_jalur(message)
+    intent, confidence = jalur.intent, jalur.confidence
+    if jalur.jenis in ("sapaan", "terima_kasih"):
+        logger.info("sapaan dibalas tanpa model: %s", jalur.jenis)
+        reply = SAPAAN_REPLY if jalur.jenis == "sapaan" else TERIMA_KASIH_REPLY
+        return ChatData(intent=intent, confidence=confidence, reply=reply)
+    if jalur.jenis == "tanya_balik":
         return ChatData(intent=intent, confidence=confidence, reply=CLARIFY_REPLY)
+    if jalur.jenis == "tolak_topik":
+        logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", jalur.tebakan)
+        return ChatData(intent=intent, confidence=confidence, reply=TOLAK_TOPIK_REPLY)
 
-    if not lolos_topik(intent, message):
-        # Pengaman topik (app/domain_guard.py): model yakin, tetapi pesan tidak memuat satu pun kata khas intent itu,
-        # misalnya "gimana cara ganti oli motor?" yang ditebak tanya_panduan. Ditolak dengan sopan.
-        logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", intent)
-        return ChatData(intent="di_luar_konteks", confidence=confidence, reply=TOLAK_TOPIK_REPLY)
-
-    needs_data = intent in ("tanya_produk", "ubah_harga", "cek_penjualan", "analisis_bisnis")
-    if scenario == "no_data" and needs_data:
-        # Simulasi data dari Express gagal diambil: tetap jawab, tanpa angka (sesi 2c)
-        return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
-
-    try:
-        if intent == "tanya_produk":
-            hasil = await _tanya_produk(message)
-        elif intent == "ubah_harga":
-            hasil = await _ubah_harga(message)
-        elif intent == "tanya_panduan":
-            hasil = await _tanya_panduan(message)
-        elif intent == "di_luar_konteks":
-            hasil = Jawaban(TOLAK_REPLY)
-        else:
-            # cek_penjualan dan analisis_bisnis. Sumber diambil sekali, supaya pemeriksaan is_sample dan jawabannya
-            # memakai sumber yang sama.
-            sumber = get_data_source()
-            if sumber.is_sample:
-                # jawaban contoh hanya saat memakai data contoh
-                hasil = Jawaban(sample_reply_penjualan(intent))
-            else:
-                # Data asli: angka dari kode, kalimat dari LLM lewat penjaga (app/jawab_penjualan.py)
-                penjualan = await jawab_penjualan(intent, message, sumber)
-                hasil = Jawaban(penjualan.reply, fallback=penjualan.fallback)
-    except DataUnavailable as e:
-        logger.warning("Data chatbot tidak bisa diambil (%s): intent=%s", e, intent)
-        return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
-
-    if hasil.luar_konteks:
-        logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", intent)
-        return ChatData(intent="di_luar_konteks", confidence=confidence, reply=hasil.reply)
+    if jalur.jenis == "jaring_rag":
+        hasil = await _jaring_rag(message, jalur)
+        if hasil is None:
+            return ChatData(intent=jalur.tebakan, confidence=confidence, reply=CLARIFY_REPLY)
+    else:
+        if jalur.aturan:
+            logger.info("aturan %s: tebakan model %s %.2f diganti %s", jalur.aturan, jalur.tebakan,
+                        jalur.keyakinan_model, intent)
+        needs_data = intent in ("tanya_produk", "ubah_harga", "cek_penjualan", "analisis_bisnis")
+        if scenario == "no_data" and needs_data:
+            # Simulasi data dari Express gagal diambil: tetap jawab, tanpa angka (sesi 2c)
+            return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
+        try:
+            hasil = await _jawab_intent(intent, message)
+        except DataUnavailable as e:
+            logger.warning("Data chatbot tidak bisa diambil (%s): intent=%s", e, intent)
+            return ChatData(intent=intent, confidence=confidence, reply=NO_DATA_REPLY, fallback=True)
+        if hasil.luar_konteks:
+            logger.info("pengaman topik: tebakan model %s diganti di_luar_konteks", intent)
+            return ChatData(intent="di_luar_konteks", confidence=confidence, reply=hasil.reply)
 
     reply = hasil.reply
     if hasil.action is not None:

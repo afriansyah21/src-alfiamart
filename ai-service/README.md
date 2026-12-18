@@ -14,6 +14,10 @@
   minimal `RAG_TEMPLATE_MIN_SCORE` (bawaan 0,75). Bila RAG nonaktif, embedding gagal, tidak ada potongan yang cukup
   mirip, atau LLM gagal dengan skor di bawah `RAG_TEMPLATE_MIN_SCORE`, bot membalas penunjuk ke dokumen FAQ (`FAQ_URL`).
 - `di_luar_konteks` dan pesan yang ditolak pengaman topik (`app/domain_guard.py`) dijawab penolakan sopan.
+- Sapaan dan terima kasih dibalas tanpa model; pertanyaan penjualan sehari-hari ("kemarin rame nggak?") diarahkan ke
+  jawaban penjualan; pertanyaan cara ("cara ekspor riwayat transaksi bulan lalu ke csv") diarahkan ke panduan walaupun
+  model menebak intent lain; pertanyaan panduan yang membuat model ragu dicoba ke RAG dulu sebelum bertanya balik (lihat
+  [Keputusan jalur chat](#keputusan-jalur-chat)).
 - Tanpa backend, layanan memakai data contoh (`USE_SAMPLE_DATA=true`) atau menjawab `fallback: true` tanpa angka (lihat
   [Sumber data](#sumber-data)).
 
@@ -53,7 +57,7 @@ contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" 
 | `app/errors.py` | Format error amplop, termasuk mengganti 422 bawaan FastAPI menjadi 400 | Sesi 2c |
 | `app/security.py` | Pemeriksaan `X-Internal-Key` | Sesi 5 |
 | `app/periods.py` | Nama periode (`kemarin`, `minggu_lalu`, ...) menjadi rentang waktu WIB | Sesi 3 |
-| `app/chat_flow.py` | Alur `/v1/chat`: tebak intent, ambil data, susun jawaban per intent | AE-1 |
+| `app/chat_flow.py` | Alur `/v1/chat`: `tentukan_jalur` (sapaan, aturan cara, aturan penjualan, jaring pengaman RAG, intent model), ambil data, susun jawaban per intent (lihat [Keputusan jalur chat](#keputusan-jalur-chat)) | AE-1 |
 | `app/data_client.py` | Data produk, riwayat harga, dan item transaksi dari Express (`/export/*`), data contoh, atau "data tidak tersedia" (lihat [Sumber data](#sumber-data)) | – |
 | `app/fakta.py` | Mesin fakta: angka ringkasan penjualan dan perubahan harga dihitung dari data asli (lihat [Ringkasan dari data asli](#ringkasan-dari-data-asli)), juga perbandingan dua periode untuk chat | – |
 | `app/jawab_penjualan.py` | Jawaban chat `cek_penjualan` dan `analisis_bisnis` dari data asli (lihat [Chat penjualan dari data asli](#chat-penjualan-dari-data-asli)) | – |
@@ -67,10 +71,10 @@ contoh. Tanpa itu, pertanyaan yang butuh data dijawab "Data belum bisa diambil" 
 | `app/guard.py` | Penjaga output LLM: buang markdown, potong panjang, cek angka asing dan angka wajib | Eksperimen Gemini |
 | `app/ringkasan.py` | Fakta dari kode menjadi teks LLM; template bila LLM gagal atau ditolak penjaga | Sesi 3 |
 | `app/intent_model.py` | Memuat model intent dari `model/intent_model.joblib`; tanpa file, aturan kata kunci di `stub.py` dipakai | AE-1 |
-| `app/entities.py` | Pengambil entitas: harga, periode, cabang (dipakai di `chat_flow.py`) | AE-1 |
+| `app/entities.py` | Pengambil entitas: harga, periode, cabang (dipakai di `chat_flow.py`), dan `ada_nominal_harga` untuk aturan cara | AE-1 |
 | `app/rag.py` | RAG FAQ untuk `tanya_panduan`: cari potongan `knowledge/faq/*.md` yang paling mirip, lalu LLM menulis jawaban lewat penjaga. Nonaktif bawaan (`RAG_ENABLED=false`) | AE-4 |
-| `app/domain_guard.py` | Pengaman topik sesudah model intent: pesan tanpa kata khas intentnya ditolak sebagai di luar konteks | AE-5 |
-| `training/` | Skrip training, evaluasi entitas, laporan hasil, dan README model intent | AE-1 |
+| `app/domain_guard.py` | Pengaman topik sesudah model intent: pesan tanpa kata khas intentnya ditolak sebagai di luar konteks. Juga daftar kata untuk keputusan jalur (sapaan, penanda cara, kata hasil penjualan, perbandingan, cara, harga) | AE-5 |
+| `training/` | Skrip training, evaluasi entitas, laporan hasil, README model intent, dan uji jalur chat (`uji_jalur.py`) | AE-1 |
 | `tests/` | Tes kontrak, periode, pengaturan, klien LLM, ringkasan, jawaban chat penjualan, model intent, entitas, pencocokan produk, dan alur chat | Semua |
 
 ## Endpoint
@@ -114,14 +118,77 @@ Kirim header `X-Stub-Scenario` (aktif bila `STUB_SCENARIOS=true`):
 | `build_summary()` | **Sudah** untuk data asli: `app/fakta.py` + LLM (tanpa pandas). `build_summary()` tetap dipakai untuk data contoh dan skenario uji. Cache ringkasan ada di Express |
 | `/health` → `model_intent: "stub"` | **Sudah:** `"loaded"` setelah model dimuat |
 
+## Keputusan jalur chat
+
+Semua keputusan jalur ada di satu fungsi, `tentukan_jalur` (`app/chat_flow.py`), tanpa memanggil API. Fungsi yang sama
+dipakai `training/uji_jalur.py` dan `training/uji_rag.py`, jadi angka uji selalu sama dengan perilaku layanan. Urutannya:
+
+| Urutan | Syarat | Jalur | `intent`, `confidence` di respons |
+|---|---|---|---|
+| a | Pesan paling banyak 4 kata yang HANYA berisi sapaan ("halo", "pagi kak", "permisi", "tes") atau terima kasih ("makasih", "terima kasih ya"), boleh ditambah panggilan seperti bot, kak, min, pak, bu | Balasan tetap, tanpa model dan tanpa API | `tanya_panduan`, 0,9 |
+| cara | Pesan memuat penanda cara sebagai kata utuh (cara, caranya, langkah; "secara" tidak), lolos pengaman topik untuk `tanya_panduan`, TIDAK memuat nominal harga (termasuk nominal yang tidak dikenali seperti "Rp18,500"), dan bukan permintaan saran bisnis (biar, supaya, atau agar bersama kata hasil penjualan, misalnya "Gimana caranya biar omzet cabang satu naik?"); DAN tebakan model `cek_penjualan`, `analisis_bisnis`, `tanya_produk`, atau `ubah_harga` (yakin atau ragu), `tanya_panduan` yang ragu, atau `di_luar_konteks` bila pesan memuat kata harga | `tanya_panduan` (RAG FAQ, atau tautan FAQ bila RAG mati, skor rendah, atau gagal) | `tanya_panduan`, 0,9 |
+| b | Model ragu, pengaman topik menolak, atau tebakan `di_luar_konteks`/`tanya_produk`; DAN ada kata hasil penjualan (omzet, omset, penjualan, jualan, laku, laris, terlaris, rame, ramai, sepi, pendapatan, pemasukan, transaksi, untung, dapet; "dapat" tidak) serta periode yang dikenali (`extract_entities`); TANPA kata harga, perintah ubah harga, atau kata cara (cara, langkah, tombol, menu, fitur, batal, hapus, edit, cetak, ekspor, download) | `analisis_bisnis` bila ada kata perbandingan (naik, turun, dibanding, lebih, kenapa), selain itu `cek_penjualan` | intent aturan, 0,9 |
+| d | Model ragu (di bawah `INTENT_THRESHOLD`), pesan lolos pengaman topik untuk `tanya_panduan`, dan TIDAK memuat kata hasil penjualan | Jaring pengaman RAG dengan ambang biasa (`RAG_MIN_SCORE`). Status `rag` atau `template`: jawaban FAQ. Selain itu (`rendah`, `tidak_ada`, `llm_gagal`, `embedding_gagal`, RAG mati): bertanya balik | `tanya_panduan` bila dijawab, selain itu tebakan model; confidence model |
+| – | Model ragu, selain di atas | Bertanya balik | tebakan dan confidence model |
+| – | Model yakin, pengaman topik menolak | Penolakan sopan | `di_luar_konteks`, confidence model |
+| – | Selain itu | Jawaban per intent (tabel di bawah) | tebakan dan confidence model |
+
+- Tebakan yakin `ubah_harga`, `tanya_panduan`, `cek_penjualan`, dan `analisis_bisnis` tidak diubah aturan b.
+- Aturan cara tidak bertabrakan dengan aturan b, karena aturan b tidak berlaku untuk pesan dengan kata cara. Tebakan
+  `di_luar_konteks` hanya diubah bila ada kata harga ("cara naikin harga telor"): pola "cara ..." dengan kata aplikasi
+  umum (akun, password, aplikasi, rekening) juga dipakai pertanyaan di luar konteks, misalnya 20 kalimat
+  `di_luar_konteks` di dataset seperti "Cara ganti password wifi rumah".
+- Confidence 0,9 untuk jalur aturan (a, cara, dan b) sama dengan aturan kata kunci tanpa model (`app/stub.py`). Jawaban
+  FAQ dengan confidence di bawah ambang berarti jawaban jaring pengaman RAG.
+- Privasi (R4): pesan dengan kata hasil penjualan tidak pernah dikirim ke Gemini lewat jaring pengaman. Yang dikirim
+  hanya pesan yang mirip pertanyaan panduan (lolos pengaman topik `tanya_panduan`). Pesan yang diarahkan aturan cara
+  menjadi `tanya_panduan`, jadi ikut dikirim ke Gemini walaupun memuat kata penjualan ("cara lihat transaksi hari ini
+  di riwayat"): isinya pertanyaan cara memakai aplikasi, bukan data penjualan.
+- Log tanpa isi pesan: `sapaan dibalas tanpa model: sapaan`, `aturan penjualan: tebakan model di_luar_konteks 0.45
+  diganti cek_penjualan`, `aturan cara: tebakan model cek_penjualan 0.72 diganti tanya_panduan`, `jaring pengaman
+  RAG: tebakan model tanya_panduan 0.44, status rag, dijawab tanya_panduan`.
+
+**Hasil uji 18 Des** (`python training/uji_jalur.py`; hasil di `training/hasil_jalur.md`). Tahap 1 (sapaan, aturan b,
+jaring pengaman RAG) diukur pada 112 kalimat. Tahap 2 (aturan cara dan "dapet") diukur pada 118 kalimat: 6 kalimat
+baru, yaitu 3 pertanyaan cara, 1 kalimat dengan "secara", dan 2 pertanyaan cara yang menyebut nominal harga. Hasil awal
+tahap 2 ada di `training/hasil_jalur_awal.json`.
+
+| Kelompok | Sebelum tahap 1 | Sesudah tahap 1 | Sebelum tahap 2 | Sesudah tahap 2 |
+|---|---:|---:|---:|---:|
+| Sapaan | 0/15 | 15/15 | 15/15 | 15/15 |
+| Penjualan sehari-hari ke `cek_penjualan`/`analisis_bisnis` | 16/20 | 19/20 | 20/21 | 21/21 |
+| Panduan yang sampai ke RAG | 27/43 | 38/43 | 38/46 | 43/46 |
+| Di luar konteks yang dijawab sebagai urusan toko | 1/21 | 2/21 | 2/21 | 2/21 |
+| Produk dan ubah harga yang jalurnya berubah | – | 0/13 | – | 0/15 |
+
+Dengan embedding asli (`training/uji_rag.py`), 24 dari 26 pertanyaan FAQ sampai ke RAG (sebelum tahap 1: 18), 5 di
+antaranya lewat jaring pengaman. Tahap 2 tidak mengubah angka ini. Pada 1.620 kalimat dataset dan challenge set
+(`data-science/intent`), jalur sesudah tahap 2 sama persis dengan sebelumnya. Versi pertama aturan cara sempat
+mengubah 3 kalimat `analisis_bisnis` seperti "Gimana caranya biar omzet cabang satu naik?" menjadi panduan; karena
+itu permintaan saran bisnis (biar, supaya, atau agar bersama kata hasil penjualan) dikecualikan.
+
+**Keterbatasan:**
+- Aturan penjualan sehari-hari tidak bisa membedakan barang toko dari barang lain. "Penjualan tiket konser kemarin laku
+  berapa?" dijawab dengan angka penjualan toko kemarin.
+- Jaring pengaman RAG mengirim pesan yang membuat model ragu ke Gemini (embedding, lalu jawaban bila skornya minimal
+  `RAG_MIN_SCORE`) bila pesan itu memuat kata aplikasi, walaupun model tidak menebak `tanya_panduan`. Pesan dengan kata
+  hasil penjualan tidak ikut dikirim.
+- Pengecualian saran bisnis di aturan cara adalah aturan kata. Pertanyaan cara memakai aplikasi yang kebetulan memuat
+  biar, supaya, atau agar bersama kata hasil penjualan ("caranya agar transaksi di kasir tidak gagal") kembali
+  mengikuti tebakan model, seperti sebelum aturan cara.
+- Pertanyaan panduan tanpa kata cara yang menyebut produk atau harga masih ditebak intent lain: "produk stoknya habis
+  kok nggak bisa dijual" (`tanya_produk`) dan "harga yang salah tadi bisa dibalikin ke semula?" (`ubah_harga`).
+  "kalau uang pembeli kurang gimana?" tidak memuat kata aplikasi, jadi tetap bertanya balik.
+- "Berapa harga rumah di Bekasi sekarang?" ditebak `tanya_produk`, sudah sejak sebelum `tentukan_jalur`.
+
 ## Jawaban chat per intent
 
 | Intent | Data | Jawaban |
 |---|---|---|
 | `tanya_produk` | `/export/products` | Harga dan stok per cabang. Bila beberapa produk cocok ("gula"), semuanya ditampilkan |
-| `ubah_harga` | `/export/products` | `price_proposal` (harga lama dari database, harga baru dari pesan). Bertanya balik bila produk tidak ketemu, lebih dari satu produk cocok, atau harga tidak disebut. Peringatan bila perubahan lebih dari 50% |
+| `ubah_harga` | `/export/products` | `price_proposal` (harga lama dari database, harga baru dari pesan). Bertanya balik bila produk tidak ketemu, lebih dari satu produk cocok, atau harga tidak disebut atau tidak dikenali (koma tanpa rb/ribu/k/jt/juta, misalnya "18,500" atau "Rp18,500"). Bila harga tujuan setelah "jadi" atau "menjadi" tidak dikenali ("dari 17.000 jadi 18,500"), harga lama tidak dipakai. Peringatan bila perubahan lebih dari 50% |
 | `ubah_harga` dengan "batal"/"kembalikan" | `/export/price-history` | `price_revert` untuk perubahan **terakhir yang belum dibatalkan**, sama dengan aturan `POST /price-history/{id}/revert` |
-| `tanya_panduan` | `knowledge/faq/*.md` | Bila `RAG_ENABLED=true`: jawaban dari potongan FAQ yang paling mirip (RAG, `app/rag.py`), dengan `sources` potongan yang dipakai. Tidak ketemu, nonaktif, atau gagal: tautan `FAQ_URL` |
+| `tanya_panduan` | `knowledge/faq/*.md` | Bila `RAG_ENABLED=true`: jawaban dari potongan FAQ yang paling mirip (RAG, `app/rag.py`). `sources` hanya potongan yang skornya paling banyak 0,03 di bawah skor teratas (maksimal 3); LLM tetap menerima semua potongan di atas `RAG_MIN_SCORE`. Tidak ketemu, nonaktif, atau gagal: tautan `FAQ_URL`. Sapaan dan terima kasih juga ber-intent `tanya_panduan` dengan balasan tetap. Pertanyaan cara yang ditebak intent lain diarahkan ke sini oleh aturan cara |
 | `di_luar_konteks` | – | Penolakan sopan |
 | `cek_penjualan`, `analisis_bisnis` | `/export/transactions` | Omzet, transaksi, perubahan, per cabang, dan produk terlaris dari data asli; analisis dan prediksi ditambah pembanding dan saran (lihat [Chat penjualan dari data asli](#chat-penjualan-dari-data-asli)). Dengan data contoh: jawaban contoh |
 
@@ -258,7 +325,10 @@ Template tidak diberi catatan "(Asisten AI sedang terbatas, ...)", karena UI cha
 cadangan" bila `fallback: true`. Catatan itu hanya untuk skenario uji `X-Stub-Scenario: fallback`.
 
 **Contoh kalimat** yang lolos pengaman topik saat ini. Pesan penjualan harus memuat kata dagang seperti omzet,
-penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar konteks (`app/domain_guard.py`).
+penjualan, transaksi, atau cabang; tanpa itu, pesan ditolak sebagai di luar konteks (`app/domain_guard.py`). Kalimat
+sehari-hari dengan kata hasil penjualan dan periode ("kemarin rame nggak?", "minggu ini lebih sepi dari minggu lalu
+ya?") yang membuat model ragu juga diarahkan ke sini oleh aturan penjualan (lihat
+[Keputusan jalur chat](#keputusan-jalur-chat)).
 
 | Pesan | Intent (model) | Mode, periode, cabang |
 |---|---|---|
