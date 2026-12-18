@@ -155,7 +155,9 @@ async def _tanya_panduan(message: str) -> Jawaban:
         return _link_faq()
     hasil = await rag.jawab(message)
     if hasil.teks is None:
-        # Tidak ada potongan FAQ yang cukup mirip (fallback false), atau embedding gagal (fallback true)
+        # Tautan FAQ. fallback false: tidak ada potongan FAQ yang cukup mirip (status rendah) atau LLM menjawab
+        # TIDAK_ADA (tidak_ada). fallback true: embedding gagal (embedding_gagal), atau LLM gagal / ditolak penjaga
+        # dan skor teratas di bawah RAG_TEMPLATE_MIN_SCORE (llm_gagal).
         return _link_faq(fallback=hasil.fallback)
     return Jawaban(hasil.teks, sources=hasil.sources, fallback=hasil.fallback)
 

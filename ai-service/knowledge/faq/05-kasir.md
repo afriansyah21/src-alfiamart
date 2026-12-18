@@ -95,20 +95,23 @@ Sumber: frontend/src/pages/Kasir.jsx (payment tunai, submit), frontend/src/compo
 
 ## Bagaimana cara menerima pembayaran QRIS atau transfer?
 
-Pilih QRIS di Metode Pembayaran untuk menampilkan gambar QRIS toko kepada pelanggan. Pilih Transfer untuk
-menampilkan daftar rekening bank toko, lalu tekan rekening tujuan sampai bertanda Dipilih; memilih rekening tidak
-wajib, tetapi hanya rekening yang dipilih yang tercetak di struk. Bila owner belum mengaturnya, muncul tulisan
-"Gambar QRIS belum diunggah oleh Owner." atau "Rekening bank transfer belum ditambahkan oleh Owner." Aplikasi tidak
-memeriksa apakah uangnya sudah masuk. Gambar QRIS dan rekening yang terakhir dimuat tetap tampil saat offline.
+Pilih QRIS di Metode Pembayaran untuk menampilkan gambar QRIS toko kepada pelanggan. Gambar QRIS bisa diketuk atau
+diklik untuk diperbesar; tutup lagi lewat tombol X di pojok gambar atau dengan mengetuk area gelap di sekitarnya.
+Pilih Transfer untuk menampilkan daftar rekening bank toko, lalu tekan rekening tujuan sampai bertanda Dipilih;
+memilih rekening tidak wajib, tetapi hanya rekening yang dipilih yang tercetak di struk. Bila owner belum mengaturnya,
+muncul tulisan "Gambar QRIS belum diunggah oleh Owner." atau "Rekening bank transfer belum ditambahkan oleh Owner."
+Aplikasi tidak memeriksa apakah uangnya sudah masuk. Gambar QRIS dan rekening yang terakhir dimuat tetap tampil saat
+offline.
 
-Sumber: frontend/src/pages/Kasir.jsx (paymentSettings, payment qris dan transfer), frontend/src/components/ReceiptPrint.jsx
+Sumber: frontend/src/pages/Kasir.jsx (paymentSettings, payment qris dan transfer, qrisZoomed), frontend/src/components/ReceiptPrint.jsx
 
 ## Bagaimana cara owner mengatur gambar QRIS dan rekening bank?
 
 Owner membuka Kasir POS, lalu menekan Kelola Transaksi. Di bagian Foto QRIS, tekan Upload QRIS untuk memasang gambar
 QRIS toko, atau Hapus untuk membuangnya. Di bagian Rekening Bank Transfer, tekan Tambah Bank, isi Nama Bank, Nomor
 Rekening, dan Nama Pemilik Rekening (Logo Bank opsional), lalu tekan Tambahkan; rekening yang ada bisa diubah atau
-dihapus lewat ikon Edit Bank dan Hapus Bank. Semua perubahan baru tersimpan setelah menekan Simpan ke Database.
-Perangkat kasir memakai pengaturan baru saat halaman Kasir POS dibuka dalam keadaan online.
+dihapus lewat ikon Edit Bank dan Hapus Bank. Semua perubahan baru tersimpan setelah menekan tombol Simpan di bagian
+bawah jendela Kelola Transaksi. Perangkat kasir memakai pengaturan baru saat halaman Kasir POS dibuka dalam keadaan
+online.
 
-Sumber: frontend/src/components/KelolaTransaksiModal.jsx, frontend/src/pages/Kasir.jsx (Kelola Transaksi, GET /payment-settings), backend/src/routes/paymentSettings.js (PUT khusus owner)
+Sumber: frontend/src/components/KelolaTransaksiModal.jsx (handleSaveAll, tombol Simpan), frontend/src/pages/Kasir.jsx (Kelola Transaksi, GET /payment-settings), backend/src/routes/paymentSettings.js (PUT khusus owner)

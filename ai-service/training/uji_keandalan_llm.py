@@ -11,8 +11,9 @@ Cara kerja:
 - Isinya prompt ringkasan penjualan seperti app/ringkasan.py (ATURAN_RINGKASAN + siapkan_fakta), dengan fakta contoh
   yang dikarang (bukan data toko), supaya ukuran permintaan sama dengan ringkasan sungguhan.
 - Jeda antarpermintaan 1 detik (bisa diubah dengan --jeda).
-- Yang dicatat per panggilan hanya kategori, detik, jumlah percobaan, model, alasan percobaan kedua (server atau
-  lambat), dan percobaan yang menang. Isi prompt dan jawaban tidak dicatat.
+- Yang dicatat per panggilan hanya kategori, detik, jumlah percobaan, model, alasan percobaan kedua (server, kuota,
+  atau lambat; masing-masing dihitung di kolom sendiri), dan percobaan yang menang. Isi prompt dan jawaban tidak
+  dicatat.
 - Model yang menolak pengaturan (kategori konfigurasi, misalnya thinking tidak didukung) dihentikan setelah panggilan
   pertama dan dicatat apa adanya; pengaturannya tidak diubah.
 - Mode pembanding (--banding): untuk setiap model, permintaan berselang-seling antara tanpa hedging
@@ -190,7 +191,7 @@ def ringkas(label: str, n: int, panggilan: list[dict]) -> dict:
         "median": statistics.median(detik_ok) if detik_ok else None,
         "p90": p90(detik_ok) if detik_ok else None,
         "maks": max(detik_ok) if detik_ok else None,
-        "kedua_server": alasan["server"], "kedua_lambat": alasan["lambat"],
+        "kedua_server": alasan["server"], "kedua_kuota": alasan["kuota"], "kedua_lambat": alasan["lambat"],
         "menang_1": menang[1], "menang_2": menang[2],
     }
 
@@ -218,20 +219,22 @@ def tulis(mulai: datetime, selesai: datetime, args: argparse.Namespace, isi: str
         f"{settings.llm_timeout_s:g}, temperature {contoh._config('x', 1).temperature:g} (dari kode), "
         f"max_output_tokens 512.",
         f"- Isi: prompt ringkasan penjualan {len(ATURAN_RINGKASAN) + len(isi)} karakter (fakta karangan).",
-        f"- Percobaan kedua (P2) memakai model {cadangan}. Dimulai karena error server (sisa waktu minimal 2,5 detik) "
-        "atau, bila hedging aktif, karena percobaan pertama (P1) belum selesai setelah LLM_HEDGE_SECONDS.",
+        f"- Percobaan kedua (P2) memakai model {cadangan}. Dimulai karena error server (sisa waktu minimal 2,5 detik); "
+        "bila model cadangan diisi dan berbeda dari model yang diukur, juga karena kuota (HTTP 429, aturan sisa waktu "
+        "yang sama) dan, bila hedging aktif, karena percobaan pertama (P1) belum selesai setelah LLM_HEDGE_SECONDS.",
         "",
         "| Model / mode | Berhasil | " + " | ".join(KATEGORI[1:])
-        + " | P2 karena server | P2 karena lambat | Menang P1 | Menang P2 | Median (s) | P90 (s) | Maks (s) |",
-        "|---|---:|" + "---:|" * (len(KATEGORI) - 1) + "---:|---:|---:|---:|---:|---:|---:|",
+        + " | P2 karena server | P2 karena kuota | P2 karena lambat | Menang P1 | Menang P2 | Median (s) | P90 (s) | "
+        "Maks (s) |",
+        "|---|---:|" + "---:|" * (len(KATEGORI) - 1) + "---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for h in hasil:
         dihentikan = f" (dihentikan setelah {h['dikirim']})" if h["dikirim"] < h["n"] else ""
         baris.append(
             f"| {h['label']}{dihentikan} | {h['persen_ok']:.0f}% ({h['hitung']['ok']}/{h['dikirim']}) | "
             + " | ".join(str(h["hitung"][k]) for k in KATEGORI[1:])
-            + f" | {h['kedua_server']} | {h['kedua_lambat']} | {h['menang_1']} | {h['menang_2']} | "
-            f"{_detik(h['median'])} | {_detik(h['p90'])} | {_detik(h['maks'])} |")
+            + f" | {h['kedua_server']} | {h['kedua_kuota']} | {h['kedua_lambat']} | "
+            f"{h['menang_1']} | {h['menang_2']} | {_detik(h['median'])} | {_detik(h['p90'])} | {_detik(h['maks'])} |")
     baris.append("\nKategori adalah hasil akhir per panggilan (setelah percobaan kedua bila ada). Waktu dihitung dari "
                  "panggilan yang berhasil saja, dari awal panggilan sampai jawaban dipakai.\n")
 
@@ -263,7 +266,7 @@ async def utama(args: argparse.Namespace) -> None:
     selesai = now_wib()
     for h in hasil:
         print(f"{h['label']}: berhasil {h['persen_ok']:.0f}%, kategori {dict(h['hitung'])}, "
-              f"P2 server {h['kedua_server']}, P2 lambat {h['kedua_lambat']}, "
+              f"P2 server {h['kedua_server']}, P2 kuota {h['kedua_kuota']}, P2 lambat {h['kedua_lambat']}, "
               f"menang P1 {h['menang_1']}, menang P2 {h['menang_2']}, "
               f"median {_detik(h['median'])} s, p90 {_detik(h['p90'])} s, maks {_detik(h['maks'])} s")
     tulis(mulai, selesai, args, isi, hasil)

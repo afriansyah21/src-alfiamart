@@ -256,10 +256,10 @@ RAG bawaannya mati (`RAG_ENABLED=false`). Selama mati, `tanya_panduan` tetap mem
 
 | Komponen | Pilihan |
 |---|---|
-| Basis pengetahuan | `knowledge/faq/*.md`, 45 tanya jawab yang saya susun dari kode dan README tim FS, lalu diperiksa tim FS |
+| Basis pengetahuan | `knowledge/faq/*.md`, 57 tanya jawab yang disusun dari kode dan README tim FS, lalu diperiksa tim FS (awalnya 45; bertambah pada 17 Des, antara lain pembayaran, struk, scan barcode, dan SKU) |
 | Model embedding | `gemini-embedding-2`, vektor dipendekkan menjadi 768 dimensi |
 | Vector database | FAISS (`IndexFlatIP`, kemiripan cosine) di memori. Bila FAISS tidak terpasang, perhitungan yang sama dengan numpy |
-| Model generation | `gemini-3.5-flash-lite` lewat `app/llm_client.py` |
+| Model generation | `gemini-3.5-flash-lite` lewat `app/llm_client.py`, dengan aturan percobaan kedua yang sama dengan fitur lain (`LLM_MODEL_CADANGAN`, `LLM_HEDGE_SECONDS`) |
 | Prompt terstruktur | Aturan tetap ditambah contoh few-shot (`ATURAN_RAG` dan `CONTOH_RAG` di `app/rag.py`) |
 
 ### Alur
@@ -270,12 +270,20 @@ Di laptop, sekali setiap FAQ berubah:
 
 Setiap pertanyaan tanya_panduan:
   pertanyaan ─► embedding ─► FAISS mencari 3 potongan termirip
+     ├─ embedding gagal             ─► tautan FAQ (fallback: true)
      ├─ skor di bawah RAG_MIN_SCORE ─► tautan FAQ
      └─ cukup mirip ─► Flash-Lite menjawab HANYA dari potongan itu ─► penjaga
            ├─ lolos                  ─► jawaban + sources (potongan FAQ yang dipakai)
            ├─ model bilang TIDAK_ADA ─► tautan FAQ
-           └─ gagal / ditolak        ─► isi potongan teratas apa adanya (fallback: true)
+           └─ gagal / ditolak
+                 ├─ skor teratas minimal RAG_TEMPLATE_MIN_SCORE ─► isi potongan teratas apa adanya (fallback: true)
+                 └─ di bawahnya                                 ─► tautan FAQ (fallback: true)
 ```
+
+Isi potongan teratas hanya dikirim apa adanya bila skornya minimal `RAG_TEMPLATE_MIN_SCORE` (bawaan 0,75, tidak pernah
+di bawah `RAG_MIN_SCORE`). Tanpa Gemini yang menyaring, potongan yang hanya mirip topiknya bisa terkirim walaupun tidak
+menjawab pertanyaan (uji 17 Des: "nulis harga di chat formatnya gimana", skor 0,712, dijawab dengan isi potongan apa
+adanya). Di log, kedua jalur ini tercatat sebagai status `template` dan `llm_gagal`.
 
 Saya membuat index di laptop, bukan di server, supaya server tidak memakai kuota Gemini setiap kali menyala. File
 index menyimpan nama model, dimensi, dan sidik isi FAQ. Bila FAQ diubah tetapi index belum dibuat ulang, RAG otomatis
@@ -293,18 +301,26 @@ intent lain tetap tidak dikirim ke Gemini.
 ### Cara membuat index dan menguji
 
 ```bash
-python training/bangun_index_faq.py     # membuat knowledge/faq_index.npz (butuh LLM_API_KEY)
-python training/uji_rag.py              # uji pencarian, jalur chat, dan pilihan ambang, hasil ke training/hasil_rag.md
-python training/uji_rag.py --jawab      # sama, ditambah jawaban dan waktu jawab dari Flash-Lite
+python training/bangun_index_faq.py                  # membuat knowledge/faq_index.npz (butuh LLM_API_KEY)
+python training/uji_rag.py                           # uji pencarian, jalur chat, dan pilihan ambang, hasil ke training/hasil_rag.md
+python training/uji_rag.py --jawab                   # sama, ditambah jawaban dan waktu jawab dari Flash-Lite
+python training/uji_rag.py --jawab --jeda 4          # jeda antarpertanyaan 4 detik (bawaan 1), hemat kuota per menit
+python training/uji_rag.py --jawab --hanya 4,18,19   # hanya pertanyaan nomor ini (kolom No di laporan, mulai dari 1)
 ```
 
-Lalu isi `.env`: `RAG_ENABLED=true`. `RAG_MIN_SCORE` bawaannya 0,7, sesuai hasil uji di bawah.
+`uji_rag.py` menimpa seluruh `training/hasil_rag.md` setiap kali dijalankan, juga dengan `--hanya` (laporannya ditandai
+berisi sebagian), termasuk bagian penilaian jawaban yang ditulis tangan. Salin bagian itu sebelum menjalankan uji lagi,
+atau kembalikan file-nya dengan `git checkout -- training/hasil_rag.md` bila uji hanya untuk memeriksa.
+
+Lalu isi `.env`: `RAG_ENABLED=true`. `RAG_MIN_SCORE` bawaannya 0,7, sesuai hasil uji di bawah, dan
+`RAG_TEMPLATE_MIN_SCORE` bawaannya 0,75 (lihat bagian *Alur*).
 
 ### Hasil uji
 
 Saya menguji 21 pertanyaan yang ditulis dengan kata berbeda dari judul FAQ: 18 jawabannya ada di FAQ, dan 3 memang
 tidak ada (mencetak struk, mengirim nota ke WhatsApp, dan tema gelap). Saya menjalankan uji dua kali: sebelum dan
-sesudah perbaikan di bawah. Hasil lengkap uji terakhir ada di `training/hasil_rag.md`.
+sesudah perbaikan di bawah. Setelah FAQ bertambah, uji ketiga memakai 32 pertanyaan (lihat *Uji ketiga* di bawah);
+hasil lengkapnya ada di `training/hasil_rag.md`.
 
 **Uji pertama** memberi tiga temuan yang langsung saya perbaiki:
 - "Harga boleh pakai koma nggak?" dijawab TIDAK_ADA, padahal FAQ menulis harga "tanpa desimal". Gemini tidak
@@ -349,7 +365,34 @@ Pada jawaban Gemini, isinya sesuai FAQ dan tidak ada menu atau langkah yang dika
 berubah-ubah antar uji: pada uji pertama mediannya 1,5 detik, sedangkan pada uji kedua dengan prompt yang sama
 mediannya 8,4 detik, dengan satu timeout dan satu error 503 dari Gemini. Dengan batas 8 detik di layanan, jawaban yang
 terlambat atau gagal memakai cadangan berupa isi potongan FAQ apa adanya, jadi isinya tetap benar walaupun tidak
-dirangkum.
+dirangkum (sekarang hanya bila skornya minimal `RAG_TEMPLATE_MIN_SCORE`; lihat bagian *Alur*).
+
+**Uji ketiga** (18 Des), setelah FAQ bertambah menjadi 57 tanya jawab dan pertanyaan uji menjadi 32 (26 ada di FAQ,
+6 tidak ada). Jawaban diambil dengan `python training/uji_rag.py --jawab --jeda 4`, lalu setiap jawaban dinilai dengan
+membandingkannya dengan potongan FAQ sumbernya (penilaiannya ditulis di `training/hasil_rag.md`). Pengaturan: model
+`gemini-3.5-flash-lite`, cadangan `gemini-3.1-flash-lite`, hedging 3,5 detik, `RAG_MIN_SCORE` 0,7, dan
+`RAG_TEMPLATE_MIN_SCORE` 0,75.
+
+| Ukuran | Hasil |
+|---|---:|
+| Potongan benar di urutan 1 | 23 dari 26 |
+| Potongan benar di 3 teratas | 26 dari 26 |
+| Jawaban pertanyaan FAQ yang benar | 23 dari 26 (2 sebagian, 1 tidak dijawab) |
+| Pertanyaan di luar FAQ yang dijawab dengan karangan | 0 dari 6 |
+| Pertanyaan FAQ yang sampai ke RAG lewat `/v1/chat` | 18 dari 26 |
+
+Ambang 0,70 tetap dipakai: 25 dari 26 pertanyaan FAQ lolos ambang, sedangkan pada 0,75 hanya 21 dari 26, dan pada 0,65
+sebanyak 5 dari 6 pertanyaan di luar FAQ ikut lolos. Pertanyaan FAQ yang tidak dijawab ("cara masukin nomor rekening
+toko buat transfer", skor 0,699) tepat di bawah ambang, jadi bot membalas tautan FAQ. Satu pertanyaan di luar FAQ lolos
+ambang ("kirim nota ke whatsapp", skor 0,714), tetapi Gemini menjawab TIDAK_ADA sehingga bot memberi tautan FAQ. Waktu
+jawab: median 1,3 detik, P90 4,8 detik, terlama 5,2 detik, dan tidak ada yang melewati batas 8 detik. Lima jawaban
+memakai percobaan kedua karena percobaan pertama belum selesai setelah 3,5 detik (hedging); empat di antaranya
+dimenangkan percobaan kedua. Tidak ada jawaban template.
+
+Setelah FAQ diselaraskan dengan `origin/main` `8c6ee3b` (tombol Simpan di Kelola Transaksi dan perbesar gambar QRIS)
+dan index dibuat ulang, uji pencarian tanpa `--jawab` memberi peringkat yang sama (23 dari 26 di urutan 1, 26 dari 26
+di 3 teratas). Skor pertanyaan rekening tadi naik menjadi 0,705, jadi pada ambang 0,70 kini 26 dari 26 pertanyaan FAQ
+lolos ambang; jawaban Gemini untuk pertanyaan itu belum diuji ulang.
 
 ### Jalur chat: berapa pertanyaan panduan yang sampai ke RAG
 
@@ -386,11 +429,13 @@ Tanpa keduanya, hasilnya 12 dari 16.
 
 - Pertanyaan uji saya tulis sendiri setelah menyusun FAQ, jadi hasilnya kemungkinan sedikit optimis. Pertanyaan dari
   owner atau anggota tim lain akan memberi gambaran yang lebih jujur.
-- Setelah pelatihan ulang, 14 dari 18 pertanyaan panduan sampai ke RAG lewat chat. Pertanyaan yang menyebut produk
-  atau harga ("stok habis", "harga dibalikin") masih ditebak intent lain.
-- Waktu jawab bergantung pada Gemini dan bisa melewati batas 8 detik; saat itu jawaban memakai cadangan.
+- Setelah pelatihan ulang, 14 dari 18 pertanyaan panduan sampai ke RAG lewat chat (uji ketiga: 18 dari 26). Pertanyaan
+  yang menyebut produk atau harga ("stok habis", "harga dibalikin") masih ditebak intent lain.
+- Waktu jawab bergantung pada Gemini dan bisa melewati batas 8 detik; saat itu bot memakai isi potongan teratas bila
+  skornya minimal `RAG_TEMPLATE_MIN_SCORE`, selain itu tautan FAQ.
 - Satu pertanyaan memakai 1 kuota embedding dan 1 kuota Flash-Lite. Kuota Flash-Lite dipakai bersama ringkasan dan
-  jawaban penjualan. Bila kuota habis, chatbot memakai isi potongan FAQ apa adanya atau tautan FAQ.
+  jawaban penjualan. Bila kuota habis (dan percobaan kedua ke `LLM_MODEL_CADANGAN` juga gagal), chatbot memakai isi
+  potongan FAQ apa adanya atau tautan FAQ.
 - Kualitas jawaban bergantung pada isi FAQ. Fitur baru di aplikasi harus ditambahkan ke FAQ, lalu index dibuat ulang.
 
 ## Keterbatasan
@@ -446,11 +491,14 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 | `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
 | `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
 | `RAG_MIN_SCORE` | `0.7` | Skor kemiripan minimum; di bawahnya bot membalas tautan FAQ |
+| `RAG_TEMPLATE_MIN_SCORE` | `0.75` | Skor minimum untuk mengirim isi potongan teratas apa adanya saat Gemini gagal atau jawabannya ditolak penjaga; di bawahnya bot membalas tautan FAQ. Nilai yang dipakai tidak pernah di bawah `RAG_MIN_SCORE` |
+| `FAQ_URL` | kosong | Tautan halaman FAQ yang dikirim bot saat RAG mati, skor rendah, atau gagal (rencananya folder `knowledge/faq` di GitHub). Kosong = bot meminta owner menanyakan tautannya ke tim pengembang |
 
 - `GET /health` menampilkan `model_intent: "loaded"` bila model dimuat, atau `"stub"` bila belum.
 - Saat layanan menyala, log menampilkan `Model intent dimuat: ...`. Bila label model berbeda dengan `app/schemas.py`,
   layanan sengaja gagal menyala dan pesan penyebabnya muncul di log.
-- Log saat menyala juga menampilkan status RAG: `RAG FAQ aktif: 45 potongan, pencarian faiss`, atau alasan RAG nonaktif.
+- Log saat menyala juga menampilkan status RAG: `RAG FAQ aktif: 57 potongan, pencarian faiss, model=gemini-embedding-2,
+  skor minimum 0.70, skor minimum template 0.75`, atau alasan RAG nonaktif.
 - Tes kontrak (`tests/test_contract.py`) tetap memakai aturan kata kunci (`INTENT_MODEL_PATH=""` di `tests/conftest.py`),
   supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`, dan RAG di
   `tests/test_rag.py` dengan embedding dan LLM tiruan.
