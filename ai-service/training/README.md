@@ -44,25 +44,45 @@ saya dan Fadhillah menghapus `keluhan`, lalu menggantinya dengan `analisis_bisni
 | `app/rag.py` | RAG FAQ untuk `tanya_panduan` (lihat bagian *RAG untuk panduan aplikasi*) |
 | `knowledge/faq/*.md`, `knowledge/faq_index.npz` | Isi FAQ dan index vektornya |
 | `training/bangun_index_faq.py`, `training/uji_rag.py` | Membuat index FAQ, dan menguji RAG, hasil ke `training/hasil_rag.md` |
-| `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py`, `tests/test_rag.py` | Tes otomatis untuk bagian di atas |
+| `app/chat_flow.py` (`tentukan_jalur`), `training/uji_jalur.py` | Keputusan jalur chat dalam satu fungsi, dan uji jalurnya pada 118 kalimat, hasil ke `training/hasil_jalur.md` |
+| `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py`, `tests/test_rag.py`, `tests/test_jalur.py` | Tes otomatis untuk bagian di atas |
 
 ## Cara kerja singkat
+
+Semua keputusan jalur ada di satu fungsi, `tentukan_jalur` (`app/chat_flow.py`), tanpa memanggil API:
 
 ```
 Pesan owner
    │
    ▼
+hanya sapaan / terima kasih (maks. 4 kata)? ──► ya: balasan tetap tanpa model (tanya_panduan, 0,9)
+   │
+   ▼
 classify()  ── model/intent_model.joblib ada? ──► ya  : model TF-IDF + LR → (intent, confidence)
    │                                          └─► tidak: aturan kata kunci  → (intent, 0.9)
    ▼
-confidence < 0,6 ? ──► ya  : bot bertanya balik ("Maaf, saya belum yakin maksudnya...")
+aturan cara: kata cara/caranya/langkah + lolos pengaman topik tanya_panduan + tanpa nominal harga
+             + bukan saran bisnis (biar/supaya/agar bersama kata hasil penjualan),
+             tebakan cek_penjualan / analisis_bisnis / tanya_produk / ubah_harga, tanya_panduan yang ragu,
+             atau di_luar_konteks dengan kata harga?          ──► ya: tanya_panduan (0,9)
    │
+   ▼
+aturan penjualan: model ragu, ditolak pengaman topik, atau tebakan di_luar_konteks / tanya_produk,
+                  DAN kata hasil penjualan + periode, tanpa kata harga / ubah harga / cara?
+                                                              ──► ya: cek_penjualan atau analisis_bisnis (0,9)
+   │
+   ▼
+confidence < 0,6 ? ──► ya: lolos pengaman topik tanya_panduan dan tanpa kata hasil penjualan?
+   │                        ├─ ya   : jaring pengaman RAG; RAG menjawab = tanya_panduan, selain itu bertanya balik
+   │                        └─ tidak: bot bertanya balik ("Maaf, saya belum yakin maksudnya...")
    ▼
 pengaman topik    ──► pesan tidak memuat kata khas intentnya: ditolak sebagai di_luar_konteks
    │
    └─► lolos: jawaban sesuai intent (app/chat_flow.py)
                  └─ tanya_panduan: RAG FAQ bila RAG_ENABLED=true, selain itu link dokumen FAQ
 ```
+
+Rincian syarat dan alasannya ada di README layanan AI, bagian *Keputusan jalur chat*.
 
 `extract_entities()` dipakai di `app/chat_flow.py` untuk mengambil harga baru (`ubah_harga`) dan cabang (`tanya_produk`),
 dan di `app/jawab_penjualan.py` (Septian) untuk periode dan cabang. Nama produk dicocokkan dengan data asli lewat
@@ -256,7 +276,7 @@ RAG bawaannya mati (`RAG_ENABLED=false`). Selama mati, `tanya_panduan` tetap mem
 
 | Komponen | Pilihan |
 |---|---|
-| Basis pengetahuan | `knowledge/faq/*.md`, 57 tanya jawab yang disusun dari kode dan README tim FS, lalu diperiksa tim FS (awalnya 45; bertambah pada 17 Des, antara lain pembayaran, struk, scan barcode, dan SKU) |
+| Basis pengetahuan | `knowledge/faq/*.md`, 58 tanya jawab yang disusun dari kode dan README tim FS, lalu diperiksa tim FS (awalnya 45; bertambah pada 17 Des, antara lain pembayaran, struk, scan barcode, dan SKU; pada 18 Des ditambah "Bagaimana kalau lupa kata sandi?" dari kode) |
 | Model embedding | `gemini-embedding-2`, vektor dipendekkan menjadi 768 dimensi |
 | Vector database | FAISS (`IndexFlatIP`, kemiripan cosine) di memori. Bila FAISS tidak terpasang, perhitungan yang sama dengan numpy |
 | Model generation | `gemini-3.5-flash-lite` lewat `app/llm_client.py`, dengan aturan percobaan kedua yang sama dengan fitur lain (`LLM_MODEL_CADANGAN`, `LLM_HEDGE_SECONDS`) |
@@ -296,7 +316,10 @@ jawaban yang memuat angka yang tidak ada di potongan FAQ ditolak.
 
 Untuk RAG, pertanyaan `tanya_panduan` dikirim ke Gemini (embedding dan jawaban). Ini pengecualian yang disepakati tim
 pada 9 Des 2026, karena pertanyaan cara memakai aplikasi tidak berisi data penjualan, harga, atau pelanggan. Pesan
-intent lain tetap tidak dikirim ke Gemini.
+intent lain tetap tidak dikirim ke Gemini, dengan dua perluasan dari keputusan jalur chat (18 Des): jaring pengaman RAG
+mengirim pesan yang membuat model ragu bila pesan itu lolos pengaman topik `tanya_panduan` dan tidak memuat kata hasil
+penjualan, dan aturan cara menjadikan pertanyaan cara sebagai `tanya_panduan` walaupun memuat kata penjualan ("cara
+lihat transaksi hari ini di riwayat").
 
 ### Cara membuat index dan menguji
 
@@ -379,7 +402,7 @@ membandingkannya dengan potongan FAQ sumbernya (penilaiannya ditulis di `trainin
 | Potongan benar di 3 teratas | 26 dari 26 |
 | Jawaban pertanyaan FAQ yang benar | 23 dari 26 (2 sebagian, 1 tidak dijawab) |
 | Pertanyaan di luar FAQ yang dijawab dengan karangan | 0 dari 6 |
-| Pertanyaan FAQ yang sampai ke RAG lewat `/v1/chat` | 18 dari 26 |
+| Pertanyaan FAQ yang sampai ke RAG lewat `/v1/chat` | 18 dari 26 (24 dari 26 sesudah `tentukan_jalur`, lihat di bawah) |
 
 Ambang 0,70 tetap dipakai: 25 dari 26 pertanyaan FAQ lolos ambang, sedangkan pada 0,75 hanya 21 dari 26, dan pada 0,65
 sebanyak 5 dari 6 pertanyaan di luar FAQ ikut lolos. Pertanyaan FAQ yang tidak dijawab ("cara masukin nomor rekening
@@ -425,12 +448,21 @@ dibatalin" mirip "Kenapa cuma perubahan terakhir yang bisa di-undo?", dan "file 
 "File xlsx bisa langsung diimpor?"). Keduanya sampai ke RAG, tetapi hasil untuk dua pertanyaan itu sedikit optimis.
 Tanpa keduanya, hasilnya 12 dari 16.
 
+**Sesudah `tentukan_jalur` (18 Des).** Keputusan jalur kini ada di satu fungsi (lihat *Cara kerja singkat*). Dari 26
+pertanyaan FAQ uji ketiga, 24 sampai ke RAG (sebelumnya 18), 5 di antaranya lewat jaring pengaman RAG, termasuk "kok
+aku harus login ulang terus?" (`di_luar_konteks` 0,45) dan "pelanggan bisa lihat daftar harga dari hp?"
+(`tanya_panduan` 0,57). Yang belum sampai tinggal dua pertanyaan terakhir di tabel di atas. Pada uji jalur yang lebih
+luas (`training/uji_jalur.py`, 118 kalimat), 43 dari 46 pertanyaan panduan sampai ke RAG, termasuk 4 dari 4 pertanyaan
+cara dengan kata periode ("cara ekspor riwayat transaksi bulan lalu ke csv", lewat aturan cara). Sisanya "produk
+stoknya habis kok nggak bisa dijual", "harga yang salah tadi bisa dibalikin ke semula?", dan "kalau uang pembeli kurang
+gimana?" (tanpa kata aplikasi, jadi bertanya balik).
+
 ### Keterbatasan RAG
 
 - Pertanyaan uji saya tulis sendiri setelah menyusun FAQ, jadi hasilnya kemungkinan sedikit optimis. Pertanyaan dari
   owner atau anggota tim lain akan memberi gambaran yang lebih jujur.
-- Setelah pelatihan ulang, 14 dari 18 pertanyaan panduan sampai ke RAG lewat chat (uji ketiga: 18 dari 26). Pertanyaan
-  yang menyebut produk atau harga ("stok habis", "harga dibalikin") masih ditebak intent lain.
+- Sesudah `tentukan_jalur`, 24 dari 26 pertanyaan FAQ sampai ke RAG lewat chat (sebelumnya 18). Pertanyaan tanpa kata
+  cara yang menyebut produk atau harga ("stok habis", "harga dibalikin") masih ditebak intent lain.
 - Waktu jawab bergantung pada Gemini dan bisa melewati batas 8 detik; saat itu bot memakai isi potongan teratas bila
   skornya minimal `RAG_TEMPLATE_MIN_SCORE`, selain itu tautan FAQ.
 - Satu pertanyaan memakai 1 kuota embedding dan 1 kuota Flash-Lite. Kuota Flash-Lite dipakai bersama ringkasan dan
@@ -449,7 +481,9 @@ Keterbatasan yang saya ketahui sampai sekarang:
 - Model hanya membaca pesan terakhir (`message`), tidak membaca `history`. Pesan lanjutan seperti
   "kalau minggu lalu?" bisa salah ditebak.
 - Pertanyaan panduan yang menyebut produk atau harga masih bisa ditebak `tanya_produk` atau `ubah_harga`. Pola "beda
-  ... apa" dan "bisa ... nggak?" sudah jauh lebih baik setelah dataset 12 Des.
+  ... apa" dan "bisa ... nggak?" sudah jauh lebih baik setelah dataset 12 Des, dan pertanyaan dengan kata cara
+  diarahkan ke panduan oleh aturan cara di `tentukan_jalur`; yang tanpa kata cara ("harga yang salah tadi bisa
+  dibalikin ke semula?") masih ditebak intent lain.
 - Pengaman topik adalah aturan kata, bukan pemahaman makna. Pertanyaan di luar konteks yang memuat kata dagang
   ("harga rumah", "caption buat jualan") masih lolos.
 - Hasil uji di luar konteks sesudah pengaman dihitung pada 15 pertanyaan yang sama dengan yang dipakai untuk
@@ -467,6 +501,7 @@ python training/evaluasi_entitas.py           # ketepatan pengambil entitas
 python training/evaluasi_pengaman.py          # kalimat toko yang ikut tertolak pengaman topik
 python training/uji_luar_konteks.py           # uji 15 pertanyaan di luar konteks
 python training/uji_rag.py                    # jalur chat pertanyaan panduan (model intent + pengaman topik)
+python training/uji_jalur.py                  # jalur chat: sapaan, penjualan, panduan, luar konteks, produk
 python -m pytest
 ```
 
@@ -486,7 +521,7 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 | Variabel `.env` | Bawaan | Fungsi |
 |---|---|---|
 | `INTENT_MODEL_PATH` | `model/intent_model.joblib` | Lokasi file model. Kosong atau file tidak ada = memakai aturan kata kunci (stub) |
-| `INTENT_THRESHOLD` | `0.6` | Di bawah nilai ini, bot bertanya balik dan `action` selalu `null` |
+| `INTENT_THRESHOLD` | `0.6` | Di bawah nilai ini model dianggap ragu: bot bertanya balik, kecuali aturan cara, aturan penjualan sehari-hari, dan jaring pengaman RAG (`tentukan_jalur`, lihat *Cara kerja singkat*). `action` selalu `null` untuk pesan yang membuat model ragu |
 | `RAG_ENABLED` | `false` | `true` = `tanya_panduan` dijawab RAG FAQ. Butuh `LLM_API_KEY` dan `knowledge/faq_index.npz` |
 | `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
 | `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
@@ -497,7 +532,7 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 - `GET /health` menampilkan `model_intent: "loaded"` bila model dimuat, atau `"stub"` bila belum.
 - Saat layanan menyala, log menampilkan `Model intent dimuat: ...`. Bila label model berbeda dengan `app/schemas.py`,
   layanan sengaja gagal menyala dan pesan penyebabnya muncul di log.
-- Log saat menyala juga menampilkan status RAG: `RAG FAQ aktif: 57 potongan, pencarian faiss, model=gemini-embedding-2,
+- Log saat menyala juga menampilkan status RAG: `RAG FAQ aktif: 58 potongan, pencarian faiss, model=gemini-embedding-2,
   skor minimum 0.70, skor minimum template 0.75`, atau alasan RAG nonaktif.
 - Tes kontrak (`tests/test_contract.py`) tetap memakai aturan kata kunci (`INTENT_MODEL_PATH=""` di `tests/conftest.py`),
   supaya hasilnya tidak bergantung pada file model. Perilaku model diuji di `tests/test_intent_model.py`, dan RAG di
@@ -505,6 +540,9 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 - Bentuk respons `/v1/chat` tidak berubah. Yang berubah: `confidence` sekarang probabilitas asli dari model.
 - Bila pengaman topik menolak pesan, `intent` di respons menjadi `di_luar_konteks`, sedangkan `confidence` tetap
   confidence asli dari tebakan model. Log mencatat `pengaman topik: tebakan model ... diganti di_luar_konteks`.
+- Intent yang ditentukan aturan (sapaan, aturan cara, aturan penjualan sehari-hari) memakai `confidence` 0,9, sama
+  dengan aturan kata kunci tanpa model. Log mencatat `aturan cara: tebakan model ... diganti tanya_panduan` (tanpa isi
+  pesan).
 
 ## Pekerjaan berikutnya
 

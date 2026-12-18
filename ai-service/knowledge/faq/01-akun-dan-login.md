@@ -42,3 +42,14 @@ diganti. Bila diisi, kata sandi minimal 6 karakter. Mengubah akun kasir akan men
 memakai akun itu.
 
 Sumber: frontend/src/pages/Akun.jsx
+
+## Bagaimana kalau lupa kata sandi?
+
+Halaman login tidak punya pilihan lupa kata sandi, dan aplikasi tidak bisa mengirim kata sandi baru lewat email. Bila
+kasir lupa kata sandi, owner menggantinya lewat menu Akun: isi Kata Sandi Baru (minimal 6 karakter) pada kartu akun
+kasir itu, lalu tekan Simpan Perubahan, tanpa perlu tahu kata sandi lamanya. Bila owner sendiri lupa, owner bisa
+mengganti kata sandinya dengan cara yang sama selama masih login di salah satu perangkat. Bila owner sudah tidak bisa
+login sama sekali, aplikasi tidak punya cara untuk memulihkannya; kata sandi hanya bisa diatur ulang langsung di
+database oleh tim pengembang.
+
+Sumber: frontend/src/pages/Login.jsx, frontend/src/pages/Akun.jsx, backend/src/routes/auth.js, backend/src/routes/users.js

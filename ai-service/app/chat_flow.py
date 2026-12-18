@@ -3,6 +3,10 @@
     Keputusan jalur ada di SATU fungsi, tentukan_jalur (tanpa API; dipakai juga training/uji_jalur.py dan uji_rag.py):
     pesan ─► (a) hanya sapaan / terima kasih (maks. 4 kata)? ─► balasan tetap tanpa model (tanya_panduan)
           ─► classify()
+          ─► aturan cara: penanda cara (cara, caranya, langkah) + lolos pengaman topik tanya_panduan + tanpa nominal
+                 harga + bukan permintaan saran (biar/supaya/agar bersama kata hasil penjualan), dan tebakan
+                 cek_penjualan / analisis_bisnis / tanya_produk / ubah_harga, tanya_panduan yang ragu, atau
+                 di_luar_konteks dengan kata harga? ─► tanya_panduan
           ─► (b) bertanya balik, ditolak pengaman topik, atau ditebak di_luar_konteks / tanya_produk, DAN ada kata hasil
                  penjualan + periode (tanpa kata harga, perintah ubah harga, atau kata cara)?
                  ─► cek_penjualan (analisis_bisnis bila ada kata perbandingan)
@@ -35,9 +39,9 @@ from .config import settings
 from .data_client import DataUnavailable, Product, get_data_source
 from .domain_guard import (
     KATA_CARA, KATA_HARGA, KATA_HASIL_PENJUALAN, KATA_PERBANDINGAN, KATA_UBAH_HARGA, TOLAK_TOPIK_REPLY,
-    ada_kata_dagang, ada_kata_hasil_penjualan, jenis_sapaan, kata_pesan, lolos_topik,
+    ada_kata_dagang, ada_kata_hasil_penjualan, ada_penanda_cara, jenis_sapaan, kata_pesan, lolos_topik,
 )
-from .entities import extract_entities
+from .entities import ada_nominal_harga, extract_entities
 from .jawab_penjualan import jawab_penjualan
 from .product_match import match_products
 from .rag import get_rag
@@ -182,9 +186,13 @@ async def _tanya_panduan(message: str) -> Jawaban:
 
 JenisJalur = Literal["sapaan", "terima_kasih", "tanya_balik", "tolak_topik", "intent", "jaring_rag"]
 
-# Confidence untuk intent yang ditentukan aturan, bukan model (sapaan dan penjualan sehari-hari). Aturan tidak punya
-# probabilitas; nilainya sama dengan aturan kata kunci di app/stub.py (classify tanpa model).
+# Confidence untuk intent yang ditentukan aturan, bukan model (sapaan, aturan cara, dan penjualan sehari-hari). Aturan
+# tidak punya probabilitas; nilainya sama dengan aturan kata kunci di app/stub.py (classify tanpa model).
 KEYAKINAN_ATURAN = 0.9
+
+# Kata tujuan. Bersama kata hasil penjualan, pesan cara meminta saran bisnis, bukan panduan aplikasi ("Gimana caranya
+# biar omzet cabang satu naik?"), jadi aturan cara tidak berlaku.
+KATA_TUJUAN = {"biar", "supaya", "agar"}
 
 
 @dataclass(frozen=True)
@@ -205,7 +213,29 @@ class Jalur:
     confidence: float              # confidence di respons
     tebakan: Intent | None = None  # tebakan model; None bila model tidak dipanggil (sapaan)
     keyakinan_model: float = 0.0   # confidence tebakan model (untuk log dan uji)
-    aturan: str = ""               # "penjualan" bila intent dari aturan penjualan sehari-hari
+    aturan: str = ""               # "cara" atau "penjualan" bila intent dari aturan cara / penjualan sehari-hari
+
+
+def pertanyaan_cara(message: str, intent: Intent, ragu: bool) -> bool:
+    """Aturan cara: True bila pesan diarahkan ke tanya_panduan walaupun model menebak intent lain.
+
+    Syarat: pesan memuat penanda cara sebagai kata utuh (cara, caranya, langkah; "secara" tidak), lolos pengaman topik
+    untuk tanya_panduan, TIDAK memuat nominal harga ("cara naikin harga telor jadi 30rb" tetap ke alur ubah harga), dan
+    bukan permintaan saran bisnis: biar, supaya, atau agar bersama kata hasil penjualan ("Gimana caranya biar omzet
+    cabang satu naik?" tetap mengikuti tebakan model).
+    Tebakan yang diubah: cek_penjualan, analisis_bisnis, tanya_produk, dan ubah_harga (yakin atau ragu), serta
+    tanya_panduan yang ragu. Tebakan di_luar_konteks hanya diubah bila pesan memuat kata harga ("cara naikin harga
+    telor"), karena pola "cara ..." dengan kata aplikasi umum (akun, password, aplikasi, rekening) juga dipakai
+    pertanyaan di luar konteks: 20 kalimat di_luar_konteks di dataset, misalnya "Cara ganti password wifi rumah"."""
+    if intent == "tanya_panduan" and not ragu:
+        return False   # sudah ke panduan
+    kata = kata_pesan(message)
+    if intent == "di_luar_konteks" and not kata & KATA_HARGA:
+        return False
+    if kata & KATA_TUJUAN and ada_kata_hasil_penjualan(message):
+        return False   # permintaan saran bisnis
+    return (ada_penanda_cara(message) and lolos_topik("tanya_panduan", message)
+            and not ada_nominal_harga(message))
 
 
 def intent_penjualan(message: str) -> Intent | None:
@@ -225,14 +255,17 @@ def intent_penjualan(message: str) -> Intent | None:
 
 
 def tentukan_jalur(message: str) -> Jalur:
-    """Urutan: (a) sapaan, (model), (b) penjualan sehari-hari, ragu: (d) jaring pengaman RAG atau bertanya balik,
-    pengaman topik, lalu intent model."""
+    """Urutan: (a) sapaan, (model), aturan cara, (b) penjualan sehari-hari, ragu: (d) jaring pengaman RAG atau
+    bertanya balik, pengaman topik, lalu intent model."""
     sapaan = jenis_sapaan(message)
     if sapaan:
         return Jalur(sapaan, "tanya_panduan", KEYAKINAN_ATURAN)
 
     intent, confidence = classify(message)
     ragu = confidence < settings.intent_threshold
+    # Aturan cara tidak bertabrakan dengan (b): aturan penjualan tidak berlaku untuk pesan dengan kata cara.
+    if pertanyaan_cara(message, intent, ragu):
+        return Jalur("intent", "tanya_panduan", KEYAKINAN_ATURAN, intent, confidence, aturan="cara")
     ditolak = not ragu and not lolos_topik(intent, message)
 
     # (b) Hanya untuk pesan yang tadinya bertanya balik, ditolak pengaman topik, atau ditebak di_luar_konteks /

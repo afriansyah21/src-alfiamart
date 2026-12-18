@@ -21,9 +21,9 @@ Folder ini adalah basis pengetahuan FAQ aplikasi untuk RAG chatbot.
 
 > **STATUS: sudah dibaca tim FS; semua bagian yang menunggu pemeriksaan sudah dipastikan dari kode yang ter-deploy
 > (`origin/main` commit `8c6ee3b`, 18 Des 2026; sebelumnya `677b8b3`), ditambah tanya-jawab pembayaran, struk, scan
-> barcode, dan SKU. Index RAG sudah dibuat ulang untuk isi ini.** Isi disusun dari kode dan README di repo
-> (`frontend/src`, `backend/src`, `README.md`). Chatbot akan menjawab persis sesuai isi file ini, jadi setiap bagian
-> perlu dicek oleh pemilik fiturnya sebelum RAG dinyalakan (`RAG_ENABLED=true`).
+> barcode, SKU, dan lupa kata sandi. Index RAG sudah dibuat ulang untuk isi ini.** Isi disusun dari kode dan README
+> di repo (`frontend/src`, `backend/src`, `README.md`). Chatbot akan menjawab persis sesuai isi file ini, jadi setiap
+> bagian perlu dicek oleh pemilik fiturnya sebelum RAG dinyalakan (`RAG_ENABLED=true`).
 
 File di folder ini dibaca oleh layanan AI untuk menjawab intent `tanya_panduan` ("gimana cara impor CSV?",
 "status gagal di kasir artinya apa?").
@@ -48,7 +48,7 @@ File di folder ini dibaca oleh layanan AI untuk menjawab intent `tanya_panduan` 
 
 | File | Isi | Pemeriksa | Status |
 |---|---|---|---|
-| `01-akun-dan-login.md` | Login, sesi, kelola akun, dashboard analitik | Ammar | Diperiksa; menu dashboard dipastikan dari kode (17 Des) |
+| `01-akun-dan-login.md` | Login, sesi, kelola akun, lupa kata sandi, dashboard analitik | Ammar | Diperiksa; menu dashboard dipastikan dari kode (17 Des); tambahan "Bagaimana kalau lupa kata sandi?" disusun dari kode (`Login.jsx`, `Akun.jsx`, `routes/auth.js`, `routes/users.js`; 18 Des) belum diperiksa |
 | `02-produk-dan-harga.md` | Tambah, ubah, hapus, nonaktifkan produk, aturan harga, SKU / barcode | Afriansyah | Diperiksa; status nonaktif dan Hapus diperbarui dari kode (17 Des); tambahan SKU belum diperiksa |
 | `03-riwayat-harga.md` | Riwayat dan pembatalan perubahan harga | Afriansyah | Diperiksa |
 | `04-impor-csv.md` | Impor produk dari CSV | Afriansyah | Diperiksa |

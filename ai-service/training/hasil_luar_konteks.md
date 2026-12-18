@@ -1,6 +1,6 @@
 # Hasil uji pertanyaan di luar konteks (AE-5)
 
-Dibuat otomatis oleh `training/uji_luar_konteks.py` pada 2026-12-18T13:33:06+07:00. Model intent: TF-IDF + Logistic Regression, ambang confidence 0.6. Semua pertanyaan ditulis baru dan tidak ada di dataset.
+Dibuat otomatis oleh `training/uji_luar_konteks.py` pada 2026-12-18T16:27:08+07:00. Model intent: TF-IDF + Logistic Regression, ambang confidence 0.6. Semua pertanyaan ditulis baru dan tidak ada di dataset.
 
 ## Ringkasan
 

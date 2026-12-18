@@ -19,9 +19,9 @@ Daftar kata disusun dari isi intent di dataset (data-science/intent), bukan dari
 kalimat yang benar diukur dengan `python training/evaluasi_pengaman.py`.
 
 File ini juga memuat daftar kata untuk keputusan jalur chat (app/chat_flow.py: tentukan_jalur): sapaan dan terima
-kasih (`jenis_sapaan`), kata hasil penjualan, perbandingan, cara, dan harga untuk aturan penjualan sehari-hari, serta
-`ada_kata_hasil_penjualan` untuk syarat privasi jaring pengaman RAG. Dampaknya diukur dengan
-`python training/uji_jalur.py`.
+kasih (`jenis_sapaan`), kata hasil penjualan, perbandingan, cara, dan harga untuk aturan penjualan sehari-hari,
+penanda pertanyaan cara (`ada_penanda_cara`) untuk aturan cara, serta `ada_kata_hasil_penjualan` untuk syarat privasi
+jaring pengaman RAG. Dampaknya diukur dengan `python training/uji_jalur.py`.
 """
 import re
 
@@ -65,6 +65,8 @@ KATA_APLIKASI = {
 KATA_HASIL_PENJUALAN = {
     "omzet", "omset", "penjualan", "jualan", "laku", "laris", "terlaris", "rame", "ramai", "sepi", "pendapatan",
     "pemasukan", "transaksi", "trx", "untung", "keuntungan",
+    # "hari ini dapet berapa?". Bentuk baku "dapat" sengaja tidak dimasukkan: terlalu umum ("dapat dicetak ulang?").
+    "dapet",
 }
 KATA_PERBANDINGAN = {"naik", "turun", "dibanding", "dibandingkan", "banding", "lebih", "kenapa"}
 # Pesan dengan kata ini tidak disentuh aturan penjualan: pertanyaan cara ("cara batalin transaksi kemarin") dan
@@ -74,6 +76,9 @@ KATA_CARA = {
     "cetak", "ekspor", "export", "download", "unduh",
 }
 KATA_HARGA = {"harga", "hrg"}
+# Penanda pertanyaan cara untuk aturan cara (tentukan_jalur), dicocokkan per kata utuh: "caranya" dan "langkahnya"
+# ikut (akhiran -nya dibuang), "secara" tidak.
+PENANDA_CARA = {"cara", "langkah"}
 KATA_UBAH_HARGA = {"ubah", "ganti", "naikin", "naikkan", "turunin", "turunkan", "revisi"}
 
 # Sapaan dan terima kasih: pesan pendek yang HANYA berisi kata ini dibalas tanpa model dan tanpa API.
@@ -154,6 +159,11 @@ def kata_pesan(teks: str) -> set[str]:
 
 def ada_kata_hasil_penjualan(teks: str) -> bool:
     return bool(_kata(teks) & KATA_HASIL_PENJUALAN)
+
+
+def ada_penanda_cara(teks: str) -> bool:
+    """True bila pesan memuat "cara", "caranya", "langkah", atau "langkahnya" sebagai kata utuh ("secara" tidak)."""
+    return bool(_kata(teks) & PENANDA_CARA)
 
 
 def jenis_sapaan(teks: str) -> str | None:

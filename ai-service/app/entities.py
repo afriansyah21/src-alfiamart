@@ -168,12 +168,19 @@ _POLA_HARGA_ANGKA = re.compile(
     r"|(?<!\w)(?:jadi|jd|menjadi|dijadikan|ke)\s+(?P<setelah>\d{3})(?![\w]|[.,]\d)"  # "jadi 500"
 )
 
+# Angka tepat setelah "jadi" (juga "jd", "menjadi", "dijadikan"): harga tujuan. Bila bentuknya tidak dikenali pola di
+# atas ("dari 17.000 jadi 18,500", "jadi 18,5", "jadi 18"), posisinya dicatat sebagai harga yang tidak dikenali.
+_POLA_TUJUAN = re.compile(r"(?<!\w)(?:jadi|jd|menjadi|dijadikan)\s+(?P<angka>\d[\d.,]*\d|\d)")
+
 
 def _semua_harga(teks: str) -> list[int | None]:
-    """Semua harga di teks, urut sesuai posisinya. None = ditulis dengan "Rp" tetapi bentuk angkanya tidak dikenali
-    ("Rp18,500"); posisinya tetap dicatat, supaya harga sebelumnya tidak dianggap harga baru."""
+    """Semua harga di teks, urut sesuai posisinya. None = harga yang bentuk angkanya tidak dikenali, ditulis dengan
+    "Rp" ("Rp18,500") atau tepat setelah "jadi"/"menjadi" ("jadi 18,500"); posisinya tetap dicatat, supaya harga
+    sebelumnya tidak dianggap harga baru."""
     temuan: list[tuple[int, int | None]] = []  # (posisi, nilai)
+    dikenali: list[tuple[int, int]] = []       # rentang teks yang cocok dengan _POLA_HARGA_ANGKA
     for m in _POLA_HARGA_ANGKA.finditer(teks):
+        dikenali.append(m.span())
         if m["rp"]:
             nilai = _harga_rp(m["rp"], m["rpskala"])
             if nilai is None:
@@ -187,6 +194,10 @@ def _semua_harga(teks: str) -> list[int | None]:
         else:
             nilai = _angka_dari_teks(m["titik"] or m["polos"] or m["setelah"])
         temuan.append((m.start(), round(nilai)))
+
+    for m in _POLA_TUJUAN.finditer(teks):
+        if not any(awal <= m.start("angka") < akhir for awal, akhir in dikenali):
+            temuan.append((m.start("angka"), None))
 
     # Hapus harga berbentuk angka yang sudah ditemukan, supaya "32 ribu" tidak terbaca lagi
     # sebagai kata "ribu" (= 1000) di langkah berikutnya. Panjang teks dijaga agar posisi tetap sama.
@@ -215,7 +226,8 @@ def _semua_harga(teks: str) -> list[int | None]:
 def _ambil_harga(teks: str) -> int | None:
     """Harga BARU. Bila ada lebih dari satu ("dari 17rb jadi 18rb"), yang dipakai adalah yang terakhir,
     karena owner biasanya menulis harga baru di akhir kalimat. Bila yang terakhir tidak dikenali
-    ("dari Rp17.000 jadi Rp18,500"), hasilnya None: bot bertanya balik, bukan mengusulkan harga lama."""
+    ("dari Rp17.000 jadi Rp18,500", "dari 17.000 jadi 18,500"), hasilnya None: bot bertanya balik, bukan mengusulkan
+    harga lama."""
     semua = _semua_harga(teks)
     return semua[-1] if semua else None
 
@@ -234,3 +246,13 @@ def extract_entities(message: str, product_names: list[str]) -> Entities:
     cabang, teks = _ambil_frasa(teks, _POLA_CABANG)
     harga = _ambil_harga(teks)
     return Entities(produk=produk, harga=harga, periode=periode, cabang=cabang)
+
+
+def ada_nominal_harga(message: str) -> bool:
+    """True bila pesan memuat nominal harga, termasuk yang bentuknya tidak dikenali ("Rp18,500", "jadi 18,500").
+    Tanpa daftar produk (dipakai keputusan jalur chat, sebelum data diambil); periode dan cabang dibuang dulu seperti
+    di extract_entities. Contoh: "cara naikin harga telor jadi 30rb" -> True, "cara naikin harga telor" -> False."""
+    teks = f" {message.lower()} "
+    _, teks = _ambil_frasa(teks, _POLA_PERIODE)
+    _, teks = _ambil_frasa(teks, _POLA_CABANG)
+    return bool(_semua_harga(teks))

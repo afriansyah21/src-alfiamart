@@ -1,7 +1,9 @@
 """Tes pengaman topik (app/domain_guard.py). Tidak butuh model atau library tambahan."""
 import pytest
 
-from app.domain_guard import ada_kata_aplikasi, ada_kata_dagang, ada_kata_hasil_penjualan, jenis_sapaan, lolos_topik
+from app.domain_guard import (
+    ada_kata_aplikasi, ada_kata_dagang, ada_kata_hasil_penjualan, ada_penanda_cara, jenis_sapaan, lolos_topik,
+)
 
 
 @pytest.mark.parametrize("intent, pesan", [
@@ -107,3 +109,23 @@ def test_kata_hasil_penjualan_dengan_akhiran_nya():
     assert ada_kata_hasil_penjualan("untungnya kemarin berapa")
     assert ada_kata_hasil_penjualan("RAME nggak?")
     assert not ada_kata_hasil_penjualan("status gagal di kasir artinya apa")
+
+
+@pytest.mark.parametrize("teks, ada", [
+    ("cara ekspor riwayat transaksi", True),
+    ("Caranya lihat omzet gimana?", True),       # akhiran -nya
+    ("langkah tambah produk baru", True),
+    ("langkah-langkah impor csv", True),
+    ("langkahnya apa aja", True),
+    ("secara keseluruhan penjualan bulan ini", False),   # "secara" bukan "cara"
+    ("gimana impor csv?", False),
+    ("carai produk gula", False),                # kata utuh saja, tanpa typo
+])
+def test_ada_penanda_cara(teks, ada):
+    assert ada_penanda_cara(teks) is ada
+
+
+def test_dapet_kata_hasil_penjualan_dapat_tidak():
+    assert ada_kata_hasil_penjualan("hari ini dapet berapa?")
+    assert not ada_kata_hasil_penjualan("hari ini dapat berapa?")
+    assert not ada_kata_hasil_penjualan("struknya dapat dicetak ulang?")

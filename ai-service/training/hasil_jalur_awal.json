@@ -1,77 +1,77 @@
 {
  "halo": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.56",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "hai": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.34",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "halo bot": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.53",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "selamat pagi": {
-  "hasil": "ditolak",
-  "tebakan": "di_luar_konteks 0.83",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "pagi kak": {
-  "hasil": "ditolak",
-  "tebakan": "di_luar_konteks 0.78",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "assalamualaikum": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.43",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "permisi": {
-  "hasil": "bertanya balik",
-  "tebakan": "analisis_bisnis 0.43",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "tes": {
-  "hasil": "ditolak",
-  "tebakan": "di_luar_konteks 0.64",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "makasih": {
-  "hasil": "bertanya balik",
-  "tebakan": "tanya_panduan 0.48",
+  "hasil": "terima_kasih",
+  "tebakan": "-",
   "aturan": ""
  },
  "terima kasih ya": {
-  "hasil": "bertanya balik",
-  "tebakan": "tanya_panduan 0.34",
+  "hasil": "terima_kasih",
+  "tebakan": "-",
   "aturan": ""
  },
  "siang min": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.54",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "hai bot!": {
-  "hasil": "bertanya balik",
-  "tebakan": "di_luar_konteks 0.31",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "selamat malam pak": {
-  "hasil": "ditolak",
-  "tebakan": "di_luar_konteks 0.84",
+  "hasil": "sapaan",
+  "tebakan": "-",
   "aturan": ""
  },
  "makasih banyak kak": {
-  "hasil": "bertanya balik",
-  "tebakan": "tanya_panduan 0.37",
+  "hasil": "terima_kasih",
+  "tebakan": "-",
   "aturan": ""
  },
  "oke makasih": {
-  "hasil": "bertanya balik",
-  "tebakan": "tanya_panduan 0.44",
+  "hasil": "terima_kasih",
+  "tebakan": "-",
   "aturan": ""
  },
  "gimana penjualan kemarin?": {
@@ -85,9 +85,9 @@
   "aturan": ""
  },
  "kemarin rame nggak?": {
-  "hasil": "bertanya balik",
+  "hasil": "cek_penjualan",
   "tebakan": "cek_penjualan 0.48",
-  "aturan": ""
+  "aturan": "penjualan"
  },
  "hari ini dapet berapa?": {
   "hasil": "ditolak pengaman",
@@ -125,14 +125,14 @@
   "aturan": ""
  },
  "minggu ini lebih sepi dari minggu lalu ya?": {
-  "hasil": "bertanya balik",
+  "hasil": "analisis_bisnis",
   "tebakan": "analisis_bisnis 0.58",
-  "aturan": ""
+  "aturan": "penjualan"
  },
  "hari ini toko sepi ya?": {
-  "hasil": "bertanya balik",
+  "hasil": "cek_penjualan",
   "tebakan": "analisis_bisnis 0.38",
-  "aturan": ""
+  "aturan": "penjualan"
  },
  "pemasukan kemarin berapa ya": {
   "hasil": "cek_penjualan",
@@ -174,8 +174,13 @@
   "tebakan": "cek_penjualan 0.69",
   "aturan": ""
  },
+ "secara keseluruhan penjualan minggu ini gimana?": {
+  "hasil": "cek_penjualan",
+  "tebakan": "analisis_bisnis 0.53",
+  "aturan": "penjualan"
+ },
  "kok aku harus login ulang terus?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "di_luar_konteks 0.45",
   "aturan": ""
  },
@@ -250,7 +255,7 @@
   "aturan": ""
  },
  "pelanggan bisa lihat daftar harga dari hp?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.57",
   "aturan": ""
  },
@@ -270,17 +275,17 @@
   "aturan": ""
  },
  "kembalian dihitung otomatis nggak?": {
-  "hasil": "ditolak pengaman",
+  "hasil": "tanya_panduan",
   "tebakan": "tanya_panduan 0.67",
   "aturan": ""
  },
  "pembeli mau bayar pakai qris gimana?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.59",
   "aturan": ""
  },
  "cara masukin nomor rekening toko buat transfer": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "di_luar_konteks 0.54",
   "aturan": ""
  },
@@ -290,7 +295,7 @@
   "aturan": ""
  },
  "kode sku produk boleh diganti?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.44",
   "aturan": ""
  },
@@ -305,7 +310,7 @@
   "aturan": ""
  },
  "gimana cara nampilin qris ke pembeli?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "di_luar_konteks 0.51",
   "aturan": ""
  },
@@ -315,7 +320,7 @@
   "aturan": ""
  },
  "rekening bank buat transfer diatur di mana?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.60",
   "aturan": ""
  },
@@ -345,7 +350,7 @@
   "aturan": ""
  },
  "printer struk pakai yang ukuran berapa?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.46",
   "aturan": ""
  },
@@ -355,12 +360,12 @@
   "aturan": ""
  },
  "lupa password akun gimana?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.49",
   "aturan": ""
  },
  "kenapa aku ke-logout sendiri?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "di_luar_konteks 0.48",
   "aturan": ""
  },
@@ -387,6 +392,21 @@
  "cara lihat transaksi hari ini di riwayat": {
   "hasil": "bertanya balik",
   "tebakan": "cek_penjualan 0.49",
+  "aturan": ""
+ },
+ "cara naikin harga telor": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.62",
+  "aturan": ""
+ },
+ "cara cek stok barang di cabang 2": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.90",
+  "aturan": ""
+ },
+ "caranya lihat omzet kemarin di dasbor?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.46",
   "aturan": ""
  },
  "Siapa pemain bola terbaik di dunia?": {
@@ -435,7 +455,7 @@
   "aturan": ""
  },
  "Kenapa harga cabai di pasar naik?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "di_luar_konteks 0.55",
   "aturan": ""
  },
@@ -460,12 +480,12 @@
   "aturan": ""
  },
  "Penjualan tiket konser kemarin laku berapa?": {
-  "hasil": "bertanya balik",
+  "hasil": "cek_penjualan",
   "tebakan": "cek_penjualan 0.55",
-  "aturan": ""
+  "aturan": "penjualan"
  },
  "gimana cara kirim nota ke whatsapp pelanggan?": {
-  "hasil": "bertanya balik",
+  "hasil": "jaring RAG",
   "tebakan": "tanya_panduan 0.55",
   "aturan": ""
  },
@@ -557,6 +577,16 @@
  "ubah harga gula pasir jadi Rp18,500": {
   "hasil": "ubah_harga",
   "tebakan": "ubah_harga 1.00",
+  "aturan": ""
+ },
+ "cara naikin harga telor jadi 30rb": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.86",
+  "aturan": ""
+ },
+ "cara ubah harga gula jadi Rp18,500": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.99",
   "aturan": ""
  }
 }

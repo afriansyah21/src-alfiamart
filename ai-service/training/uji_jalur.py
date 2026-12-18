@@ -5,7 +5,8 @@ memanggil Gemini atau backend. Setiap kalimat punya kelompok dan jalur yang diha
 - sapaan       : sapaan dan ucapan terima kasih; diharapkan dibalas tanpa model (jalur sapaan atau terima_kasih).
 - penjualan    : pertanyaan penjualan dengan kalimat sehari-hari; diharapkan sampai ke cek_penjualan/analisis_bisnis.
 - panduan      : pertanyaan cara memakai aplikasi; diharapkan sampai ke RAG (tanya_panduan, atau jaring pengaman RAG
-                 saat model ragu). Termasuk 26 pertanyaan dapat-dijawab dari training/uji_rag.py.
+                 saat model ragu). Termasuk 26 pertanyaan dapat-dijawab dari training/uji_rag.py, pertanyaan cara
+                 dengan kata periode, dan pertanyaan cara yang ditebak intent lain (aturan cara).
 - luar_konteks : bukan urusan toko (training/uji_luar_konteks.py) dan di luar FAQ (training/uji_rag.py); diharapkan
                  TIDAK dijawab sebagai urusan toko.
 - produk       : tanya harga/stok dan ubah harga; diharapkan tetap tanya_produk atau ubah_harga.
@@ -17,9 +18,12 @@ Jalankan dari folder ai-service:
     python training/uji_jalur.py --awal              # simpan hasil awal ke training/hasil_jalur_awal.json
     python training/uji_jalur.py                     # hasil ke training/hasil_jalur.md, dibandingkan dengan hasil awal
     RAG_ENABLED=true python training/uji_jalur.py --jawab --hanya 41,45 --jeda 4
-        # jawaban sungguhan lewat build_chat_data untuk kalimat nomor ini yang lewat jaring pengaman RAG (paling banyak
-        # 8). Butuh LLM_API_KEY di .env; satu kalimat = 1 embedding + paling banyak 1 panggilan LLM. Backend tidak
-        # pernah dipanggil (data contoh).
+        # jawaban sungguhan lewat build_chat_data untuk kalimat nomor ini yang sampai ke RAG (jaring pengaman RAG atau
+        # tanya_panduan; paling banyak 8). Butuh LLM_API_KEY di .env; satu kalimat = 1 embedding + paling banyak
+        # 1 panggilan LLM. Backend tidak pernah dipanggil (data contoh).
+
+Hasil awal (`--awal`) dijalankan dengan kode SEBELUM sebuah perubahan jalur, lalu kode diubah dan skrip dijalankan
+lagi tanpa `--awal`: kolom Sebelum di laporan berasal dari hasil awal itu.
 """
 import argparse
 import ast
@@ -67,6 +71,7 @@ PENJUALAN = [
     ("kenapa minggu ini penjualan turun?", "analisis_bisnis"),
     ("barang apa yang paling laku minggu lalu", "cek_penjualan"),
     ("jualan bulan ini dibanding bulan lalu gimana", "analisis_bisnis"),
+    ("secara keseluruhan penjualan minggu ini gimana?", "cek_penjualan"),   # "secara" bukan penanda cara
 ]
 
 # Variasi baru (bukan dari uji_rag.py) dan pertanyaan cara yang memuat kata periode.
@@ -91,6 +96,12 @@ PANDUAN_PERIODE = [
     "cara ekspor riwayat transaksi bulan lalu ke csv",
     "cara lihat transaksi hari ini di riwayat",
 ]
+# Pertanyaan cara yang ditebak intent lain (aturan cara di tentukan_jalur).
+PANDUAN_CARA = [
+    "cara naikin harga telor",
+    "cara cek stok barang di cabang 2",
+    "caranya lihat omzet kemarin di dasbor?",
+]
 
 # (kalimat, intent yang diharapkan). Target: tidak berubah dari hasil awal.
 PRODUK = [
@@ -107,6 +118,8 @@ PRODUK = [
     ("kembalikan harga telur ayam ke semula", "ubah_harga"),
     ("harga mi instan goreng sekarang berapa", "tanya_produk"),
     ("ubah harga gula pasir jadi Rp18,500", "ubah_harga"),
+    ("cara naikin harga telor jadi 30rb", "ubah_harga"),          # pertanyaan cara dengan nominal harga
+    ("cara ubah harga gula jadi Rp18,500", "ubah_harga"),          # nominal yang bentuknya tidak dikenali
 ]
 
 
@@ -127,6 +140,7 @@ def kalimat_uji() -> list[dict]:
     daftar += [("panduan", t, "tanya_panduan", "uji_rag") for t, f, _ in rag if f]
     daftar += [("panduan", t, "tanya_panduan", "") for t in PANDUAN_BARU]
     daftar += [("panduan", t, "tanya_panduan", "cara+periode") for t in PANDUAN_PERIODE]
+    daftar += [("panduan", t, "tanya_panduan", "cara") for t in PANDUAN_CARA]
     daftar += [("luar_konteks", t, "tidak dijawab", "uji_luar_konteks") for t, _ in luar]
     daftar += [("luar_konteks", t, "tidak dijawab", "uji_rag di luar FAQ") for t, f, _ in rag if not f]
     daftar += [("produk", t, h, "") for t, h in PRODUK]
@@ -203,7 +217,9 @@ def ringkasan(baris: list[dict], kunci: str) -> dict[str, str]:
     return out
 
 
-# ---------- Jawaban sungguhan (jaring pengaman RAG) ----------
+# ---------- Jawaban sungguhan (kalimat yang sampai ke RAG) ----------
+
+KE_RAG = ("jaring RAG", "tanya_panduan")
 
 async def jawab_sungguhan(baris: list[dict], hanya: list[int], jeda: float) -> None:
     from app.chat_flow import build_chat_data  # noqa: PLC0415
@@ -212,13 +228,13 @@ async def jawab_sungguhan(baris: list[dict], hanya: list[int], jeda: float) -> N
     if get_rag() is None:
         raise SystemExit("RAG tidak aktif. Jalankan dengan RAG_ENABLED=true dan LLM_API_KEY di .env.")
     pilih = [b for b in baris if b["no"] in hanya]
-    bukan = [b["no"] for b in pilih if b["sesudah"]["hasil"] != "jaring RAG"]
+    bukan = [b["no"] for b in pilih if b["sesudah"]["hasil"] not in KE_RAG]
     if bukan:
-        raise SystemExit(f"Nomor ini tidak lewat jaring pengaman RAG: {bukan}")
+        raise SystemExit(f"Nomor ini tidak sampai ke RAG (jaring pengaman RAG atau tanya_panduan): {bukan}")
     for i, b in enumerate(pilih):
         data = await build_chat_data(b["teks"], "web", None)
-        b["jawaban"] = {"intent": data.intent, "confidence": data.confidence, "reply": data.reply,
-                        "sources": [s.id for s in data.sources], "fallback": data.fallback}
+        b["jawaban"] = {"jalur": b["sesudah"]["hasil"], "intent": data.intent, "confidence": data.confidence,
+                        "reply": data.reply, "sources": [s.id for s in data.sources], "fallback": data.fallback}
         print(f"{b['no']:>3}. {data.intent} fallback={data.fallback} sources={b['jawaban']['sources']}  {b['teks']}")
         if i < len(pilih) - 1:
             await asyncio.sleep(jeda)
@@ -266,13 +282,14 @@ def tulis(baris: list[dict], ada_awal: bool) -> None:
                    f"{b.get('sebelum', {}).get('hasil', '-')} | {hasil} | {tanda} |")
     jawab = [b for b in baris if "jawaban" in b]
     if jawab:
-        isi += ["", "## Jawaban sungguhan lewat jaring pengaman RAG\n",
+        isi += ["", "## Jawaban sungguhan\n",
                 f"Lewat `build_chat_data` dengan RAG aktif (RAG_MIN_SCORE {settings.rag_min_score:g}, "
                 f"RAG_TEMPLATE_MIN_SCORE {settings.rag_template_min_score:g}, model {settings.llm_model}).\n",
-                "| No | Kalimat | Intent | Fallback | Sumber | Balasan |", "|---:|---|---|---|---|---|"]
+                "| No | Kalimat | Jalur | Intent | Fallback | Sumber | Balasan |", "|---:|---|---|---|---|---|---|"]
         for b in jawab:
             j = b["jawaban"]
-            isi.append(f"| {b['no']} | {b['teks']} | {j['intent']} {j['confidence']:.2f} | {j['fallback']} | "
+            isi.append(f"| {b['no']} | {b['teks']} | {j['jalur']} | {j['intent']} {j['confidence']:.2f} | "
+                       f"{j['fallback']} | "
                        f"{', '.join(j['sources']) or '-'} | {j['reply'].replace('|', '/').replace(chr(10), ' ')} |")
     LAPORAN.write_text("\n".join(isi) + "\n", encoding="utf-8")
     print("\nKelompok      Sebelum                         Sesudah")
@@ -291,7 +308,8 @@ def nomor(teks: str) -> list[int]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--awal", action="store_true", help="simpan hasil sebagai hasil awal (pembanding)")
-    ap.add_argument("--jawab", action="store_true", help="jawaban sungguhan untuk kalimat --hanya (jaring RAG)")
+    ap.add_argument("--jawab", action="store_true",
+                    help="jawaban sungguhan untuk kalimat --hanya (jaring RAG atau tanya_panduan)")
     ap.add_argument("--hanya", type=nomor, default=None,
                     help=f"nomor kalimat untuk --jawab (paling banyak {MAKS_JAWAB})")
     ap.add_argument("--jeda", type=float, default=4.0, help="jeda antarkalimat untuk --jawab dalam detik (bawaan 4)")
