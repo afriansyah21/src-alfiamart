@@ -146,9 +146,21 @@ def _angka_dari_teks(angka: str) -> float:
     return float(angka.replace(",", "."))
 
 
+_SKALA = {"rb": 1000, "ribu": 1000, "k": 1000, "jt": 1_000_000, "juta": 1_000_000}
+
+
+def _harga_rp(angka: str, skala: str | None) -> float | None:
+    """Angka setelah "Rp", dengan aturan yang sama seperti tanpa "Rp": 18000, 18.000 (titik pemisah ribuan), atau
+    desimal yang diikuti rb/ribu/k/jt/juta (Rp18,5rb). Bentuk lain ("Rp18,500", "Rp18,5", "Rp18.000,00") tidak
+    dikenali, sama dengan "18,500", supaya alur ubah harga bertanya balik, bukan mengusulkan Rp18."""
+    if skala:
+        return _angka_dari_teks(angka) * _SKALA[skala] if re.fullmatch(r"\d+(?:[.,]\d+)?", angka) else None
+    return _angka_dari_teks(angka) if re.fullmatch(r"\d+|\d{1,3}(?:\.\d{3})+", angka) else None
+
+
 # Bentuk harga dengan angka. Angka biasa yang pendek ("5 produk terlaris") sengaja TIDAK dianggap harga.
 _POLA_HARGA_ANGKA = re.compile(
-    r"(?<!\w)rp\.?\s?(?P<rp>\d[\d.,]*\d|\d)"                                 # Rp18.000, rp 18000
+    r"(?<!\w)rp\.?\s?(?P<rp>\d[\d.,]*\d|\d)(?:\s?(?P<rpskala>rb|ribu|k|jt|juta)(?!\w))?"  # Rp18.000, rp 18000, Rp18,5rb
     r"|(?<!\w)(?P<rb>\d+(?:[.,]\d+)?)\s?(?:rb|ribu|k)(?!\w)"                # 18rb, 18,5rb, 18 ribu, 18k
     r"|(?<!\w)(?P<jt>\d+(?:[.,]\d+)?)\s?(?:jt|juta)(?!\w)"                  # 1,5jt, 2 juta
     r"|(?<![\w.,])(?P<titik>\d{1,3}(?:\.\d{3})+)(?![\w]|[.,]\d)"            # 18.000
@@ -157,12 +169,17 @@ _POLA_HARGA_ANGKA = re.compile(
 )
 
 
-def _semua_harga(teks: str) -> list[int]:
-    """Semua harga di teks, urut sesuai posisinya."""
-    temuan: list[tuple[int, int]] = []  # (posisi, nilai)
+def _semua_harga(teks: str) -> list[int | None]:
+    """Semua harga di teks, urut sesuai posisinya. None = ditulis dengan "Rp" tetapi bentuk angkanya tidak dikenali
+    ("Rp18,500"); posisinya tetap dicatat, supaya harga sebelumnya tidak dianggap harga baru."""
+    temuan: list[tuple[int, int | None]] = []  # (posisi, nilai)
     for m in _POLA_HARGA_ANGKA.finditer(teks):
         if m["rp"]:
-            nilai = _angka_dari_teks(m["rp"].rstrip(".,"))
+            nilai = _harga_rp(m["rp"], m["rpskala"])
+            if nilai is None:
+                # Teksnya tetap dibuang di bawah, jadi "500" di "Rp18,500" tidak terbaca sebagai harga lain.
+                temuan.append((m.start(), None))
+                continue
         elif m["rb"]:
             nilai = _angka_dari_teks(m["rb"]) * 1000
         elif m["jt"]:
@@ -192,12 +209,13 @@ def _semua_harga(teks: str) -> list[int]:
                 posisi = m.start() + len(" ".join(kata[:i])) + (1 if i else 0)
                 temuan.append((posisi, terbilang_ke_angka(rangkaian)))
             i = j
-    return [nilai for _, nilai in sorted(temuan) if nilai > 0]
+    return [nilai for _, nilai in sorted(temuan, key=lambda t: t[0]) if nilai is None or nilai > 0]
 
 
 def _ambil_harga(teks: str) -> int | None:
     """Harga BARU. Bila ada lebih dari satu ("dari 17rb jadi 18rb"), yang dipakai adalah yang terakhir,
-    karena owner biasanya menulis harga baru di akhir kalimat."""
+    karena owner biasanya menulis harga baru di akhir kalimat. Bila yang terakhir tidak dikenali
+    ("dari Rp17.000 jadi Rp18,500"), hasilnya None: bot bertanya balik, bukan mengusulkan harga lama."""
     semua = _semua_harga(teks)
     return semua[-1] if semua else None
 

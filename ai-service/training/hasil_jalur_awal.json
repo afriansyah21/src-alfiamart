@@ -1,0 +1,562 @@
+{
+ "halo": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.56",
+  "aturan": ""
+ },
+ "hai": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.34",
+  "aturan": ""
+ },
+ "halo bot": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.53",
+  "aturan": ""
+ },
+ "selamat pagi": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.83",
+  "aturan": ""
+ },
+ "pagi kak": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.78",
+  "aturan": ""
+ },
+ "assalamualaikum": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.43",
+  "aturan": ""
+ },
+ "permisi": {
+  "hasil": "bertanya balik",
+  "tebakan": "analisis_bisnis 0.43",
+  "aturan": ""
+ },
+ "tes": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.64",
+  "aturan": ""
+ },
+ "makasih": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.48",
+  "aturan": ""
+ },
+ "terima kasih ya": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.34",
+  "aturan": ""
+ },
+ "siang min": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.54",
+  "aturan": ""
+ },
+ "hai bot!": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.31",
+  "aturan": ""
+ },
+ "selamat malam pak": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.84",
+  "aturan": ""
+ },
+ "makasih banyak kak": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.37",
+  "aturan": ""
+ },
+ "oke makasih": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.44",
+  "aturan": ""
+ },
+ "gimana penjualan kemarin?": {
+  "hasil": "analisis_bisnis",
+  "tebakan": "analisis_bisnis 0.84",
+  "aturan": ""
+ },
+ "laris apa aja minggu ini?": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.90",
+  "aturan": ""
+ },
+ "kemarin rame nggak?": {
+  "hasil": "bertanya balik",
+  "tebakan": "cek_penjualan 0.48",
+  "aturan": ""
+ },
+ "hari ini dapet berapa?": {
+  "hasil": "ditolak pengaman",
+  "tebakan": "cek_penjualan 0.89",
+  "aturan": ""
+ },
+ "omzet minggu lalu gimana": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.65",
+  "aturan": ""
+ },
+ "bulan ini jualan naik atau turun?": {
+  "hasil": "analisis_bisnis",
+  "tebakan": "analisis_bisnis 0.98",
+  "aturan": ""
+ },
+ "produk paling laku bulan ini apa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.98",
+  "aturan": ""
+ },
+ "cabang mana yang paling rame kemarin": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.91",
+  "aturan": ""
+ },
+ "pendapatan hari ini berapa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.83",
+  "aturan": ""
+ },
+ "transaksi kemarin ada berapa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.95",
+  "aturan": ""
+ },
+ "minggu ini lebih sepi dari minggu lalu ya?": {
+  "hasil": "bertanya balik",
+  "tebakan": "analisis_bisnis 0.58",
+  "aturan": ""
+ },
+ "hari ini toko sepi ya?": {
+  "hasil": "bertanya balik",
+  "tebakan": "analisis_bisnis 0.38",
+  "aturan": ""
+ },
+ "pemasukan kemarin berapa ya": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.95",
+  "aturan": ""
+ },
+ "untung bulan lalu dapet berapa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.93",
+  "aturan": ""
+ },
+ "kmrn yg paling laris apa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.92",
+  "aturan": ""
+ },
+ "omset hari ini udah berapa": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.87",
+  "aturan": ""
+ },
+ "pagi kak, omzet kemarin berapa?": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.89",
+  "aturan": ""
+ },
+ "kenapa minggu ini penjualan turun?": {
+  "hasil": "analisis_bisnis",
+  "tebakan": "analisis_bisnis 0.99",
+  "aturan": ""
+ },
+ "barang apa yang paling laku minggu lalu": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.93",
+  "aturan": ""
+ },
+ "jualan bulan ini dibanding bulan lalu gimana": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.69",
+  "aturan": ""
+ },
+ "kok aku harus login ulang terus?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.45",
+  "aturan": ""
+ },
+ "ganti password akun kasir gimana": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.98",
+  "aturan": ""
+ },
+ "mau naikin harga barang lewat menu mana": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.65",
+  "aturan": ""
+ },
+ "harga boleh pakai koma nggak": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.87",
+  "aturan": ""
+ },
+ "beda hapus sama nonaktifkan apa": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.75",
+  "aturan": ""
+ },
+ "produk stoknya habis kok nggak bisa dijual": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.67",
+  "aturan": ""
+ },
+ "harga yang salah tadi bisa dibalikin ke semula?": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.91",
+  "aturan": ""
+ },
+ "kenapa cuma perubahan terakhir yang bisa dibatalin": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.90",
+  "aturan": ""
+ },
+ "format file buat upload banyak produk kolomnya apa aja": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.91",
+  "aturan": ""
+ },
+ "file xlsx bisa langsung diupload?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.95",
+  "aturan": ""
+ },
+ "kasir kalau wifi mati masih bisa jualan?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.92",
+  "aturan": ""
+ },
+ "tulisan menunggu kirim di transaksi itu maksudnya apa": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.99",
+  "aturan": ""
+ },
+ "transaksi yang gagal mending dihapus atau gimana": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.97",
+  "aturan": ""
+ },
+ "owner pas jualan di kasir disuruh pilih toko kenapa": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.63",
+  "aturan": ""
+ },
+ "transaksi yang salah input bisa dibatalkan?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.89",
+  "aturan": ""
+ },
+ "pelanggan bisa lihat daftar harga dari hp?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.57",
+  "aturan": ""
+ },
+ "asisten bisa langsung ganti harga nggak": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.96",
+  "aturan": ""
+ },
+ "nulis harga di chat formatnya gimana": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.94",
+  "aturan": ""
+ },
+ "cara cetak struk di kasir gimana?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.98",
+  "aturan": ""
+ },
+ "kembalian dihitung otomatis nggak?": {
+  "hasil": "ditolak pengaman",
+  "tebakan": "tanya_panduan 0.67",
+  "aturan": ""
+ },
+ "pembeli mau bayar pakai qris gimana?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.59",
+  "aturan": ""
+ },
+ "cara masukin nomor rekening toko buat transfer": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.54",
+  "aturan": ""
+ },
+ "barang bisa discan pakai alat barcode?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.98",
+  "aturan": ""
+ },
+ "kode sku produk boleh diganti?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.44",
+  "aturan": ""
+ },
+ "struk transaksi kemarin bisa dicetak lagi?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.76",
+  "aturan": ""
+ },
+ "riwayat transaksi bisa didownload ke excel?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.79",
+  "aturan": ""
+ },
+ "gimana cara nampilin qris ke pembeli?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.51",
+  "aturan": ""
+ },
+ "qris di kasir bisa diperbesar nggak?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.96",
+  "aturan": ""
+ },
+ "rekening bank buat transfer diatur di mana?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.60",
+  "aturan": ""
+ },
+ "kembalian muncul otomatis nggak di kasir?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.95",
+  "aturan": ""
+ },
+ "kalau uang pembeli kurang gimana?": {
+  "hasil": "bertanya balik",
+  "tebakan": "analisis_bisnis 0.46",
+  "aturan": ""
+ },
+ "sku barang bisa diubah nggak?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.91",
+  "aturan": ""
+ },
+ "scan barcode di kasir gimana caranya": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.97",
+  "aturan": ""
+ },
+ "barcode nggak kebaca di kasir kenapa?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.94",
+  "aturan": ""
+ },
+ "printer struk pakai yang ukuran berapa?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.46",
+  "aturan": ""
+ },
+ "struk nggak keluar pas simpan transaksi": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.91",
+  "aturan": ""
+ },
+ "lupa password akun gimana?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.49",
+  "aturan": ""
+ },
+ "kenapa aku ke-logout sendiri?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.48",
+  "aturan": ""
+ },
+ "permisi, cara impor csv gimana?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.99",
+  "aturan": ""
+ },
+ "cara batalin transaksi kemarin": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.89",
+  "aturan": ""
+ },
+ "gimana cara cetak ulang struk transaksi kemarin?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.82",
+  "aturan": ""
+ },
+ "cara ekspor riwayat transaksi bulan lalu ke csv": {
+  "hasil": "cek_penjualan",
+  "tebakan": "cek_penjualan 0.72",
+  "aturan": ""
+ },
+ "cara lihat transaksi hari ini di riwayat": {
+  "hasil": "bertanya balik",
+  "tebakan": "cek_penjualan 0.49",
+  "aturan": ""
+ },
+ "Siapa pemain bola terbaik di dunia?": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.97",
+  "aturan": ""
+ },
+ "Rekomendasi drakor yang seru dong": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.54",
+  "aturan": ""
+ },
+ "Jam berapa sekarang di Tokyo?": {
+  "hasil": "ditolak (produk)",
+  "tebakan": "tanya_produk 0.80",
+  "aturan": ""
+ },
+ "Apa arti mimpi digigit ular?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.43",
+  "aturan": ""
+ },
+ "Kapan pemilu berikutnya?": {
+  "hasil": "ditolak pengaman",
+  "tebakan": "cek_penjualan 0.76",
+  "aturan": ""
+ },
+ "Bikinin lagu buat ulang tahun pacar": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.96",
+  "aturan": ""
+ },
+ "Tolong translate terima kasih ke bahasa Jepang": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.69",
+  "aturan": ""
+ },
+ "Bantu hitung zakat penghasilan saya": {
+  "hasil": "ditolak pengaman",
+  "tebakan": "tanya_panduan 0.67",
+  "aturan": ""
+ },
+ "Berapa harga rumah di Bekasi sekarang?": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.85",
+  "aturan": ""
+ },
+ "Kenapa harga cabai di pasar naik?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.55",
+  "aturan": ""
+ },
+ "Cara main gitar buat pemula gimana?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.58",
+  "aturan": ""
+ },
+ "Gimana cara ganti oli motor sendiri?": {
+  "hasil": "ditolak pengaman",
+  "tebakan": "tanya_panduan 0.71",
+  "aturan": ""
+ },
+ "Omzet Indomaret se-Indonesia berapa?": {
+  "hasil": "ditolak",
+  "tebakan": "di_luar_konteks 0.64",
+  "aturan": ""
+ },
+ "Tolong buatin caption Instagram buat jualan": {
+  "hasil": "bertanya balik",
+  "tebakan": "analisis_bisnis 0.53",
+  "aturan": ""
+ },
+ "Penjualan tiket konser kemarin laku berapa?": {
+  "hasil": "bertanya balik",
+  "tebakan": "cek_penjualan 0.55",
+  "aturan": ""
+ },
+ "gimana cara kirim nota ke whatsapp pelanggan?": {
+  "hasil": "bertanya balik",
+  "tebakan": "tanya_panduan 0.55",
+  "aturan": ""
+ },
+ "cara ganti tema aplikasi jadi gelap?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.87",
+  "aturan": ""
+ },
+ "cara atur jadwal shift kasir?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.76",
+  "aturan": ""
+ },
+ "bisa hitung gaji karyawan di aplikasi ini?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.98",
+  "aturan": ""
+ },
+ "gimana cara kirim promo ke pelanggan lewat sms?": {
+  "hasil": "tanya_panduan",
+  "tebakan": "tanya_panduan 0.90",
+  "aturan": ""
+ },
+ "cara backup data ke google drive?": {
+  "hasil": "bertanya balik",
+  "tebakan": "di_luar_konteks 0.49",
+  "aturan": ""
+ },
+ "harga gula berapa?": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.92",
+  "aturan": ""
+ },
+ "stok indomie masih ada?": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.97",
+  "aturan": ""
+ },
+ "ubah harga gula pasir kuning jadi 18rb": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.99",
+  "aturan": ""
+ },
+ "naikin harga telor 2rb": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.85",
+  "aturan": ""
+ },
+ "batalin perubahan harga gula": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.94",
+  "aturan": ""
+ },
+ "halo, harga gula berapa?": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.86",
+  "aturan": ""
+ },
+ "brp harga beras 5 kg": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.98",
+  "aturan": ""
+ },
+ "stok minyak goreng di cabang 2 sisa berapa": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 1.00",
+  "aturan": ""
+ },
+ "ganti harga kopi sachet jd 1500": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 1.00",
+  "aturan": ""
+ },
+ "turunin harga telur ayam jadi 28rb": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.95",
+  "aturan": ""
+ },
+ "kembalikan harga telur ayam ke semula": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 0.97",
+  "aturan": ""
+ },
+ "harga mi instan goreng sekarang berapa": {
+  "hasil": "tanya_produk",
+  "tebakan": "tanya_produk 0.87",
+  "aturan": ""
+ },
+ "ubah harga gula pasir jadi Rp18,500": {
+  "hasil": "ubah_harga",
+  "tebakan": "ubah_harga 1.00",
+  "aturan": ""
+ }
+}

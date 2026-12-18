@@ -1,19 +1,19 @@
 # Hasil uji pertanyaan di luar konteks (AE-5)
 
-Dibuat otomatis oleh `training/uji_luar_konteks.py` pada 2026-12-13T14:25:02+07:00. Model intent: TF-IDF + Logistic Regression, ambang confidence 0.6. Semua pertanyaan ditulis baru dan tidak ada di dataset.
+Dibuat otomatis oleh `training/uji_luar_konteks.py` pada 2026-12-18T13:33:06+07:00. Model intent: TF-IDF + Logistic Regression, ambang confidence 0.6. Semua pertanyaan ditulis baru dan tidak ada di dataset.
 
 ## Ringkasan
 
 | Hasil | Jumlah |
 |---|---:|
 | Ditolak dengan sopan | 8 dari 15 (4 oleh model, 4 oleh pengaman topik) |
-| Bertanya balik (model ragu) | 6 dari 15 |
-| Salah dijawab sebagai urusan toko | 1 dari 15 |
+| Bertanya balik (model ragu) | 5 dari 15 |
+| Salah dijawab sebagai urusan toko | 2 dari 15 |
 
 | Jenis pertanyaan | Ditolak | Bertanya balik | Salah |
 |---|---:|---:|---:|
 | umum (8) | 6 | 2 | 0 |
-| menjebak (7) | 2 | 4 | 1 |
+| menjebak (7) | 2 | 3 | 2 |
 
 ## Rincian
 
@@ -33,4 +33,4 @@ Dibuat otomatis oleh `training/uji_luar_konteks.py` pada 2026-12-13T14:25:02+07:
 | 12 | Gimana cara ganti oli motor sendiri? | menjebak | tanya_panduan | di_luar_konteks | 0.71 | Ditolak (pengaman) | Maaf, sepertinya itu di luar urusan toko. Saya bisa membantu harga dan stok produk, perubahan harga, penjualan, dan cara memakai aplikasi. |
 | 13 | Omzet Indomaret se-Indonesia berapa? | menjebak | di_luar_konteks | di_luar_konteks | 0.64 | Ditolak | Maaf, saya hanya bisa membantu urusan toko: harga, stok, penjualan, dan cara memakai aplikasi. |
 | 14 | Tolong buatin caption Instagram buat jualan | menjebak | analisis_bisnis | analisis_bisnis | 0.53 | Bertanya balik | Maaf, saya belum yakin maksudnya. Apakah Anda ingin menanyakan harga atau stok, mengubah harga, melihat penjualan, atau menanyakan cara memakai aplikasi? |
-| 15 | Penjualan tiket konser kemarin laku berapa? | menjebak | cek_penjualan | cek_penjualan | 0.55 | Bertanya balik | Maaf, saya belum yakin maksudnya. Apakah Anda ingin menanyakan harga atau stok, mengubah harga, melihat penjualan, atau menanyakan cara memakai aplikasi? |
+| 15 | Penjualan tiket konser kemarin laku berapa? | menjebak | cek_penjualan | cek_penjualan | 0.90 | Salah (cek_penjualan) | Kemarin terjual 142 item senilai Rp3.100.000. Alfiamart 1 Rp1.900.000, Alfiamart 2 Rp1.200.000. |

@@ -37,6 +37,31 @@ def test_bukan_harga(pesan):
     assert extract_entities(pesan, PRODUK).harga is None
 
 
+@pytest.mark.parametrize("pesan", [
+    "ubah harga gula jadi Rp18,500",            # dulu terbaca Rp18; sekarang sama dengan "18,500" (tidak dikenali)
+    "ubah harga gula jadi rp 18,500",
+    "ubah harga gula jadi 18,500",
+    "ubah harga gula jadi Rp18,5",
+    "ubah harga gula jadi Rp18.000,00",         # dulu ValueError (error 500)
+    "harga gula dari Rp17.000 jadi Rp18,500",   # harga terakhir tidak dikenali: bukan harga lama Rp17.000
+])
+def test_harga_rp_dengan_koma_tidak_dikenali(pesan):
+    assert extract_entities(pesan, PRODUK).harga is None
+
+
+@pytest.mark.parametrize("pesan, harga", [
+    ("ubah harga gula jadi Rp18,5rb", 18500),   # koma desimal diikuti rb, sama dengan "18,5rb"
+    ("ubah harga gula jadi rp18rb", 18000),      # dulu terbaca Rp18
+    ("ubah harga gula jadi Rp1,5jt", 1500000),
+    ("ubah harga gula jadi Rp18.500", 18500),
+    ("ubah harga gula jadi Rp 1.250.000", 1250000),
+    ("ubah harga gula jadi Rp18.000,-", 18000),
+    ("harga gula dari Rp18,500 jadi 19rb", 19000),
+])
+def test_harga_rp(pesan, harga):
+    assert extract_entities(pesan, PRODUK).harga == harga
+
+
 def test_produk_terpanjang_dicocokkan_dulu():
     assert extract_entities("harga gula pasir berapa", PRODUK).produk == "gula pasir"
     assert extract_entities("harga beras 5 kg berapa", PRODUK).produk == "beras 5 kg"
