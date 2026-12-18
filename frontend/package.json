@@ -5,7 +5,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/utils/export.test.js src/utils/barcode.test.js src/components/responsiveNav.test.js src/components/responsiveLists.test.js src/components/responsiveReview.test.js src/components/chatSession.test.js"
+    "test": "node --test src/utils/export.test.js src/utils/productCsv.test.js src/utils/barcode.test.js src/components/responsiveNav.test.js src/components/responsiveLists.test.js src/components/responsiveReview.test.js src/components/chatSession.test.js"
   },
   "dependencies": {
     "axios": "^1.21.1",

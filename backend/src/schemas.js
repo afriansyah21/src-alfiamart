@@ -60,9 +60,14 @@ export const importSchema = Joi.object({
 export const importRowSchema = Joi.object({
   sku: Joi.string().trim().max(50).required(),
   name: Joi.string().trim().min(1).max(150).required(),
-  category: Joi.string().trim().max(60).default('Lainnya'),
-  unit: Joi.string().trim().max(20).default('pcs'),
+  category: Joi.string().trim().max(60),
+  unit: Joi.string().trim().max(20),
   price,
+  stock_alfiamart1: stock,
+  stock_alfiamart2: stock,
+  is_active: Joi.boolean(),
+  image_url: Joi.string().allow('', null).max(300_000),
+  description: Joi.string().trim().allow('', null).max(2000),
 }).required();
 
 const occurredAt = Joi.date().iso().custom((value, helpers) =>

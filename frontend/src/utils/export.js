@@ -44,6 +44,7 @@ const TRANSACTION_FIELDS = [
 const STOCK_FIELDS = [
   'SKU', 'Nama Produk', 'Kategori', 'Satuan', 'Harga (Rp)',
   'Stok Alfiamart 1', 'Stok Alfiamart 2', 'Total Stok', 'Status',
+  'Gambar', 'Deskripsi',
 ];
 
 function stockRows(products) {
@@ -57,6 +58,8 @@ function stockRows(products) {
     product.stock_alfiamart2 ?? 0,
     product.stock ?? ((product.stock_alfiamart1 ?? 0) + (product.stock_alfiamart2 ?? 0)),
     product.is_active ? 'Aktif' : 'Nonaktif',
+    product.image_url ?? '',
+    product.description ?? '',
   ]);
 }
 
@@ -144,7 +147,7 @@ export async function buildStockPdf(products, filters = {}) {
   const { doc, autoTable } = await makePdf('Ekspor Stok Produk', `Katalog owner${parts.length ? ` - ${parts.join(', ')}` : ' - Semua produk'}`);
   autoTable(doc, {
     head: [['SKU', 'Produk', 'Kategori', 'Satuan', 'Harga', 'Stok Alfiamart 1', 'Stok Alfiamart 2', 'Total Stok', 'Status']],
-    body: stockRows(products),
+    body: stockRows(products).map((row) => row.slice(0, 9)),
     startY: 24,
     margin: { top: 24, right: 10, bottom: 12, left: 10 },
     styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, overflow: 'linebreak' },

@@ -170,20 +170,57 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
       for (const r of valid) {
         if (seen.has(r.sku)) { result.failed += 1; result.errors.push({ row: r.row, sku: r.sku, message: 'SKU muncul lebih dari sekali dalam berkas' }); continue; }
         seen.add(r.sku);
-        const cur = (await c.query('SELECT id, price FROM products WHERE sku = $1 FOR UPDATE', [r.sku])).rows[0];
+        const cur = (await c.query(
+          `SELECT id, name, category, unit, price, stock_alfiamart1, stock_alfiamart2,
+                  image_url, description, is_active
+           FROM products WHERE sku = $1 FOR UPDATE`,
+          [r.sku]
+        )).rows[0];
+        const stock1 = r.stock_alfiamart1 ?? cur?.stock_alfiamart1 ?? 0;
+        const stock2 = r.stock_alfiamart2 ?? cur?.stock_alfiamart2 ?? 0;
+        const imageUrl = r.image_url !== undefined ? r.image_url || null : cur?.image_url ?? null;
+        const description = r.description !== undefined ? r.description || null : cur?.description ?? null;
+        const category = r.category ?? cur?.category ?? 'Lainnya';
+        const unit = r.unit ?? cur?.unit ?? 'pcs';
+        const isActive = r.is_active ?? cur?.is_active ?? true;
         if (!cur) {
-          const id = (await c.query('INSERT INTO products (sku,name,category,unit,price) VALUES ($1,$2,$3,$4,$5) RETURNING id',
-            [r.sku, r.name, r.category, r.unit, r.price])).rows[0].id;
+          const id = (await c.query(
+            `INSERT INTO products
+               (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2,
+                image_url, description, is_active)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+            [r.sku, r.name, category, unit, r.price, stock1 + stock2, stock1, stock2,
+              imageUrl, description, isActive]
+          )).rows[0].id;
           await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,NULL,$2,$3,'import')`, [id, r.price, req.user.id]);
           result.created += 1;
         } else {
-          await c.query('UPDATE products SET name=$2, category=$3, unit=$4, price=$5, is_active=TRUE, auto_disabled_by_stock=FALSE, updated_at=now() WHERE id=$1',
-            [cur.id, r.name, r.category, r.unit, r.price]);
+          const changed = cur.name !== r.name ||
+            cur.category !== category ||
+            cur.unit !== unit ||
+            cur.price !== r.price ||
+            cur.stock_alfiamart1 !== stock1 ||
+            cur.stock_alfiamart2 !== stock2 ||
+            cur.image_url !== imageUrl ||
+            cur.description !== description ||
+            cur.is_active !== isActive;
+          await c.query(
+            `UPDATE products
+             SET name=$2, category=$3, unit=$4, price=$5, stock=$6,
+                 stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9,
+                 description=$10, is_active=$11,
+                 auto_disabled_by_stock=CASE WHEN $12 THEN FALSE ELSE auto_disabled_by_stock END,
+                 updated_at=now()
+             WHERE id=$1`,
+            [cur.id, r.name, category, unit, r.price, stock1 + stock2, stock1, stock2,
+              imageUrl, description, isActive, r.is_active !== undefined]
+          );
           if (cur.price !== r.price) {
             await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'import')`,
               [cur.id, cur.price, r.price, req.user.id]);
-            result.updated += 1;
-          } else result.unchanged += 1;
+          }
+          if (changed) result.updated += 1;
+          else result.unchanged += 1;
         }
       }
     });

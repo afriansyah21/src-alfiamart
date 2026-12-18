@@ -80,8 +80,9 @@ DATABASE_URL=postgres://... JWT_SECRET=x SERVICE_API_KEY=svc npm test
   dan `total`, dan menyimpan salinan nama dan harga pada item transaksi.
 - **Riwayat harga.** Setiap perubahan tercatat di `price_history`. Hanya perubahan **terakhir** per produk yang bisa dibatalkan.
 - **Hapus produk = nonaktifkan** (`is_active = false`), agar riwayat transaksi tetap utuh.
-- **Impor massal** menerima JSON baris `{sku, name, category?, unit?, price}`; front-end yang mem-parse CSV/Excel
-  (mis. papaparse, SheetJS). Baris salah dilaporkan, baris valid tetap diproses.
+- **Impor massal** menerima SKU, nama, kategori, satuan, harga, stok per cabang, status, gambar, dan deskripsi dari CSV.
+  Kolom yang disediakan menimpa nilai produk yang ada; kolom yang tidak disediakan tetap dipertahankan. Baris salah dilaporkan,
+  baris valid tetap diproses, dan stok total dihitung dari stok kedua cabang.
 - **Untuk DS dan AE:** `GET /export/products` dan `GET /export/transactions` (header `X-Service-Key`).
   Minta kuncinya ke FS dan jangan masukkan ke repo.
 
