@@ -19,7 +19,7 @@ Jadi tugas saya di bagian ini ada dua:
 | `tanya_produk` | "brp harga gula?" | Data produk |
 | `ubah_harga` | "ganti harga gula jd 18rb" | Usulan harga, owner menyimpan lewat pratinjau |
 | `cek_penjualan` | "omzet hari ini brp?" | Data penjualan dari back-end |
-| `analisis_bisnis` | "kenapa omzet minggu ini turun?" | LLM + hasil analisis DS |
+| `analisis_bisnis` | "kenapa omzet minggu ini turun?" | Perbandingan dari data penjualan back-end (dihitung kode), kalimatnya ditulis LLM |
 | `tanya_panduan` | "gimana cara impor CSV?" | Jawaban dari FAQ (RAG), atau link dokumen FAQ |
 | `di_luar_konteks` | "bikinin pantun" | Ditolak dengan sopan |
 
@@ -44,7 +44,10 @@ saya dan Fadhillah menghapus `keluhan`, lalu menggantinya dengan `analisis_bisni
 | `app/rag.py` | RAG FAQ untuk `tanya_panduan` (lihat bagian *RAG untuk panduan aplikasi*) |
 | `knowledge/faq/*.md`, `knowledge/faq_index.npz` | Isi FAQ dan index vektornya |
 | `training/bangun_index_faq.py`, `training/uji_rag.py` | Membuat index FAQ, dan menguji RAG, hasil ke `training/hasil_rag.md` |
-| `app/chat_flow.py` (`tentukan_jalur`), `training/uji_jalur.py` | Keputusan jalur chat dalam satu fungsi, dan uji jalurnya pada 118 kalimat, hasil ke `training/hasil_jalur.md` |
+| `training/hasil_rag_jalur.md` | Salinan keluaran `uji_rag.py` tanpa `--jawab` sesudah `tentukan_jalur` (19 Des): pencarian FAQ dan jalur chat |
+| `app/chat_flow.py` (`tentukan_jalur`), `training/uji_jalur.py` | Keputusan jalur chat dalam satu fungsi, dan uji jalurnya pada 118 kalimat, hasil ke `training/hasil_jalur.md` (hasil awal pembanding di `training/hasil_jalur_awal.json`) |
+| `training/uji_keandalan_llm.py` | Mengukur persen panggilan Gemini yang berhasil dan waktunya, hasil ditambahkan ke `training/hasil_keandalan_llm.md` |
+| `training/hasil_uji_produksi.md` | Uji produksi 19 Des: angka chatbot dan kartu ringkasan dibandingkan dengan kunci jawaban dari data demo |
 | `tests/test_intent_model.py`, `tests/test_entities.py`, `tests/test_domain_guard.py`, `tests/test_rag.py`, `tests/test_jalur.py` | Tes otomatis untuk bagian di atas |
 
 ## Cara kerja singkat
@@ -108,9 +111,16 @@ saya lakukan dengan cross-validation per pola, hanya pada data train.
 - Dataset: `data-science/intent/intent_dataset.csv`, 1.560 kalimat **sintetis**, 260 per intent (seimbang). Versi
   12 Des 2026 menambah 59 pola `tanya_panduan` untuk semua topik FAQ dan 10 pola `di_luar_konteks` yang memakai kata
   aplikasi untuk aplikasi lain (lihat bagian *Pelatihan ulang dengan dataset 12 Des*).
+- Keseimbangan kelas (sudah saya periksa): seluruh data berisi 260 kalimat per intent. Data latih (1.242):
+  `analisis_bisnis` 213, `cek_penjualan` 206, `di_luar_konteks` 210, `tanya_panduan` 203, `tanya_produk` 206,
+  `ubah_harga` 204. Data uji (318), urutan sama: 47, 54, 50, 57, 54, 56. Jumlah di data latih tidak sama persis karena
+  data dibagi per kelompok pola, tetapi selisihnya kecil (203–213), jadi tidak ada penanganan khusus.
 - Challenge set: `data-science/intent/challenge_set.csv`, 60 kalimat di luar template.
 - Library: scikit-learn (TF-IDF, Logistic Regression, Linear SVM, GridSearchCV), joblib.
 - RAG: Gemini API (`gemini-embedding-2` dan `gemini-3.5-flash-lite`), FAISS (`faiss-cpu`), numpy.
+
+Daftar lengkap sumber data, model, library beserta versinya, dan layanan yang dipakai ada di tabel
+[Sumber data, model, dan library](../README.md#sumber-data-model-dan-library) di README layanan.
 
 ## Hasil
 
@@ -252,16 +262,23 @@ dan "masak" tidak lagi dianggap typo dari "masuk". Saya tidak menghapus kata "bo
 
 Hasil 15 pertanyaan di luar konteks dengan model baru:
 
-| Hasil | Model lama + pengaman | Model baru + pengaman baru |
-|---|---:|---:|
-| Ditolak dengan sopan | 9 dari 15 | 8 dari 15 (4 oleh model, 4 oleh pengaman) |
-| Bertanya balik karena model ragu | 4 dari 15 | 6 dari 15 |
-| Salah dijawab sebagai urusan toko | 2 dari 15 | 1 dari 15 |
+| Hasil | Model lama + pengaman | Model baru + pengaman baru | Sesudah `tentukan_jalur` (18 Des) |
+|---|---:|---:|---:|
+| Ditolak dengan sopan | 9 dari 15 | 8 dari 15 (4 oleh model, 4 oleh pengaman) | 8 dari 15 (4 oleh model, 4 oleh pengaman) |
+| Bertanya balik karena model ragu | 4 dari 15 | 6 dari 15 | 5 dari 15 |
+| Salah dijawab sebagai urusan toko | 2 dari 15 | 1 dari 15 | 2 dari 15 |
 
-Pertanyaan yang salah turun menjadi satu ("Berapa harga rumah di Bekasi?"). "Caption Instagram buat jualan" sekarang
-dijawab dengan pertanyaan klarifikasi. Jadi 14 dari 15 pertanyaan tidak dijawab sebagai urusan toko, walaupun yang
-benar-benar ditolak tetap 8 dari 15, di bawah target project plan (10). Langkah berikutnya: menguji ulang dengan pertanyaan baru yang ditulis anggota tim lain, dan menambah
-contoh `di_luar_konteks` di dataset bersama DS.
+Dengan model baru, pertanyaan yang salah turun menjadi satu ("Berapa harga rumah di Bekasi?"). "Caption Instagram
+buat jualan" sekarang dijawab dengan pertanyaan klarifikasi. Jadi 14 dari 15 pertanyaan tidak dijawab sebagai urusan
+toko, walaupun yang benar-benar ditolak tetap 8 dari 15, di bawah target project plan (10).
+
+**Sesudah `tentukan_jalur` (18 Des).** Hasil terbaru ada di `training/hasil_luar_konteks.md` (18 Des 16.27). "Penjualan
+tiket konser kemarin laku berapa?" sebelumnya dijawab dengan pertanyaan klarifikasi karena model ragu
+(`cek_penjualan` 0,55). Sekarang aturan penjualan sehari-hari melihat kata "penjualan" dan periode "kemarin", lalu bot
+menjawab dengan angka penjualan toko kemarin. Jadi hasil saat ini: 8 ditolak, 5 bertanya balik, dan 2 salah; 13 dari
+15 pertanyaan tidak dijawab sebagai urusan toko. Target project plan (minimal 10 ditolak) belum tercapai. Langkah
+berikutnya: menguji ulang dengan pertanyaan baru yang ditulis anggota tim lain, dan menambah contoh `di_luar_konteks`
+di dataset bersama DS.
 
 ## RAG untuk panduan aplikasi (AE-4)
 
@@ -271,12 +288,13 @@ RAG untuk intent `tanya_panduan`: chatbot mencari bagian FAQ yang maknanya palin
 dari bagian itu. Harga, stok, dan penjualan tetap diambil langsung dari database, karena datanya harus selalu terbaru.
 
 RAG bawaannya mati (`RAG_ENABLED=false`). Selama mati, `tanya_panduan` tetap membalas link dokumen FAQ seperti sebelumnya.
+Di produksi (Render), RAG menyala (`RAG_ENABLED=true`, 19 Des 2026).
 
 ### Komponen
 
 | Komponen | Pilihan |
 |---|---|
-| Basis pengetahuan | `knowledge/faq/*.md`, 58 tanya jawab yang disusun dari kode dan README tim FS, lalu diperiksa tim FS (awalnya 45; bertambah pada 17 Des, antara lain pembayaran, struk, scan barcode, dan SKU; pada 18 Des ditambah "Bagaimana kalau lupa kata sandi?" dari kode) |
+| Basis pengetahuan | `knowledge/faq/*.md`, 58 tanya jawab yang disusun dari kode dan README tim FS, lalu diperiksa tim FS (awalnya 45; bertambah pada 17 Des, antara lain pembayaran, struk, scan barcode, dan SKU; pada 18 Des ditambah "Bagaimana kalau lupa kata sandi?" dari kode, yang belum diperiksa tim FS menurut `knowledge/faq/README.md`) |
 | Model embedding | `gemini-embedding-2`, vektor dipendekkan menjadi 768 dimensi |
 | Vector database | FAISS (`IndexFlatIP`, kemiripan cosine) di memori. Bila FAISS tidak terpasang, perhitungan yang sama dengan numpy |
 | Model generation | `gemini-3.5-flash-lite` lewat `app/llm_client.py`, dengan aturan percobaan kedua yang sama dengan fitur lain (`LLM_MODEL_CADANGAN`, `LLM_HEDGE_SECONDS`) |
@@ -457,6 +475,8 @@ cara dengan kata periode ("cara ekspor riwayat transaksi bulan lalu ke csv", lew
 stoknya habis kok nggak bisa dijual", "harga yang salah tadi bisa dibalikin ke semula?", dan "kalau uang pembeli kurang
 gimana?" (tanpa kata aplikasi, jadi bertanya balik).
 
+Bukti angka 24 dari 26 ada di [`hasil_rag_jalur.md`](hasil_rag_jalur.md) (uji ulang 19 Des tanpa `--jawab`).
+
 ### Keterbatasan RAG
 
 - Pertanyaan uji saya tulis sendiri setelah menyusun FAQ, jadi hasilnya kemungkinan sedikit optimis. Pertanyaan dari
@@ -500,10 +520,15 @@ python training/train_intent.py --tuning      # sekitar 1-3 menit
 python training/evaluasi_entitas.py           # ketepatan pengambil entitas
 python training/evaluasi_pengaman.py          # kalimat toko yang ikut tertolak pengaman topik
 python training/uji_luar_konteks.py           # uji 15 pertanyaan di luar konteks
-python training/uji_rag.py                    # jalur chat pertanyaan panduan (model intent + pengaman topik)
 python training/uji_jalur.py                  # jalur chat: sapaan, penjualan, panduan, luar konteks, produk
+python training/uji_rag.py --jeda 4           # pencarian FAQ dan jalur chat pertanyaan panduan (32 embedding Gemini)
 python -m pytest
 ```
+
+Semua perintah di atas tidak memanggil Gemini, kecuali `uji_rag.py`: skrip itu butuh `LLM_API_KEY` dan
+`knowledge/faq_index.npz`, memakai 32 panggilan embedding, dan menimpa `training/hasil_rag.md` (lihat bagian
+*Cara membuat index dan menguji*). Daftar lengkap skrip beserta jumlah panggilan API ada di README layanan AI, bagian
+*Skrip di `training/`*.
 
 Hasilnya:
 - `model/intent_model.joblib`: model baru (sekitar 0,5 MB). Commit file ini, karena server memuatnya langsung dari repo.
@@ -522,12 +547,14 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 |---|---|---|
 | `INTENT_MODEL_PATH` | `model/intent_model.joblib` | Lokasi file model. Kosong atau file tidak ada = memakai aturan kata kunci (stub) |
 | `INTENT_THRESHOLD` | `0.6` | Di bawah nilai ini model dianggap ragu: bot bertanya balik, kecuali aturan cara, aturan penjualan sehari-hari, dan jaring pengaman RAG (`tentukan_jalur`, lihat *Cara kerja singkat*). `action` selalu `null` untuk pesan yang membuat model ragu |
-| `RAG_ENABLED` | `false` | `true` = `tanya_panduan` dijawab RAG FAQ. Butuh `LLM_API_KEY` dan `knowledge/faq_index.npz` |
+| `RAG_ENABLED` | `false` | `true` = `tanya_panduan` dijawab RAG FAQ. Butuh `LLM_API_KEY` dan `knowledge/faq_index.npz`. Di produksi `true` |
 | `EMBEDDING_MODEL` | `gemini-embedding-2` | Model embedding. Harus sama dengan model saat index dibuat |
 | `EMBEDDING_DIM` | `768` | Panjang vektor embedding. Harus sama dengan index |
 | `RAG_MIN_SCORE` | `0.7` | Skor kemiripan minimum; di bawahnya bot membalas tautan FAQ |
 | `RAG_TEMPLATE_MIN_SCORE` | `0.75` | Skor minimum untuk mengirim isi potongan teratas apa adanya saat Gemini gagal atau jawabannya ditolak penjaga; di bawahnya bot membalas tautan FAQ. Nilai yang dipakai tidak pernah di bawah `RAG_MIN_SCORE` |
-| `FAQ_URL` | kosong | Tautan halaman FAQ yang dikirim bot saat RAG mati, skor rendah, atau gagal (rencananya folder `knowledge/faq` di GitHub). Kosong = bot meminta owner menanyakan tautannya ke tim pengembang |
+| `FAQ_URL` | kosong | Tautan halaman FAQ yang dikirim bot saat RAG mati, skor rendah, atau gagal. Kosong = bot meminta owner menanyakan tautannya ke tim pengembang. Di produksi sudah diisi |
+
+Nilai semua variabel di produksi (Render) ada di README layanan AI, bagian *Variabel lingkungan*.
 
 - `GET /health` menampilkan `model_intent: "loaded"` bila model dimuat, atau `"stub"` bila belum.
 - Saat layanan menyala, log menampilkan `Model intent dimuat: ...`. Bila label model berbeda dengan `app/schemas.py`,
@@ -549,9 +576,9 @@ dimuat. Kalau versinya diganti, latih ulang model dengan versi baru itu.
 | Pekerjaan | Penanggung jawab |
 |---|---|
 | Mengganti dua kalimat dataset yang mirip pertanyaan uji RAG, lalu melatih ulang | Fadhillah, Rafiq |
-| Tautan FAQ dan Sumber yang bisa diklik di chat (`FAQ_URL` di server, tampilan di `OwnerChat.jsx`, field `url` opsional di `Source` bila disepakati) | Iqbal, Septian, Ammar |
-| Menyalakan `RAG_ENABLED` di server dan mengukur waktu jawab di Render | Rafiq, Septian |
-| Uji alur chat dari website dengan backend dan data asli | Rafiq, Ammar |
+| Sumber yang bisa diklik di chat (tampilan di `OwnerChat.jsx`, field `url` opsional di `Source` bila disepakati). `FAQ_URL` sudah diisi di server | Iqbal, Septian, Ammar |
+| Mengukur waktu jawab RAG di Render (`RAG_ENABLED` sudah menyala di produksi) | Rafiq, Septian |
+| Uji alur chat dari website dengan backend dan data asli: penjualan sudah diuji dan dicatat di [`hasil_uji_produksi.md`](hasil_uji_produksi.md) (19 Des); panduan, sapaan, dan penjualan sehari-hari sudah dicoba di website 18–19 Des (tangkapan layar tim), tetapi belum dicatat di file; harga dan stok belum diuji di website dan baru dicakup tes otomatis | Rafiq, Ammar |
 | Menulis kalimat challenge set tanpa melihat dataset (format di `data-science/intent/README.md`) | Anggota FS |
 | Menguji ulang model pada challenge set tulisan tim, lalu memperbarui angka di README ini | Rafiq |
 | Uji ulang pertanyaan di luar konteks dan pertanyaan panduan dengan pertanyaan baru tulisan anggota tim lain | Rafiq, anggota FS |
