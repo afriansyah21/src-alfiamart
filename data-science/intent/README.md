@@ -1,9 +1,11 @@
 # Dataset Intent Chatbot Owner – SRC Alfiamart
 
-> **DATA SINTETIS (diperbarui 4 Des 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
-> (Fadhillah) untuk melatih model klasifikasi intent tim AE, dan masih menunggu persetujuan Rafiq.
+> **DATA SINTETIS (diperbarui 12 Des 2026).** Ini bukan percakapan asli. Dataset disusun oleh tim Data Science
+> (Fadhillah) dan dipakai tim AE untuk melatih model intent di ai-service
+> ([`ai-service/training/README.md`](../../ai-service/training/README.md)).
 >
-> Intent `tanya_panduan` hanya berfungsi sebagai penunjuk arah ke dokumen FAQ (tanpa RAG).
+> Dataset ini hanya menentukan **intent**. Cara tiap intent dijawab diatur di ai-service; ringkasannya ada di tabel
+> [Intent dan rutenya](#intent-dan-rutenya) (keadaan per 19 Des 2026).
 
 | File | Isi |
 |---|---|
@@ -28,23 +30,24 @@ Pengguna chatbot: **owner saja**. Ada 6 intent dengan 260 kalimat per intent, ja
 
 ## Intent dan rutenya
 
-| Intent | Arti | Contoh | Diarahkan ke |
+| Intent | Arti | Contoh | Cara dijawab di ai-service |
 |---|---|---|---|
-| `tanya_produk` | Harga, stok, atau info produk **saat ini** | "brp harga gula?", "stok beras di cabang 2 sisa brp?" | Data produk (API/RAG) |
-| `ubah_harga` | **Perintah** mengubah atau membatalkan harga produk tertentu | "ganti harga gula jd 18rb", "batalin perubahan harga telur" | API back-end |
-| `cek_penjualan` | Minta **angka/fakta** penjualan dan riwayat (transaksi, perubahan harga) | "omzet hari ini brp?", "kapan terakhir harga gula diubah?" | API back-end |
-| `analisis_bisnis` | Minta **penjelasan, saran, atau prediksi** | "kenapa omzet minggu ini turun?", "prediksi penjualan minggu depan" | LLM + hasil analisis DS |
-| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | Balasan tetap berisi link dokumen FAQ (tanpa RAG/LLM) |
+| `tanya_produk` | Harga, stok, atau info produk **saat ini** | "brp harga gula?", "stok beras di cabang 2 sisa brp?" | Harga dan stok per cabang dari database aplikasi |
+| `ubah_harga` | **Perintah** mengubah atau membatalkan harga produk tertentu | "ganti harga gula jd 18rb", "batalin perubahan harga telur" | Usulan perubahan atau pembatalan harga. Owner yang menyimpannya lewat pratinjau; AI tidak pernah mengubah harga |
+| `cek_penjualan` | Minta **angka/fakta** penjualan dan riwayat (transaksi, perubahan harga) | "omzet hari ini brp?", "kapan terakhir harga gula diubah?" | Angka dari data transaksi: jumlah transaksi, item terjual, omzet, perbandingan, per cabang, produk terlaris |
+| `analisis_bisnis` | Minta **penjelasan, saran, atau prediksi** | "kenapa omzet minggu ini turun?", "prediksi penjualan minggu depan" | Perbandingan dengan periode sebelumnya, per cabang, produk yang paling naik dan turun, dan satu saran. Angkanya dihitung kode dari data penjualan; LLM hanya menulis kalimatnya |
+| `tanya_panduan` | Cara memakai aplikasi atau fiturnya | "gimana cara impor CSV?", "status gagal artinya apa?" | Jawaban dari dokumen FAQ aplikasi lewat RAG; bila RAG mati atau tidak yakin, tautan FAQ |
 | `di_luar_konteks` | Di luar urusan toko | "harga emas hari ini?", "bikinin pantun" | Ditolak dengan sopan |
 
 Perubahan dari project plan: intent `keluhan` dihapus. Karena bot hanya dipakai owner, alur "keluhan → diteruskan ke
 owner" tidak relevan lagi. Sebagai gantinya ada `analisis_bisnis` dan `tanya_panduan`. Checklist hanya mewajibkan
 minimal 4 intent.
 
-`tanya_panduan` hanya berfungsi sebagai **penunjuk arah** (keputusan tim). Bot tidak menjawab isi panduan dan tidak
-memakai RAG atau LLM. Bot cukup membalas dengan link ke dokumen FAQ, yang terpisah dari chatbot. Intent ini tetap
-dipertahankan supaya pertanyaan seperti "cara ubah harga gimana?" tidak salah masuk ke `ubah_harga`, atau ditolak
-sebagai `di_luar_konteks`.
+`tanya_panduan` awalnya hanya **penunjuk arah**: bot membalas dengan tautan ke dokumen FAQ. Sejak pembaruan ai-service
+18 Des 2026, pertanyaan panduan dijawab lewat **RAG** dari dokumen FAQ (`ai-service/knowledge/faq`). Bila RAG dimatikan,
+gagal, atau tidak cukup yakin, bot tetap membalas tautan FAQ. Rinciannya ada di
+[`ai-service/training/README.md`](../../ai-service/training/README.md), bagian RAG. Intent ini juga menjaga supaya
+pertanyaan seperti "cara ubah harga gimana?" tidak salah masuk ke `ubah_harga`, atau ditolak sebagai `di_luar_konteks`.
 
 ## Aturan pelabelan untuk kalimat yang mirip
 
@@ -109,8 +112,8 @@ Contoh "pasangan sulit" seperti di atas sengaja dimasukkan supaya model tidak ha
 
 ### Pembaruan topik FAQ (12 Des 2026)
 
-Permintaan tim AE: pertanyaan tentang cara memakai aplikasi harus masuk `tanya_panduan`, supaya bot membalas dengan
-link dokumen FAQ dan tidak nyasar ke intent lain. Yang ditambahkan di `TAMBAHAN_FAQ`:
+Permintaan tim AE: pertanyaan tentang cara memakai aplikasi harus masuk `tanya_panduan`, supaya bot menjawab dari
+dokumen FAQ (saat itu berupa tautan FAQ) dan tidak nyasar ke intent lain. Yang ditambahkan di `TAMBAHAN_FAQ`:
 
 - 59 pola `tanya_panduan` yang mencakup semua topik di `ai-service/knowledge/faq` (akun, produk dan harga, riwayat harga,
   impor CSV, kasir, mode offline, riwayat transaksi, katalog, Asisten AI, cara bertanya), plus permintaan langsung
@@ -201,18 +204,23 @@ tertinggi dengan kalimat dataset adalah 0,79.
   Model yang direkomendasikan, TF-IDF + e5-base (teks ter-masking dan teks asli) + LR, mendapat CV 0,92, akurasi split 90,3%,
   dan 93,3% di challenge set. Sebagian pola dan aturan masking ditambahkan berdasarkan analisis kesalahan pada data yang sama,
   jadi skor pada pesan owner sungguhan kemungkinan lebih rendah. Rincian ada di `evaluasi_dataset_intent.ipynb`.
+- **Model yang dipakai di ai-service** adalah TF-IDF + Logistic Regression, dilatih tim AE dengan dataset versi 12 Des
+  (akurasi test 86,2%, challenge set 91,7%; lihat `ai-service/training/hasil_training.md`). Model embedding di atas tidak
+  dipakai karena server Render hanya punya RAM 512 MB.
 - **Nama produk masih contoh**, bukan daftar produk asli toko. Ganti dengan `--produk` setelah data dari PIC tersedia.
 - **"Untung" dijawab sebagai omzet.** Database hanya menyimpan harga jual, tanpa harga modal.
-- Belum mencakup **sapaan atau terima kasih** ("halo", "makasih"). Sebaiknya ditangani aturan sederhana sebelum
-  model, atau ditambahkan sebagai intent baru.
+- Dataset tidak memuat **sapaan atau terima kasih** ("halo", "makasih"). Di ai-service, pesan pendek seperti ini
+  ditangani aturan sebelum model (`app/chat_flow.py`).
 - Belum mencakup **satu pesan dengan dua permintaan** ("cek omzet hari ini terus ubah harga gula") dan
   **perubahan harga relatif** ("naikin 1000"). `harga` selalu berarti harga baru.
 - Entitas disimpan per kolom, **tanpa posisi kata (span)**. Kalau tim AE ingin melatih model NER, kolom
   start/end perlu ditambahkan.
 - `periode` hanya diisi untuk ungkapan di daftar di atas. Kata "tadi" dan "sekarang" tidak dilabeli.
 
-## Perlu dikonfirmasi dengan tim AE
+## Keputusan bersama tim AE
 
-1. Daftar 6 intent ini, termasuk penggantian `keluhan`.
-2. Apakah format entitas per kolom sudah cukup, atau perlu span untuk NER.
-3. Cara menangani sapaan dan ucapan terima kasih.
+1. **Daftar 6 intent**, termasuk penggantian `keluhan` dengan `analisis_bisnis` dan `tanya_panduan`: disepakati dan
+   dipakai di ai-service (lihat `ai-service/training/README.md`).
+2. **Format entitas per kolom** sudah cukup. ai-service mengambil produk, harga, periode, dan cabang dengan kamus dan
+   regex (`app/entities.py`), tanpa model NER, jadi span tidak diperlukan.
+3. **Sapaan dan ucapan terima kasih** ditangani aturan di ai-service sebelum model, bukan intent baru.
