@@ -553,15 +553,15 @@ export default function TransactionHistory() {
                   </tfoot>
                 </table>
               </div>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-[#E2E8F0] pt-4">
-                <button type="button" className="btn btn-secondary" onClick={() => handlePrintReceipt(selected)}>
+              <div className="flex flex-col gap-2 border-t border-[#E2E8F0] pt-4">
+                <button type="button" className="btn btn-secondary w-full" onClick={() => handlePrintReceipt(selected)}>
                   <Printer size={15} />
                   <span>Cetak Struk</span>
                 </button>
                 {isOwner && !selected.cancelled_at && (
                   <>
-                    <button type="button" className="btn btn-danger" disabled={busy} onClick={cancelTransaction}>Batalkan transaksi</button>
-                    <button type="button" className="btn btn-primary" disabled={busy || productsLoading} onClick={startEditing}>
+                    <button type="button" className="btn btn-danger w-full" disabled={busy} onClick={cancelTransaction}>Batalkan transaksi</button>
+                    <button type="button" className="btn btn-primary w-full" disabled={busy || productsLoading} onClick={startEditing}>
                       <Pencil size={15} /> {productsLoading ? 'Memuat produk…' : 'Ubah transaksi'}
                     </button>
                   </>
