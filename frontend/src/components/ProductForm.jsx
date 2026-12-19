@@ -331,24 +331,22 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             </div>
             <p className="hint text-[11px]">Total stok otomatis dijumlahkan dari kedua cabang.</p>
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1">
-            {editing ? (
+          <div className="flex flex-col gap-2 pt-1">
+            <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Batal</button>
+            {editing && (
               <button
                 type="button"
-                className="btn btn-secondary text-[#DC2626] hover:bg-[#FEF2F2]"
+                className="btn btn-secondary w-full text-[#DC2626] hover:bg-[#FEF2F2]"
                 onClick={removeProduct}
                 disabled={busy}
               >
                 <Trash2 size={15} />
                 <span>Hapus Produk</span>
               </button>
-            ) : <span />}
-            <div className="flex gap-2">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {editing ? 'Tinjau perubahan' : busy ? 'Menyimpan…' : 'Tambah produk'}
-              </button>
-            </div>
+            )}
+            <button type="submit" className="btn btn-primary w-full" disabled={busy}>
+              {editing ? 'Tinjau perubahan' : busy ? 'Menyimpan…' : 'Tambah produk'}
+            </button>
           </div>
         </form>
       )}
