@@ -111,12 +111,16 @@ def test_klasifikasi_error():
 KUNCI_SALAH = "API key not valid. Please pass a valid API key."
 
 
-def _baris_gagal(caplog, error) -> str:
+def _semua_baris_gagal(caplog, error) -> list[str]:
     async def gagal():
         raise error
     llm, _ = _llm(gagal)
     asyncio.run(llm.write("aturan", "isi", trace="ringkasan-sales-kemarin"))
-    [baris] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("llm gagal")]
+    return [r.getMessage() for r in caplog.records if r.getMessage().startswith("llm gagal")]
+
+
+def _baris_gagal(caplog, error) -> str:
+    [baris] = _semua_baris_gagal(caplog, error)   # untuk error yang tidak diulang: tepat satu baris
     return baris
 
 
@@ -131,10 +135,15 @@ def test_kode_konfigurasi_lain_juga_mencatat_pesan(caplog, code, status):
     assert _baris_gagal(caplog, _err(code, status, f"pesan {code}")).endswith(f" pesan=pesan {code}")
 
 
-@pytest.mark.parametrize("code, status", [(429, "RESOURCE_EXHAUSTED"), (500, "INTERNAL"), (503, "UNAVAILABLE")])
-def test_kuota_dan_server_tidak_mencatat_pesan_google(caplog, code, status):
-    baris = _baris_gagal(caplog, _err(code, status, "PESAN-GOOGLE-RAHASIA"))
-    assert "pesan=" not in baris
+@pytest.mark.parametrize("code, status, jumlah_baris", [
+    (429, "RESOURCE_EXHAUSTED", 1),   # kuota tidak diulang
+    (500, "INTERNAL", 2),             # error server diulang sekali: satu baris per percobaan
+    (503, "UNAVAILABLE", 2),
+])
+def test_kuota_dan_server_tidak_mencatat_pesan_google(caplog, code, status, jumlah_baris):
+    semua = _semua_baris_gagal(caplog, _err(code, status, "PESAN-GOOGLE-RAHASIA"))
+    assert len(semua) == jumlah_baris
+    assert all("pesan=" not in baris for baris in semua)
     assert "PESAN-GOOGLE-RAHASIA" not in caplog.text
 
 
@@ -240,8 +249,11 @@ def test_di_dalam_permintaan_trace_hanya_dari_format_log(caplog, hasil):
         await llm.write("aturan", "isi", trace="ringkasan-sales-kemarin")
 
     asyncio.run(dalam_permintaan())
-    [baris] = _baris_terformat(caplog)
-    assert baris.count("trace=") == 1 and "trace=ringkasan-sales-kemarin llm " in baris
+    semua = _baris_terformat(caplog)
+    # 503 diulang sekali: satu baris per percobaan, ditambah satu baris alasan percobaan kedua dimulai.
+    assert len(semua) == (3 if hasil == "gagal" else 1)
+    for baris in semua:
+        assert baris.count("trace=") == 1 and "trace=ringkasan-sales-kemarin llm " in baris
 
 
 def test_di_luar_permintaan_trace_ditulis_di_isi_pesan(caplog):

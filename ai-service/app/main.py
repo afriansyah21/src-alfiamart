@@ -14,7 +14,7 @@ from .config import settings
 from .data_client import BackendData, SampleData, UnavailableData, get_data_source
 from .errors import pasang_saring_log_uvicorn, register_error_handlers
 from .intent_model import get_classifier
-from .llm_client import LLMClient, get_llm, pemanasan
+from .llm_client import LLMClient, get_llm, keterangan_percobaan_kedua, pemanasan
 from .rag import catat_status_rag
 from .request_context import pasang_jejak_log
 from .routers import chat, summaries
@@ -88,6 +88,9 @@ async def lifespan(_app: FastAPI):
         kunci = settings.llm_api_key
         logger.info("LLM aktif, model=%s, batas=%.0f detik, kunci %d karakter, awalan %s",
                     settings.llm_model, settings.llm_timeout_s, len(kunci), kunci[:3])
+        # Percobaan kedua: model cadangan, hedging aktif atau mati beserta sebabnya, dan kategori yang diulang.
+        logger.info("LLM percobaan kedua: %s", keterangan_percobaan_kedua(
+            settings.llm_model, settings.llm_model_cadangan, settings.llm_hedge_s))
         # Di latar belakang: startup dan /health tidak menunggu pemanasan selesai.
         tugas_pemanasan = asyncio.create_task(pemanasan(llm), name="llm-pemanasan")
     else:

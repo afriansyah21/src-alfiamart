@@ -33,6 +33,9 @@ class Settings:
     embedding_model: str
     embedding_dim: int
     rag_min_score: float
+    llm_model_cadangan: str = ""
+    llm_hedge_s: float = 3.5
+    rag_template_min_score: float = 0.75
 
 
 def load_settings() -> Settings:
@@ -52,6 +55,14 @@ def load_settings() -> Settings:
     rag_min_score = float(os.getenv("RAG_MIN_SCORE", "0.7"))
     if not 0 <= rag_min_score <= 1:
         raise RuntimeError('"RAG_MIN_SCORE" harus di antara 0 dan 1')
+    rag_template_min_score = float(os.getenv("RAG_TEMPLATE_MIN_SCORE", "0.75"))
+    if not 0 <= rag_template_min_score <= 1:
+        raise RuntimeError('"RAG_TEMPLATE_MIN_SCORE" harus di antara 0 dan 1')
+    llm_timeout_s = float(os.getenv("LLM_TIMEOUT_SECONDS", "8"))
+    llm_hedge_s = float(os.getenv("LLM_HEDGE_SECONDS", "3.5"))
+    if not (llm_hedge_s == 0 or 0 < llm_hedge_s < llm_timeout_s):
+        raise RuntimeError('"LLM_HEDGE_SECONDS" harus 0 (hedging mati), atau lebih dari 0 dan lebih kecil dari '
+                           '"LLM_TIMEOUT_SECONDS"')
     return Settings(
         internal_api_key=key,
         # Bawaan MATI (fail-closed): skenario uji hanya menyala bila sengaja diisi true.
@@ -61,7 +72,15 @@ def load_settings() -> Settings:
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
         llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_thinking=os.getenv("LLM_THINKING", "minimal").strip(),
-        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_SECONDS", "8")),
+        llm_timeout_s=llm_timeout_s,
+        # Model untuk percobaan kedua, lihat app/llm_client.py. Boleh kosong: percobaan kedua (hanya untuk error server
+        # Gemini 5xx) memakai LLM_MODEL lagi. Bila diisi dan berbeda dari LLM_MODEL, percobaan kedua juga dipakai untuk
+        # kuota habis (429, kuota dihitung per model) dan hedging.
+        llm_model_cadangan=os.getenv("LLM_MODEL_CADANGAN", "").strip(),
+        # Hedging: bila percobaan pertama belum selesai setelah sekian detik, percobaan kedua dikirim bersamaan dan
+        # jawaban berhasil yang lebih dulu dipakai. Batas total tetap LLM_TIMEOUT_SECONDS. 0 = mati. Hanya berjalan
+        # bila LLM_MODEL_CADANGAN diisi dan berbeda dari LLM_MODEL.
+        llm_hedge_s=llm_hedge_s,
         # Lokasi file model hasil training/train_intent.py, relatif terhadap folder ai-service.
         # Kosong atau file belum ada = memakai aturan kata kunci sementara (stub).
         intent_model_path=os.getenv("INTENT_MODEL_PATH", "model/intent_model.joblib").strip(),
@@ -91,6 +110,11 @@ def load_settings() -> Settings:
         # Skor kemiripan minimum (0 sampai 1). Di bawahnya, bot membalas tautan FAQ, bukan jawaban RAG.
         # 0,7 dipilih dari training/hasil_rag.md: semua pertanyaan FAQ uji tetap dijawab.
         rag_min_score=rag_min_score,
+        # Bila LLM gagal atau jawabannya ditolak penjaga, isi potongan teratas dikirim apa adanya HANYA bila skornya
+        # minimal nilai ini; di bawahnya bot membalas tautan FAQ (fallback true). Potongan yang skornya pas di atas
+        # RAG_MIN_SCORE sering hanya mirip topiknya, jadi tanpa LLM yang menyaring, isinya bisa tidak menjawab pertanyaan.
+        # Nilai yang dipakai tidak pernah di bawah RAG_MIN_SCORE.
+        rag_template_min_score=max(rag_template_min_score, rag_min_score),
     )
 
 

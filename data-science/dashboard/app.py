@@ -96,6 +96,11 @@ def hitung_ramalan(deret: pd.Series) -> dict:
     return A.ramalan(deret)
 
 
+@st.cache_data(show_spinner="Menguji pengaruh fitur...")
+def hitung_uji_fitur(deret: pd.Series) -> pd.DataFrame:
+    return A.uji_fitur_regresi(deret)
+
+
 @st.cache_data
 def contoh_file(nama: str) -> bytes:
     if nama == "transaksi":   # 2 hari pertama data simulasi, cukup untuk melihat formatnya
@@ -542,6 +547,32 @@ with tab[4]:
         if data_penuh.simulasi:
             st.caption("Catatan: pada data simulasi, model regresi unggul karena data memang dibuat dari pola hari, "
                        "gajian, dan tren yang sama. Pada data asli, urutan model bisa berbeda.")
+
+        # Feature engineering: pengaruh tiap kelompok fitur pada model regresi (ablation), uji mundur yang sama
+        st.markdown(f"**Pengaruh fitur pada model regresi (uji mundur {r['lipatan']} x 7 hari)**")
+        st.caption("Fitur regresi dibuat dari tanggal: **hari** (Senin–Minggu), **gajian** (tanggal muda 25–2 dan "
+                   "tanggal tua 15–20), dan **tren** (lama sejak awal data). Model dilatih ulang dengan kombinasi "
+                   "fitur yang berbeda lalu diuji dengan cara yang sama seperti tabel di atas.")
+        uf = hitung_uji_fitur(deret)
+        st.dataframe(pd.DataFrame({
+            "Fitur": uf.index, "Jumlah kolom": uf["jumlah_kolom"], "MAE": uf["MAE"].map(A.rupiah),
+            "MAPE": uf["MAPE_pct"].map(lambda v: A.persen(v, False)),
+            "Vs hari saja": [("acuan" if nama == "Hari saja" else
+                              ("lebih baik " if v <= 0 else "lebih buruk ") + A.persen(abs(v), False))
+                             for nama, v in uf["perubahan_MAE_vs_hari_saja_pct"].items()]}),
+            hide_index=True)
+        terbaik_fitur = uf["MAE"].idxmin()
+        lengkap = "Hari + gajian + tren (dipakai)"
+        selisih = (uf.loc[lengkap, "MAE"] / uf.loc[terbaik_fitur, "MAE"] - 1) * 100
+        if terbaik_fitur == lengkap:
+            st.caption("Fitur lengkap paling akurat: setiap kelompok fitur membantu tebakan pada data ini.")
+        elif selisih < 3:
+            st.caption(f"Selisih antarkombinasi kecil (fitur lengkap hanya {A.persen(selisih, False)} di belakang "
+                       f"**{terbaik_fitur}**), jadi pada data ini fitur tambahan belum berpengaruh berarti.")
+        else:
+            st.caption(f"Pada data ini, kombinasi **{terbaik_fitur}** lebih akurat daripada fitur lengkap. "
+                       "Fitur yang tidak membantu biasanya karena datanya belum cukup panjang untuk mempelajari "
+                       "polanya (misalnya efek gajian butuh beberapa kali tanggal muda).")
 
 
 # ---------------------------------------------------------------- Harga

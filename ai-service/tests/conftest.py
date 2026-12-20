@@ -12,6 +12,8 @@ os.environ["LLM_API_KEY"] = ""
 os.environ["LLM_MODEL"] = "gemini-3.5-flash-lite"
 os.environ["LLM_THINKING"] = "minimal"
 os.environ["LLM_TIMEOUT_SECONDS"] = "8"
+os.environ["LLM_MODEL_CADANGAN"] = ""
+os.environ["LLM_HEDGE_SECONDS"] = "3.5"
 # Tes kontrak memakai aturan kata kunci (stub), supaya hasilnya sama walaupun di laptop sudah ada file model.
 # Model asli diuji terpisah di test_intent_model.py.
 os.environ["INTENT_MODEL_PATH"] = ""
@@ -27,6 +29,7 @@ os.environ["RAG_ENABLED"] = "false"
 os.environ["EMBEDDING_MODEL"] = "gemini-embedding-2"
 os.environ["EMBEDDING_DIM"] = "768"
 os.environ["RAG_MIN_SCORE"] = "0.6"
+os.environ["RAG_TEMPLATE_MIN_SCORE"] = "0.75"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

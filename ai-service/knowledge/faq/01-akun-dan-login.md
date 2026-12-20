@@ -19,11 +19,13 @@ Sumber: frontend/src/App.jsx, frontend/src/components/Layout.jsx, catatan pemeri
 
 ## Apa itu dashboard analitik?
 
-Dashboard analitik hanya dapat dilihat oleh owner. Dashboard ini menampilkan ringkasan kondisi penjualan toko untuk
-membantu owner mengambil keputusan. Kasir tidak dapat membuka dashboard ini. **[cek FS: nama menu dan isi utamanya,
-misalnya omzet, produk terlaris, atau grafik per cabang]**
+Dashboard analitik dibuka lewat menu Analitik dan hanya dapat dilihat oleh owner; kasir tidak dapat membukanya.
+Halaman Dasbor Analitik menampilkan dasbor penjualan buatan tim Data Science di dalam aplikasi, berisi tren
+penjualan, produk terlaris, stok, dan prediksi 7 hari. Bila lebih dari 12 jam tidak dibuka, dasbor tertidur: tekan
+Bangunkan dasbor, lalu klik tombol biru di jendela kecil yang terbuka, dan dasbor menyala dalam sekitar 30 detik.
+Tombol Muat ulang dasbor memuat ulang tampilannya.
 
-Sumber: catatan pemeriksaan FS
+Sumber: frontend/src/pages/DasborAnalitik.jsx, frontend/src/components/responsiveNav.js, frontend/src/components/Layout.jsx, frontend/src/App.jsx
 
 ## Kenapa saya tiba-tiba diminta login lagi?
 
@@ -40,3 +42,14 @@ diganti. Bila diisi, kata sandi minimal 6 karakter. Mengubah akun kasir akan men
 memakai akun itu.
 
 Sumber: frontend/src/pages/Akun.jsx
+
+## Bagaimana kalau lupa kata sandi?
+
+Halaman login tidak punya pilihan lupa kata sandi, dan aplikasi tidak bisa mengirim kata sandi baru lewat email. Bila
+kasir lupa kata sandi, owner menggantinya lewat menu Akun: isi Kata Sandi Baru (minimal 6 karakter) pada kartu akun
+kasir itu, lalu tekan Simpan Perubahan, tanpa perlu tahu kata sandi lamanya. Bila owner sendiri lupa, owner bisa
+mengganti kata sandinya dengan cara yang sama selama masih login di salah satu perangkat. Bila owner sudah tidak bisa
+login sama sekali, aplikasi tidak punya cara untuk memulihkannya; kata sandi hanya bisa diatur ulang langsung di
+database oleh tim pengembang.
+
+Sumber: frontend/src/pages/Login.jsx, frontend/src/pages/Akun.jsx, backend/src/routes/auth.js, backend/src/routes/users.js
