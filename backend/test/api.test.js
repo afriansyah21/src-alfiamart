@@ -212,6 +212,14 @@ test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async ()
   assert.equal(h.json.data[0].old_price, null);
 });
 
+test('opsi kategori dan satuan produk tersedia untuk owner saja', async () => {
+  const options = await call('GET', '/products/options', { token: ownerToken });
+  assert.equal(options.status, 200);
+  assert.ok(options.json.data.categories.includes('Sembako'));
+  assert.ok(options.json.data.units.includes('pcs'));
+  assert.equal((await call('GET', '/products/options', { token: kasirToken })).status, 403);
+});
+
 test('ubah harga langsung terbaca di katalog publik dan kasir (satu sumber data)', async () => {
   const up = await call('PATCH', `/products/${beras.id}`, { token: ownerToken, body: { price: 70000 } });
   assert.equal(up.json.data.price, 70000);

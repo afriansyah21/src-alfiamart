@@ -23,6 +23,7 @@ export default function Products() {
   const [page, setPage]               = useState(1);
   const [data, setData]               = useState({ rows: [], meta: { total: 0 } });
   const [categories, setCategories]   = useState([]);
+  const [units, setUnits]             = useState([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState('');
   const [dialog, setDialog]           = useState(null);
@@ -44,12 +45,17 @@ export default function Products() {
 
   useEffect(() => { load(); }, [load]);
 
-  const loadCategories = useCallback(() => {
-    api.get('/catalog/categories').then((res) => setCategories(res.data.data.map((c) => c.category))).catch(() => {});
-  }, []);
-  useEffect(loadCategories, [loadCategories]);
+  const loadProductOptions = useCallback(() => {
+    api.get('/products/options').then((res) => {
+      setCategories(res.data.data.categories);
+      setUnits(res.data.data.units);
+    }).catch((err) => {
+      toast.error(`Gagal memuat saran kategori dan satuan: ${errorMessage(err)}`);
+    });
+  }, [toast]);
+  useEffect(loadProductOptions, [loadProductOptions]);
 
-  const refresh = () => { load(); loadCategories(); };
+  const refresh = () => { load(); loadProductOptions(); };
   const close   = () => setDialog(null);
   const totalPages = Math.max(1, Math.ceil(data.meta.total / LIMIT));
 
@@ -474,7 +480,7 @@ export default function Products() {
 
       {/* ── Dialog Modals ── */}
       {dialog?.type === 'form' && (
-        <ProductForm product={dialog.product} categories={categories} onClose={close} onSaved={() => { close(); refresh(); }} />
+        <ProductForm product={dialog.product} categories={categories} units={units} onClose={close} onSaved={() => { close(); refresh(); }} />
       )}
       {dialog?.type === 'import' && (
         <ImportDialog onClose={close} onDone={refresh} />

@@ -18,7 +18,7 @@ const LABELS = {
   description: 'Deskripsi Produk',
 };
 
-export default function ProductForm({ product, categories, onClose, onSaved }) {
+export default function ProductForm({ product, categories = [], units = [], onClose, onSaved }) {
   const editing = Boolean(product);
   const toast   = useToast();
   const fileRef = useRef(null);
@@ -284,7 +284,8 @@ export default function ProductForm({ product, categories, onClose, onSaved }) {
             </div>
             <div>
               <label htmlFor="unit" className="label">Satuan</label>
-              <input id="unit" className="field" value={form.unit} onChange={set('unit')} />
+              <input id="unit" className="field" list="unit-list" value={form.unit} onChange={set('unit')} />
+              <datalist id="unit-list">{units.map((unit) => <option key={unit} value={unit} />)}</datalist>
             </div>
           </div>
           <div>
