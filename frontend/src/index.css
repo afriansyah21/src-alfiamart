@@ -443,6 +443,81 @@ select.field:disabled {
   background: #D6212A;
 }
 
+#product-tag-print {
+  display: none;
+}
+
+.product-tag-card {
+  display: flex;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid #CBD5E1;
+  border-radius: 4px;
+  background: #fff;
+  padding: 2mm;
+  color: #000;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+.product-tag-name {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.product-tag-base-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.product-tag-base-price strong {
+  font-size: clamp(13px, 5mm, 24px);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.product-tag-base-price span,
+.product-tag-pack-price {
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.product-tag-pack-price {
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-tag-card .barcode-graphic {
+  display: block;
+  width: 100%;
+  max-height: 12mm;
+}
+
+.product-tag-card--shelf .product-tag-name {
+  font-size: 12px;
+}
+
+.product-tag-card--shelf .product-tag-base-price strong {
+  font-size: clamp(17px, 7mm, 30px);
+}
+
 /* ------------------------------------------------------------------ */
 /*  ANIMASI REDUCED MOTION                                              */
 /* ------------------------------------------------------------------ */
