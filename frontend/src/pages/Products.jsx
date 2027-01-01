@@ -4,13 +4,14 @@ import { rupiah } from '../format.js';
 import { formatProductStock } from '../utils/productUnits.js';
 import ProductForm from '../components/ProductForm.jsx';
 import BarcodeTagPrintDialog from '../components/BarcodeTagPrintDialog.jsx';
+import ProductActionsMenu from '../components/ProductActionsMenu.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import PriceHistory from '../components/PriceHistory.jsx';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import Select from '../components/Select.jsx';
 import {
-  Search, Upload, Plus, Pencil, History, PowerOff, PowerIcon, AlertCircle,
+  Search, Upload, Plus, PowerOff, AlertCircle,
   Package, ChevronLeft, ChevronRight, Tag, Boxes, ArrowUpDown, Filter, Trash2,
   Download, FileText,
 } from 'lucide-react';
@@ -359,15 +360,15 @@ export default function Products() {
                     {p.pack_unit && <p className="text-xs text-[#64748B]">{rupiah(p.pack_price)} / {p.pack_unit}</p>}
                   </div>
                   <div className="flex gap-1">
-                    <button type="button" className="btn-icon h-10 w-10" title="Cetak barcode dan label" disabled={loadingLabels} onClick={() => openLabelDialog([p])}><Tag size={16} /></button>
-                    <button type="button" className="btn-icon h-10 w-10" title="Ubah Produk" onClick={() => setDialog({ type: 'form', product: p })}><Pencil size={16} /></button>
-                    <button type="button" className="btn-icon h-10 w-10" title="Riwayat Perubahan Harga" onClick={() => setDialog({ type: 'history', product: p })}><History size={16} /></button>
-                    {p.is_active ? (
-                      <button type="button" className="btn-icon h-10 w-10 text-[#B45309]" title="Nonaktifkan Produk" onClick={() => setDialog({ type: 'deactivate', product: p })}><PowerOff size={16} /></button>
-                    ) : (
-                      <button type="button" className="btn-icon h-10 w-10 text-[#047857]" title="Aktifkan Kembali" onClick={() => setActive(p, true)}><PowerIcon size={16} /></button>
-                    )}
-                    <button type="button" className="btn-icon h-10 w-10 text-[#DC2626]" title="Hapus Produk" onClick={() => setDialog({ type: 'delete', product: p })}><Trash2 size={16} /></button>
+                    <ProductActionsMenu
+                      product={p}
+                      disabled={loadingLabels}
+                      onPrint={() => openLabelDialog([p])}
+                      onEdit={() => setDialog({ type: 'form', product: p })}
+                      onHistory={() => setDialog({ type: 'history', product: p })}
+                      onToggleActive={() => p.is_active ? setDialog({ type: 'deactivate', product: p }) : setActive(p, true)}
+                      onDelete={() => setDialog({ type: 'delete', product: p })}
+                    />
                   </div>
                 </div>
               </article>
@@ -393,7 +394,7 @@ export default function Products() {
                   <th scope="col" className="px-3 py-3.5 text-center">Stok Alfiamart 2</th>
                   <th scope="col" className="px-3 py-3.5 text-center">Stok Total</th>
                   <th scope="col" className="px-4 py-3.5 text-center">Status</th>
-                  <th scope="col" className="pl-12 pr-5 py-3.5 text-center">Aksi</th>
+                  <th scope="col" className="px-4 py-3.5 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -507,60 +508,17 @@ export default function Products() {
                     </td>
 
                     {/* Aksi */}
-                    <td className="px-5 py-4 text-right whitespace-nowrap">
+                    <td className="px-3 py-4 text-center whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          className="btn-icon"
-                          title="Cetak barcode dan label"
+                        <ProductActionsMenu
+                          product={p}
                           disabled={loadingLabels}
-                          onClick={() => openLabelDialog([p])}
-                        >
-                          <Tag size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-icon"
-                          title="Ubah Produk"
-                          onClick={() => setDialog({ type: 'form', product: p })}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-icon"
-                          title="Riwayat Perubahan Harga"
-                          onClick={() => setDialog({ type: 'history', product: p })}
-                        >
-                          <History size={15} />
-                        </button>
-                        {p.is_active ? (
-                          <button
-                            type="button"
-                            className="btn-icon text-[#B45309] hover:bg-[#FFFBEB] hover:border-[#FDE68A]"
-                            title="Nonaktifkan Produk"
-                            onClick={() => setDialog({ type: 'deactivate', product: p })}
-                          >
-                            <PowerOff size={15} />
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn-icon text-[#047857] hover:bg-[#ECFDF5] hover:border-[#A7F3D0]"
-                            title="Aktifkan Kembali"
-                            onClick={() => setActive(p, true)}
-                          >
-                            <PowerIcon size={15} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-icon text-[#DC2626] hover:bg-[#FEF2F2] hover:border-[#FECACA]"
-                          title="Hapus Produk"
-                          onClick={() => setDialog({ type: 'delete', product: p })}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                          onPrint={() => openLabelDialog([p])}
+                          onEdit={() => setDialog({ type: 'form', product: p })}
+                          onHistory={() => setDialog({ type: 'history', product: p })}
+                          onToggleActive={() => p.is_active ? setDialog({ type: 'deactivate', product: p }) : setActive(p, true)}
+                          onDelete={() => setDialog({ type: 'delete', product: p })}
+                        />
                       </div>
                     </td>
                   </tr>
