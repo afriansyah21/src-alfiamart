@@ -44,6 +44,17 @@ catalogRouter.get('/categories', async (_req, res, next) => {
 const router = Router();
 router.use(requireAuth);
 
+router.get('/options', requireRole('owner'), async (_req, res, next) => {
+  try {
+    const { rows: [options] } = await query(
+      `SELECT
+         ARRAY(SELECT DISTINCT category FROM products WHERE deleted_at IS NULL ORDER BY category) AS categories,
+         ARRAY(SELECT DISTINCT unit FROM products WHERE deleted_at IS NULL ORDER BY unit) AS units`
+    );
+    res.json({ success: true, data: options });
+  } catch (err) { next(err); }
+});
+
 router.get('/', validate(productListQuery, 'query'), async (req, res, next) => {
   try {
     // Kasir hanya melihat produk aktif; owner melihat semua
