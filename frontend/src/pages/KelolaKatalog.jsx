@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
+import { formatProductStock } from '../utils/productUnits.js';
 import { fetchBanners, getStoredBanners, saveBannersToApi } from '../banners.js';
 import ProductImage from '../components/ProductImage.jsx';
 import { processBannerImage } from '../utils/imageProcessor.js';
@@ -348,13 +349,18 @@ export default function KelolaKatalog() {
                     {p.name}
                   </p>
                   <span className="mt-0.5 text-xs text-[#94A3B8]">
-                    per {p.unit}
+                    {p.pack_unit ? `${p.pack_unit} / ${p.unit}` : `per ${p.unit}`}
                   </span>
 
                   <div className="mt-auto pt-3 border-t border-[#F1F5F9]">
                     <span className="text-base font-bold font-mono text-[#D6212A]">
-                      {rupiah(p.price)}
+                      {rupiah(p.price)} / {p.unit}
                     </span>
+                    {p.pack_unit && (
+                      <span className="block text-xs font-semibold font-mono text-[#64748B]">
+                        {rupiah(p.pack_price)} / {p.pack_unit}
+                      </span>
+                    )}
                   </div>
                 </div>
               </article>
@@ -476,15 +482,22 @@ export default function KelolaKatalog() {
                   {selectedProduct.category}
                 </span>
                 <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-xs text-[#64748B]">
-                  Satuan: {selectedProduct.unit}
+                  Satuan: {selectedProduct.pack_unit
+                    ? `${selectedProduct.pack_unit} (${selectedProduct.pack_size} ${selectedProduct.unit}) / ${selectedProduct.unit}`
+                    : selectedProduct.unit}
                 </span>
               </div>
 
               <h3 className="text-lg font-bold text-[#0F172A]">{selectedProduct.name}</h3>
 
               <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga per {selectedProduct.unit}</p>
                 <p className="text-xl font-black font-mono text-[#D6212A]">{rupiah(selectedProduct.price)}</p>
+                {selectedProduct.pack_unit && (
+                  <p className="mt-1 text-sm font-bold font-mono text-[#334155]">
+                    {rupiah(selectedProduct.pack_price)} / {selectedProduct.pack_unit}
+                  </p>
+                )}
               </div>
 
               {/* Stok masing-masing cabang */}
@@ -492,19 +505,19 @@ export default function KelolaKatalog() {
                 <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
                   <p className="text-[11px] font-semibold text-[#64748B]">Alfiamart 1</p>
                   <p className="mt-0.5 text-sm font-bold font-mono text-[#0F172A]">
-                    {selectedProduct.stock_alfiamart1 ?? 0} {selectedProduct.unit}
+                    {formatProductStock(selectedProduct.stock_alfiamart1, selectedProduct)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
                   <p className="text-[11px] font-semibold text-[#64748B]">Alfiamart 2</p>
                   <p className="mt-0.5 text-sm font-bold font-mono text-[#0F172A]">
-                    {selectedProduct.stock_alfiamart2 ?? 0} {selectedProduct.unit}
+                    {formatProductStock(selectedProduct.stock_alfiamart2, selectedProduct)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-2.5 text-center">
                   <p className="text-[11px] font-semibold text-[#1D4ED8]">Stok Total</p>
                   <p className="mt-0.5 text-sm font-bold font-mono text-[#1D4ED8]">
-                    {selectedProduct.stock ?? 0} {selectedProduct.unit}
+                    {formatProductStock(selectedProduct.stock, selectedProduct)}
                   </p>
                 </div>
               </div>

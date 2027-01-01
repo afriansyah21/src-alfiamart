@@ -5,6 +5,9 @@ const ALIASES = {
   name: ['name', 'nama', 'nama produk'],
   category: ['category', 'kategori'],
   unit: ['unit', 'satuan'],
+  pack_unit: ['pack unit', 'satuan pack'],
+  pack_size: ['pack size', 'isi pack', 'jumlah pcs per pack'],
+  pack_price: ['pack price', 'harga pack', 'harga pack (rp)'],
   price: ['price', 'harga', 'harga (rp)', 'harga toko'],
   stock_alfiamart1: ['stock_alfiamart1', 'stok alfiamart 1', 'stok alfiamart1'],
   stock_alfiamart2: ['stock_alfiamart2', 'stok alfiamart 2', 'stok alfiamart2'],
@@ -46,6 +49,12 @@ export function toProductImportRow(row) {
   };
   if (category.found) result.category = category.value;
   if (unit.found) result.unit = unit.value;
+  const packUnit = findValue(row, 'pack_unit');
+  const packSize = findValue(row, 'pack_size');
+  const packPrice = findValue(row, 'pack_price');
+  if (packUnit.found) result.pack_unit = packUnit.value || null;
+  if (packSize.found) result.pack_size = packSize.value ? parsePrice(packSize.value) : null;
+  if (packPrice.found) result.pack_price = packPrice.value ? parsePrice(packPrice.value) : null;
 
   for (const field of ['stock_alfiamart1', 'stock_alfiamart2']) {
     const column = findValue(row, field);

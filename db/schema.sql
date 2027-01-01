@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS products (
   name        TEXT NOT NULL,
   category    TEXT NOT NULL DEFAULT 'Lainnya',
   unit        TEXT NOT NULL DEFAULT 'pcs',
+  pack_unit   TEXT,
+  pack_size   INTEGER CHECK (pack_size IS NULL OR pack_size > 1),
+  pack_price  INTEGER CHECK (pack_price IS NULL OR pack_price >= 0),
   image_url   TEXT,
   description TEXT,
   price       INTEGER NOT NULL CHECK (price >= 0),          -- rupiah, tanpa desimal
@@ -68,6 +71,9 @@ CREATE TABLE IF NOT EXISTS transaction_items (
   product_name    TEXT NOT NULL,                            -- salinan nama saat transaksi
   unit_price      INTEGER NOT NULL CHECK (unit_price >= 0), -- salinan harga saat transaksi
   qty             INTEGER NOT NULL CHECK (qty > 0),
+  sell_unit       TEXT NOT NULL DEFAULT 'unit' CHECK (sell_unit IN ('unit', 'pack')),
+  unit_name       TEXT NOT NULL DEFAULT 'pcs',
+  stock_qty       INTEGER NOT NULL DEFAULT 1 CHECK (stock_qty > 0),
   subtotal        INTEGER NOT NULL CHECK (subtotal >= 0)
 );
 CREATE INDEX IF NOT EXISTS idx_items_transaction ON transaction_items (transaction_id);
@@ -134,6 +140,49 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS auto_disabled_by_stock BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE products ALTER COLUMN description DROP NOT NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_unit TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_size INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_price INTEGER;
+
+ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS sell_unit TEXT;
+ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS unit_name TEXT;
+ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS stock_qty INTEGER;
+UPDATE transaction_items i
+SET sell_unit = COALESCE(i.sell_unit, 'unit'),
+    unit_name = COALESCE(i.unit_name, p.unit, 'pcs'),
+    stock_qty = COALESCE(i.stock_qty, i.qty)
+FROM products p
+WHERE i.product_id = p.id
+  AND (i.sell_unit IS NULL OR i.unit_name IS NULL OR i.stock_qty IS NULL);
+ALTER TABLE transaction_items ALTER COLUMN sell_unit SET DEFAULT 'unit';
+ALTER TABLE transaction_items ALTER COLUMN sell_unit SET NOT NULL;
+ALTER TABLE transaction_items ALTER COLUMN unit_name SET DEFAULT 'pcs';
+ALTER TABLE transaction_items ALTER COLUMN unit_name SET NOT NULL;
+ALTER TABLE transaction_items ALTER COLUMN stock_qty SET DEFAULT 1;
+ALTER TABLE transaction_items ALTER COLUMN stock_qty SET NOT NULL;
+DO $$
+BEGIN
+  ALTER TABLE transaction_items ADD CONSTRAINT transaction_items_sell_unit_check
+    CHECK (sell_unit IN ('unit', 'pack'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE products ADD CONSTRAINT products_pack_config_check CHECK (
+    (pack_unit IS NULL AND pack_size IS NULL AND pack_price IS NULL)
+    OR (
+      pack_unit IS NOT NULL AND length(btrim(pack_unit)) > 0
+      AND lower(btrim(pack_unit)) <> lower(btrim(unit))
+      AND pack_size IS NOT NULL AND pack_size > 1 AND pack_price IS NOT NULL
+    )
+  );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER TABLE transaction_items ADD CONSTRAINT transaction_items_stock_qty_check CHECK (stock_qty > 0);
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Riwayat percakapan owner dan jawaban AI
 CREATE TABLE IF NOT EXISTS chat_sessions (

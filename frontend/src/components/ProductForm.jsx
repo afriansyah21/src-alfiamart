@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { parsePrice, rupiah } from '../format.js';
+import { formatProductStock } from '../utils/productUnits.js';
 import { processProductImage } from '../utils/imageProcessor.js';
 import Modal from './Modal.jsx';
 import { useToast } from './Toast.jsx';
@@ -12,6 +13,9 @@ const LABELS = {
   category: 'Kategori',
   unit: 'Satuan',
   price: 'Harga',
+  pack_unit: 'Satuan pack',
+  pack_size: 'Isi per pack',
+  pack_price: 'Harga per pack',
   stock_alfiamart1: 'Stok Alfiamart 1',
   stock_alfiamart2: 'Stok Alfiamart 2',
   image_url: 'Gambar Produk',
@@ -28,25 +32,58 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     category:         product?.category         ?? 'Sembako',
     unit:             product?.unit             ?? 'pcs',
     price:            product ? String(product.price) : '',
+    pack_unit:        product?.pack_unit        ?? 'pack',
+    pack_size:        product?.pack_size != null ? String(product.pack_size) : '12',
+    pack_price:       product?.pack_price != null ? String(product.pack_price) : '',
     stock_alfiamart1: product?.stock_alfiamart1 !== undefined ? String(product.stock_alfiamart1) : '1',
     stock_alfiamart2: product?.stock_alfiamart2 !== undefined ? String(product.stock_alfiamart2) : '1',
     image_url:        product?.image_url        ?? '',
     description:      product?.description      ?? '',
   });
+  const [hasPackUnit, setHasPackUnit] = useState(Boolean(product?.pack_unit));
   const [imgInfo, setImgInfo]   = useState('');
   const [imgBusy, setImgBusy]   = useState(false);
   const [errors, setErrors]     = useState({});
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy]         = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const getStockParts = (field) => {
+    const size = Math.max(2, parseInt(form.pack_size, 10) || 2);
+    const quantity = Math.max(0, parseInt(form[field], 10) || 0);
+    return { packs: Math.floor(quantity / size), units: quantity % size };
+  };
+  const setStockPart = (field, part) => (e) => {
+    const value = Math.max(0, parseInt(e.target.value, 10) || 0);
+    const size = Math.max(2, parseInt(form.pack_size, 10) || 2);
+    const current = getStockParts(field);
+    const packs = part === 'packs' ? value : current.packs;
+    const units = part === 'units' ? value : current.units;
+    setForm((f) => ({ ...f, [field]: String(packs * size + units) }));
+  };
 
-  const totalStockPreview = (parseInt(form.stock_alfiamart1, 10) || 0) + (parseInt(form.stock_alfiamart2, 10) || 0);
+  const packConfig = {
+    unit: form.unit,
+    pack_unit: hasPackUnit ? form.pack_unit : null,
+    pack_size: hasPackUnit ? Number(form.pack_size) : null,
+  };
+  const totalStockPreview = formatProductStock(
+    (parseInt(form.stock_alfiamart1, 10) || 0) + (parseInt(form.stock_alfiamart2, 10) || 0),
+    packConfig,
+  );
 
   const validate = () => {
     const e = {};
     if (!form.sku.trim()) e.sku = 'SKU wajib diisi';
     if (!form.name.trim()) e.name = 'Nama produk wajib diisi';
     if (parsePrice(form.price) === '') e.price = 'Harga wajib diisi dengan angka';
+    if (hasPackUnit) {
+      if (!form.pack_unit.trim()) e.pack_unit = 'Satuan pack wajib diisi';
+      if (!Number.isInteger(Number(form.pack_size)) || Number(form.pack_size) < 2) e.pack_size = 'Isi pack minimal 2 pcs';
+      if (parsePrice(form.pack_price) === '') e.pack_price = 'Harga per pack wajib diisi dengan angka';
+      if (form.pack_unit.trim().toLocaleLowerCase() === form.unit.trim().toLocaleLowerCase()) {
+        e.pack_unit = 'Satuan pack harus berbeda dari satuan dasar';
+      }
+    }
     if (form.stock_alfiamart1.trim() === '' || isNaN(Number(form.stock_alfiamart1)) || Number(form.stock_alfiamart1) < 0) {
       e.stock_alfiamart1 = 'Stok Alfiamart 1 minimal 0';
     }
@@ -76,6 +113,9 @@ export default function ProductForm({ product, categories = [], units = [], onCl
   const changes = editing
     ? Object.keys(LABELS).filter((k) => {
         if (k === 'price') return String(parsePrice(form.price)) !== String(product.price);
+        if (k === 'pack_unit') return (hasPackUnit ? form.pack_unit.trim() : null) !== (product.pack_unit || null);
+        if (k === 'pack_size') return (hasPackUnit ? Number(form.pack_size) : null) !== (product.pack_size ?? null);
+        if (k === 'pack_price') return (hasPackUnit ? parsePrice(form.pack_price) : null) !== (product.pack_price ?? null);
         if (k === 'stock_alfiamart1') return String(Number(form.stock_alfiamart1)) !== String(product.stock_alfiamart1 ?? 1);
         if (k === 'stock_alfiamart2') return String(Number(form.stock_alfiamart2)) !== String(product.stock_alfiamart2 ?? 1);
         if (k === 'image_url') return (form.image_url || '') !== (product.image_url || '');
@@ -96,6 +136,9 @@ export default function ProductForm({ product, categories = [], units = [], onCl
         category:         form.category.trim() || 'Lainnya',
         unit:             form.unit.trim() || 'pcs',
         price:            parsePrice(form.price),
+        pack_unit:        hasPackUnit ? form.pack_unit.trim() : null,
+        pack_size:        hasPackUnit ? Number(form.pack_size) : null,
+        pack_price:       hasPackUnit ? parsePrice(form.pack_price) : null,
         stock_alfiamart1: s1,
         stock_alfiamart2: s2,
         stock:            totalStock,
@@ -142,7 +185,24 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     save();
   };
 
-  const show = (k, v) => (k === 'price' ? rupiah(v) : v);
+  const showCurrentValue = (k) => {
+    if (k === 'pack_unit') return hasPackUnit ? form.pack_unit.trim() : 'Tidak dijual per pack';
+    if (k === 'pack_size') return hasPackUnit ? form.pack_size : '-';
+    if (k === 'pack_price') return hasPackUnit ? rupiah(parsePrice(form.pack_price)) : '-';
+    if (k === 'stock_alfiamart1' || k === 'stock_alfiamart2') {
+      return formatProductStock(Number(form[k]), packConfig);
+    }
+    return k === 'price' ? rupiah(parsePrice(form.price)) : String(form[k] ?? '').trim();
+  };
+  const showPreviousValue = (k) => {
+    if (k === 'pack_unit') return product.pack_unit || 'Tidak dijual per pack';
+    if (k === 'pack_size') return product.pack_size ?? '-';
+    if (k === 'pack_price') return product.pack_price == null ? '-' : rupiah(product.pack_price);
+    if (k === 'stock_alfiamart1' || k === 'stock_alfiamart2') {
+      return formatProductStock(product[k], product);
+    }
+    return k === 'price' ? rupiah(product.price) : String(product[k] ?? '').trim();
+  };
 
   return (
     <Modal title={editing ? 'Ubah produk' : 'Tambah produk'} onClose={onClose}>
@@ -169,11 +229,11 @@ export default function ProductForm({ product, categories = [], units = [], onCl
                     </>
                   ) : (
                     <>
-                      <span className="text-[#5F6670] line-through">{show(k, product[k])}</span>
+                      <span className="text-[#5F6670] line-through">{showPreviousValue(k)}</span>
                       <ArrowRight size={14} className="text-[#5F6670]" />
-                      {k === 'price'
-                        ? <span className="price-tag text-lg">{show(k, parsePrice(form.price))}</span>
-                        : <strong>{String(form[k]).trim()}</strong>}
+                      {k === 'price' || k === 'pack_price'
+                        ? <span className="price-tag text-lg">{showCurrentValue(k)}</span>
+                        : <strong>{showCurrentValue(k)}</strong>}
                     </>
                   )}
                 </span>
@@ -283,17 +343,48 @@ export default function ProductForm({ product, categories = [], units = [], onCl
               <datalist id="category-list">{categories.map((c) => <option key={c} value={c} />)}</datalist>
             </div>
             <div>
-              <label htmlFor="unit" className="label">Satuan</label>
+              <label htmlFor="unit" className="label">{hasPackUnit ? 'Satuan kedua / eceran' : 'Satuan'}</label>
               <input id="unit" className="field" list="unit-list" value={form.unit} onChange={set('unit')} />
               <datalist id="unit-list">{units.map((unit) => <option key={unit} value={unit} />)}</datalist>
             </div>
           </div>
           <div>
-            <label htmlFor="price" className="label">Harga (rupiah)</label>
+            <label htmlFor="price" className="label">Harga per {form.unit || 'satuan'} (rupiah)</label>
             <input id="price" className="field" inputMode="numeric" value={form.price} onChange={set('price')} placeholder="cth: 68000" />
             {errors.price
               ? <p className="error-text mt-1">{errors.price}</p>
               : <p className="hint mt-1">Hanya angka.</p>}
+          </div>
+          <div className="space-y-3 rounded-lg border border-[#E2E8F0] p-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#334155]">
+              <input
+                type="checkbox"
+                checked={hasPackUnit}
+                onChange={(event) => setHasPackUnit(event.target.checked)}
+                className="h-4 w-4 accent-[#D6212A]"
+              />
+              Produk ini juga dijual per pack
+            </label>
+            {hasPackUnit && (
+              <div className="grid grid-cols-2 gap-3">
+                <p className="col-span-2 hint">Contoh: 1 pack berisi 12 pcs, dengan harga pack dan harga pcs yang berbeda.</p>
+                <div>
+                  <label htmlFor="pack_unit" className="label">Satuan pertama</label>
+                  <input id="pack_unit" className="field" value={form.pack_unit} onChange={set('pack_unit')} placeholder="pack" />
+                  {errors.pack_unit && <p className="error-text mt-1">{errors.pack_unit}</p>}
+                </div>
+                <div>
+                  <label htmlFor="pack_size" className="label">Isi per pack (pcs)</label>
+                  <input id="pack_size" className="field" type="number" min="2" step="1" value={form.pack_size} onChange={set('pack_size')} />
+                  {errors.pack_size && <p className="error-text mt-1">{errors.pack_size}</p>}
+                </div>
+                <div className="col-span-2">
+                  <label htmlFor="pack_price" className="label">Harga per {form.pack_unit || 'pack'} (rupiah)</label>
+                  <input id="pack_price" className="field" inputMode="numeric" value={form.pack_price} onChange={set('pack_price')} placeholder="cth: 25000" />
+                  {errors.pack_price && <p className="error-text mt-1">{errors.pack_price}</p>}
+                </div>
+              </div>
+            )}
           </div>
           <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-3">
             <div className="flex items-center justify-between">
@@ -303,34 +394,57 @@ export default function ProductForm({ product, categories = [], units = [], onCl
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="stock_alfiamart1" className="label text-xs">Stok Alfiamart 1</label>
-                <input
-                  id="stock_alfiamart1"
-                  className="field bg-white"
-                  type="number"
-                  min="0"
-                  value={form.stock_alfiamart1}
-                  onChange={set('stock_alfiamart1')}
-                  placeholder="1"
-                />
-                {errors.stock_alfiamart1 && <p className="error-text mt-1">{errors.stock_alfiamart1}</p>}
-              </div>
-              <div>
-                <label htmlFor="stock_alfiamart2" className="label text-xs">Stok Alfiamart 2</label>
-                <input
-                  id="stock_alfiamart2"
-                  className="field bg-white"
-                  type="number"
-                  min="0"
-                  value={form.stock_alfiamart2}
-                  onChange={set('stock_alfiamart2')}
-                  placeholder="1"
-                />
-                {errors.stock_alfiamart2 && <p className="error-text mt-1">{errors.stock_alfiamart2}</p>}
-              </div>
+              {['stock_alfiamart1', 'stock_alfiamart2'].map((field, index) => {
+                const branch = index === 0 ? 'Alfiamart 1' : 'Alfiamart 2';
+                const parts = getStockParts(field);
+                return (
+                  <div key={field}>
+                    <label className="label text-xs" htmlFor={field}>Stok {branch}</label>
+                    {hasPackUnit ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          id={`${field}-packs`}
+                          aria-label={`Jumlah pack ${branch}`}
+                          className="field bg-white"
+                          type="number"
+                          min="0"
+                          value={parts.packs}
+                          onChange={setStockPart(field, 'packs')}
+                        />
+                        <input
+                          id={field}
+                          aria-label={`Jumlah pcs ${branch}`}
+                          className="field bg-white"
+                          type="number"
+                          min="0"
+                          value={parts.units}
+                          onChange={setStockPart(field, 'units')}
+                        />
+                      </div>
+                    ) : (
+                      <input
+                        id={field}
+                        className="field bg-white"
+                        type="number"
+                        min="0"
+                        value={form[field]}
+                        onChange={set(field)}
+                        placeholder="1"
+                      />
+                    )}
+                    {hasPackUnit && (
+                      <p className="hint mt-1 text-[11px]">Pack · {form.unit}</p>
+                    )}
+                    {errors[field] && <p className="error-text mt-1">{errors[field]}</p>}
+                  </div>
+                );
+              })}
             </div>
-            <p className="hint text-[11px]">Total stok otomatis dijumlahkan dari kedua cabang.</p>
+            <p className="hint text-[11px]">
+              {hasPackUnit
+                ? `Stok dikelola sebagai pack utuh + sisa ${form.unit}.`
+                : 'Total stok otomatis dijumlahkan dari kedua cabang.'}
+            </p>
           </div>
           <div className="flex flex-col gap-2 pt-1">
             <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Batal</button>

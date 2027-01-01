@@ -36,8 +36,25 @@ async function loadTransaction(clientOrPool, where, param) {
      FROM transactions t JOIN users u ON u.id = t.cashier_id WHERE ${where}`, [param])).rows[0];
   if (!t) return null;
   t.items = (await clientOrPool.query(
-    'SELECT product_id, product_name, unit_price, qty, subtotal FROM transaction_items WHERE transaction_id = $1 ORDER BY id', [t.id])).rows;
+    'SELECT product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal FROM transaction_items WHERE transaction_id = $1 ORDER BY id', [t.id])).rows;
   return t;
+}
+
+function getSaleUnit(product, sellUnit = 'unit') {
+  if (sellUnit === 'pack') {
+    if (!product.pack_unit || !product.pack_size || product.pack_price == null) {
+      throw badRequest(`${product.name} tidak memiliki satuan pack`);
+    }
+    return { unitName: product.pack_unit, stockQty: product.pack_size, price: product.pack_price };
+  }
+  return { unitName: product.unit, stockQty: 1, price: product.price };
+}
+
+function formatStockQuantity(quantity, product) {
+  if (!product.pack_unit || !product.pack_size) return `${quantity} ${product.unit}`;
+  const packs = Math.floor(quantity / product.pack_size);
+  const loose = quantity % product.pack_size;
+  return `${packs} ${product.pack_unit} ${loose} ${product.unit}`;
 }
 
 async function setBranchStock(client, product, branch, nextBranchStock, { restoreSellability = false } = {}) {
@@ -86,7 +103,7 @@ export async function createTransaction(payload, user) {
 
     const ids = [...new Set(payload.items.map((item) => item.product_id))].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -94,25 +111,30 @@ export async function createTransaction(payload, user) {
     for (const item of payload.items) {
       const product = byId.get(item.product_id);
       if (!product) throw new ApiError(422, 'PRODUCT_NOT_FOUND', `Produk ${item.product_id} tidak ditemukan`);
-      requested.set(item.product_id, (requested.get(item.product_id) || 0) + item.qty);
+      const saleUnit = getSaleUnit(product, item.sell_unit);
+      requested.set(item.product_id, (requested.get(item.product_id) || 0) + item.qty * saleUnit.stockQty);
     }
 
     for (const [productId, qty] of requested) {
       const product = byId.get(productId);
       const available = product[stockColumn(branch)] ?? 0;
       if (qty > available) {
-        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${available}, diminta: ${qty})`);
+        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${formatStockQuantity(available, product)}, diminta: ${formatStockQuantity(qty, product)})`);
       }
     }
 
     const lines = payload.items.map((item) => {
       const product = byId.get(item.product_id);
-      const unitPrice = item.unit_price ?? product.price;
+      const saleUnit = getSaleUnit(product, item.sell_unit);
+      const unitPrice = item.unit_price ?? saleUnit.price;
       return {
         product_id: product.id,
         name: product.name,
         unit_price: unitPrice,
         qty: item.qty,
+        sell_unit: item.sell_unit,
+        unit_name: saleUnit.unitName,
+        stock_qty: item.qty * saleUnit.stockQty,
         subtotal: unitPrice * item.qty,
       };
     });
@@ -142,8 +164,8 @@ export async function createTransaction(payload, user) {
 
     for (const line of lines) {
       await c.query(
-        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6)',
-        [ins.rows[0].id, line.product_id, line.name, line.unit_price, line.qty, line.subtotal]);
+        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [ins.rows[0].id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.subtotal]);
     }
     for (const [productId, qty] of requested) {
       const product = byId.get(productId);
@@ -162,15 +184,11 @@ async function editTransaction(id, payload) {
 
     const oldQuantities = new Map();
     for (const item of transaction.items) {
-      oldQuantities.set(item.product_id, (oldQuantities.get(item.product_id) || 0) + item.qty);
+      oldQuantities.set(item.product_id, (oldQuantities.get(item.product_id) || 0) + (item.stock_qty ?? item.qty));
     }
-    const newQuantities = new Map();
-    for (const item of payload.items) {
-      newQuantities.set(item.product_id, (newQuantities.get(item.product_id) || 0) + item.qty);
-    }
-    const ids = [...new Set([...oldQuantities.keys(), ...newQuantities.keys()])].sort();
+    const ids = [...new Set([...oldQuantities.keys(), ...payload.items.map((item) => item.product_id)])].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -180,13 +198,23 @@ async function editTransaction(id, payload) {
       }
     }
 
+    const newQuantities = new Map();
+    for (const item of payload.items) {
+      const product = byId.get(item.product_id);
+      const saleUnit = getSaleUnit(product, item.sell_unit);
+      newQuantities.set(item.product_id, (newQuantities.get(item.product_id) || 0) + item.qty * saleUnit.stockQty);
+    }
     const lines = payload.items.map((item) => {
       const product = byId.get(item.product_id);
+      const saleUnit = getSaleUnit(product, item.sell_unit);
       return {
         product_id: product.id,
         name: product.name,
         unit_price: item.unit_price,
         qty: item.qty,
+        sell_unit: item.sell_unit,
+        unit_name: saleUnit.unitName,
+        stock_qty: item.qty * saleUnit.stockQty,
         subtotal: item.unit_price * item.qty,
       };
     });
@@ -198,15 +226,15 @@ async function editTransaction(id, payload) {
       const product = byId.get(productId);
       const available = product[branchStock] + (oldQuantities.get(productId) || 0);
       if (qty > available) {
-        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${available}, diminta: ${qty})`);
+        throw new ApiError(400, 'INSUFFICIENT_STOCK', `Stok ${product.name} di cabang tidak mencukupi (tersedia: ${formatStockQuantity(available, product)}, diminta: ${formatStockQuantity(qty, product)})`);
       }
     }
 
     await c.query('DELETE FROM transaction_items WHERE transaction_id = $1', [id]);
     for (const line of lines) {
       await c.query(
-        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6)',
-        [id, line.product_id, line.name, line.unit_price, line.qty, line.subtotal]);
+        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.subtotal]);
     }
     for (const productId of ids) {
       const product = byId.get(productId);
@@ -232,7 +260,7 @@ async function cancelTransaction(id, ownerId) {
 
     const quantities = new Map();
     for (const item of transaction.items) {
-      quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.qty);
+      quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + (item.stock_qty ?? item.qty));
     }
     const ids = [...quantities.keys()].sort();
     const { rows: products } = await c.query(
@@ -316,6 +344,9 @@ router.get('/export', requireRole('owner'), validate(dateRangeQuery, 'query'), a
                   'product_name', i.product_name,
                   'unit_price', i.unit_price,
                   'qty', i.qty,
+                  'sell_unit', i.sell_unit,
+                  'unit_name', i.unit_name,
+                  'stock_qty', i.stock_qty,
                   'subtotal', i.subtotal
                 ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL),
                 '[]'::json

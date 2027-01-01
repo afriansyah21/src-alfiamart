@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
+import { formatProductStock, getProductSaleUnit } from '../utils/productUnits.js';
 import { deleteOutbox, getMeta, getOutbox, getProducts, putOutbox, replaceProducts } from '../offline/db.js';
 import { refreshProducts, syncOutbox } from '../offline/sync.js';
 import { findProductByBarcode } from '../utils/barcode.js';
@@ -28,6 +29,7 @@ const STATUS = {
   gagal:    { label: 'Gagal',          cls: 'badge-fail'    },
 };
 const SHOW_MAX = 60;
+const cartLineKey = (productId, sellUnit) => `${productId}:${sellUnit}`;
 
 const uuid = () =>
   crypto.randomUUID
@@ -174,41 +176,104 @@ export default function Kasir() {
     return Math.max(0, Number(stockVal) || 0);
   }, [branchStockKey]);
 
-  const lines = Object.values(cart).map((l) => ({ ...l, price: byId.get(l.id)?.price ?? l.price }));
+  const lines = Object.values(cart).map((l) => {
+    const product = byId.get(l.id);
+    const saleUnit = getProductSaleUnit(product, l.sell_unit);
+    return {
+      ...l,
+      price: saleUnit.price ?? l.price,
+      unit_name: saleUnit.unit_name,
+      multiplier: saleUnit.multiplier,
+    };
+  });
   const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
   const count = lines.reduce((s, l) => s + l.qty, 0);
 
-  const add = (p) => {
+  const cartStockForProduct = (entries, productId, exceptKey) =>
+    Object.values(entries)
+      .filter((line) => line.id === productId && line.key !== exceptKey)
+      .reduce((sum, line) => sum + line.qty * getProductSaleUnit(byId.get(productId), line.sell_unit).multiplier, 0);
+
+  const add = (p, sellUnit = 'unit') => {
     const maxStock = getAvailableStock(p);
-    if (maxStock <= 0) {
+    const saleUnit = getProductSaleUnit(p, sellUnit);
+    if (maxStock < saleUnit.multiplier) {
       toast.error(`Stok ${p.name} di toko ini habis`);
       return;
     }
     setCart((c) => {
-      const curQty = c[p.id]?.qty || 0;
-      if (curQty >= maxStock) {
-        toast.error(`Maksimal penambahan tercapai. Stok ${p.name} hanya tersedia ${maxStock} ${p.unit}`);
+      const key = cartLineKey(p.id, saleUnit.sell_unit);
+      const curQty = c[key]?.qty || 0;
+      const usedByOtherLines = cartStockForProduct(c, p.id, key);
+      if (usedByOtherLines + (curQty + 1) * saleUnit.multiplier > maxStock) {
+        toast.error(`Stok ${p.name} tidak cukup untuk menambah ${saleUnit.unit_name}`);
         return c;
       }
-      return { ...c, [p.id]: { id: p.id, name: p.name, price: p.price, qty: curQty + 1 } };
+      return {
+        ...c,
+        [key]: {
+          key, id: p.id, name: p.name, sell_unit: saleUnit.sell_unit,
+          qty: curQty + 1, price: saleUnit.price,
+        },
+      };
     });
   };
 
-  const setQty = (id, qty) => {
-    const p = byId.get(id);
+  const setQty = (key, qty) => {
+    const line = cart[key];
+    const p = byId.get(line?.id);
     const maxStock = getAvailableStock(p);
     setCart((c) => {
       if (!Number.isFinite(qty) || qty < 1) return c;
       const targetQty = Math.floor(qty);
-      if (targetQty > maxStock) {
-        toast.error(`Stok ${p?.name || 'produk'} tidak mencukupi. Tersedia: ${maxStock}`);
-        return { ...c, [id]: { ...c[id], qty: maxStock } };
+      const current = c[key];
+      if (!current || !p) return c;
+      const saleUnit = getProductSaleUnit(p, current.sell_unit);
+      const usedByOtherLines = cartStockForProduct(c, p.id, key);
+      const maxQty = Math.floor(Math.max(0, maxStock - usedByOtherLines) / saleUnit.multiplier);
+      if (targetQty > maxQty) {
+        toast.error(`Stok ${p.name} tidak mencukupi. Tersedia: ${formatProductStock(maxStock, p)}`);
+        if (maxQty < 1) return c;
+        return { ...c, [key]: { ...current, qty: maxQty } };
       }
-      return { ...c, [id]: { ...c[id], qty: targetQty } };
+      return { ...c, [key]: { ...current, qty: targetQty } };
     });
   };
 
-  const remove = (id) => setCart((c) => { const { [id]: _, ...rest } = c; return rest; });
+  const setSaleUnit = (key, sellUnit) => {
+    const line = cart[key];
+    const product = byId.get(line?.id);
+    if (!line || !product) return;
+    const selected = getProductSaleUnit(product, sellUnit);
+    const targetKey = cartLineKey(product.id, selected.sell_unit);
+    if (targetKey === key) return;
+    setCart((current) => {
+      const currentLine = current[key];
+      if (!currentLine) return current;
+      const targetLine = current[targetKey];
+      const usedByOtherLines = cartStockForProduct(current, product.id, key);
+      const combinedQty = currentLine.qty + (targetLine?.qty || 0);
+      const maxQty = Math.floor(Math.max(0, getAvailableStock(product) - usedByOtherLines) / selected.multiplier);
+      if (combinedQty > maxQty) {
+        toast.error(`Stok ${product.name} tidak cukup untuk satuan ${selected.unit_name}`);
+        return current;
+      }
+      const { [key]: removed, ...rest } = current;
+      return {
+        ...rest,
+        [targetKey]: {
+          ...removed,
+          ...targetLine,
+          key: targetKey,
+          sell_unit: selected.sell_unit,
+          qty: combinedQty,
+          price: selected.price,
+        },
+      };
+    });
+  };
+
+  const remove = (key) => setCart((c) => { const { [key]: _, ...rest } = c; return rest; });
 
   const submit = async () => {
     if (lines.length === 0) return;
@@ -224,11 +289,15 @@ export default function Kasir() {
       }
     }
     // Validasi stok sebelum submit
-    for (const l of lines) {
-      const p = byId.get(l.id);
-      const maxStock = getAvailableStock(p);
-      if (l.qty > maxStock) {
-        toast.error(`Jumlah ${l.name} (${l.qty}) melebihi stok yang tersedia (${maxStock})`);
+    const stockUsedByProduct = new Map();
+    for (const line of lines) {
+      stockUsedByProduct.set(line.id, (stockUsedByProduct.get(line.id) || 0) + line.qty * line.multiplier);
+    }
+    for (const [productId, stockUsed] of stockUsedByProduct) {
+      const product = byId.get(productId);
+      const maxStock = getAvailableStock(product);
+      if (stockUsed > maxStock) {
+        toast.error(`Stok ${product.name} tidak mencukupi. Tersedia: ${formatProductStock(maxStock, product)}`);
         return;
       }
     }
@@ -243,13 +312,23 @@ export default function Kasir() {
       ...(cashNum !== null ? { cash_received: cashNum, change_amount: changeNum } : {}),
       ...(chosenBank ? { bank_name: `${chosenBank.bank_name} (${chosenBank.account_number})` } : {}),
       ...(isOwner ? { branch: selectedBranch } : {}),
-      items: lines.map((l) => ({ product_id: l.id, name: l.name, qty: l.qty, unit_price: l.price })),
+      items: lines.map((line) => ({
+        product_id: line.id,
+        name: line.name,
+        qty: line.qty,
+        sell_unit: line.sell_unit,
+        unit_name: line.unit_name,
+        unit_price: line.price,
+      })),
     };
     await putOutbox(transaction);
     // Kurangi stok lokal (state & IndexedDB) agar saat mode offline stok langsung berkurang
-    const qtyById = new Map(lines.map((l) => [l.id, l.qty]));
+    const stockQtyById = new Map();
+    for (const line of lines) {
+      stockQtyById.set(line.id, (stockQtyById.get(line.id) || 0) + line.qty * line.multiplier);
+    }
     const nextProducts = products.map((p) => {
-      const bought = qtyById.get(p.id);
+      const bought = stockQtyById.get(p.id);
       if (!bought) return p;
       const curBranch = branchStockKey ? Math.max(0, Number(p[branchStockKey]) || 0) : 0;
       const nextBranch = Math.max(0, curBranch - bought);
@@ -468,10 +547,12 @@ export default function Kasir() {
           ) : (
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4">
               {shown.map((p) => {
-                const inCart = cart[p.id]?.qty;
                 const avail = getAvailableStock(p);
+                const productLines = lines.filter((line) => line.id === p.id);
+                const inCart = productLines.reduce((sum, line) => sum + line.qty, 0);
+                const stockInCart = productLines.reduce((sum, line) => sum + line.qty * line.multiplier, 0);
                 const isOutOfStock = avail <= 0;
-                const isMaxInCart = (inCart || 0) >= avail;
+                const isMaxInCart = stockInCart >= avail;
                 return (
                   <button
                     key={p.id}
@@ -483,7 +564,7 @@ export default function Kasir() {
                         : 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#D6212A]'
                     }`}
                     onClick={() => add(p)}
-                    aria-label={`Tambah ${p.name}, ${rupiah(p.price)}`}
+                    aria-label={`Tambah ${p.name}, ${rupiah(p.price)} per ${p.unit}`}
                   >
                     {/* Placeholder Gambar Produk Modern */}
                     <div className="img-placeholder bg-gradient-to-br from-[#F8FAFC] to-[#F1F5F9] border-b border-[#E2E8F0]">
@@ -511,7 +592,7 @@ export default function Kasir() {
                               : 'bg-white/90 text-[#334155] border border-[#E2E8F0] shadow-2xs'
                           }`}
                         >
-                          Stok: {avail}
+                          Stok: {formatProductStock(avail, p)}
                         </span>
                       </div>
                     </div>
@@ -524,11 +605,16 @@ export default function Kasir() {
                       <span className="mt-0.5 text-xs text-[#94A3B8]">
                         per {p.unit} &middot; {p.sku}
                       </span>
+                      {p.pack_unit && (
+                        <span className="mt-1 text-[11px] font-semibold text-[#64748B]">
+                          {rupiah(p.pack_price)} / {p.pack_unit}
+                        </span>
+                      )}
 
                       <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-2">
                         {/* Harga Toko Bersih Tanpa Background Norak */}
                         <span className="text-base font-bold font-mono text-[#D6212A]">
-                          {rupiah(p.price)}
+                          {rupiah(p.price)} / {p.unit}
                         </span>
                         <div
                           className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
@@ -585,26 +671,42 @@ export default function Kasir() {
               lines.map((l) => {
                 const p = byId.get(l.id);
                 const avail = getAvailableStock(p);
-                const isMax = l.qty >= avail;
+                const otherStock = cartStockForProduct(cart, l.id, l.key);
+                const maxQty = Math.floor(Math.max(0, avail - otherStock) / l.multiplier);
+                const isMax = l.qty >= maxQty;
                 return (
-                  <div key={l.id} className="py-3 first:pt-0 last:pb-0">
+                  <div key={l.key} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-sm text-[#1E293B] line-clamp-1">{l.name}</p>
-                        <span className="text-[11px] text-[#64748B]">Sisa stok: {avail}</span>
+                        <span className="text-[11px] text-[#64748B]">Sisa stok: {formatProductStock(avail, p)}</span>
                       </div>
                       <span className="font-mono font-bold text-sm text-[#0F172A] shrink-0">
                         {rupiah(l.price * l.qty)}
                       </span>
                     </div>
 
+                    {p?.pack_unit && (
+                      <div className="mt-2">
+                        <label htmlFor={`sale-unit-${l.key}`} className="sr-only">Satuan {l.name}</label>
+                        <Select
+                          id={`sale-unit-${l.key}`}
+                          className="max-w-40"
+                          value={l.sell_unit}
+                          onChange={(event) => setSaleUnit(l.key, event.target.value)}
+                        >
+                          <option value="unit">{p.unit}</option>
+                          <option value="pack">{p.pack_unit}</option>
+                        </Select>
+                      </div>
+                    )}
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center gap-1.5 border border-[#E2E8F0] rounded-lg p-0.5 bg-[#F8FAFC]">
                         <button
                           type="button"
                           className="flex h-6 w-6 items-center justify-center rounded-md bg-white hover:bg-[#F1F5F9] text-[#475569] shadow-xs"
                           aria-label={`Kurangi ${l.name}`}
-                          onClick={() => (l.qty > 1 ? setQty(l.id, l.qty - 1) : remove(l.id))}
+                          onClick={() => (l.qty > 1 ? setQty(l.key, l.qty - 1) : remove(l.key))}
                         >
                           {l.qty > 1 ? <Minus size={13} /> : <Trash2 size={13} className="text-[#DC2626]" />}
                         </button>
@@ -613,7 +715,7 @@ export default function Kasir() {
                           className="w-10 text-center font-semibold text-xs bg-transparent border-0 focus:outline-none"
                           inputMode="numeric"
                           value={l.qty}
-                          onChange={(e) => setQty(l.id, Number(e.target.value))}
+                          onChange={(e) => setQty(l.key, Number(e.target.value))}
                         />
                         <button
                           type="button"
@@ -624,14 +726,14 @@ export default function Kasir() {
                               : 'bg-white hover:bg-[#F1F5F9] text-[#475569] cursor-pointer'
                           }`}
                           aria-label={`Tambah ${l.name}`}
-                          onClick={() => setQty(l.id, l.qty + 1)}
+                          onClick={() => setQty(l.key, l.qty + 1)}
                         >
                           <Plus size={13} />
                         </button>
                       </div>
 
                       <span className="text-xs text-[#64748B]">
-                        @ {rupiah(l.price)}
+                        {l.qty} {l.unit_name} × {rupiah(l.price)}
                       </span>
                     </div>
                   </div>

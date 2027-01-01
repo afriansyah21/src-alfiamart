@@ -22,6 +22,9 @@ export const productCreateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150).required(),
   category: Joi.string().trim().max(60).default('Lainnya'),
   unit: Joi.string().trim().max(20).default('pcs'),
+  pack_unit: Joi.string().trim().min(1).max(20).allow(null).default(null),
+  pack_size: Joi.number().integer().min(2).max(100_000).allow(null).default(null),
+  pack_price: price.allow(null).default(null),
   price: price.required(),
   stock: stock.default(2),
   stock_alfiamart1: stock.default(1),
@@ -35,6 +38,9 @@ export const productUpdateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150),
   category: Joi.string().trim().max(60),
   unit: Joi.string().trim().max(20),
+  pack_unit: Joi.string().trim().min(1).max(20).allow(null),
+  pack_size: Joi.number().integer().min(2).max(100_000).allow(null),
+  pack_price: price.allow(null),
   price,
   stock,
   stock_alfiamart1: stock,
@@ -62,6 +68,9 @@ export const importRowSchema = Joi.object({
   name: Joi.string().trim().min(1).max(150).required(),
   category: Joi.string().trim().max(60),
   unit: Joi.string().trim().max(20),
+  pack_unit: Joi.string().trim().min(1).max(20).allow(null),
+  pack_size: Joi.number().integer().min(2).max(100_000).allow(null),
+  pack_price: price.allow(null),
   price,
   stock_alfiamart1: stock,
   stock_alfiamart2: stock,
@@ -76,6 +85,7 @@ const occurredAt = Joi.date().iso().custom((value, helpers) =>
 const transactionItemSchema = Joi.object({
   product_id: Joi.string().guid().required(),
   qty: Joi.number().integer().min(1).max(1000).required(),
+  sell_unit: Joi.string().valid('unit', 'pack').default('unit'),
 });
 
 export const transactionSchema = Joi.object({

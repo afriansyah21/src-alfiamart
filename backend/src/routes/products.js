@@ -2,12 +2,28 @@ import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { validate } from '../middleware/validate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { conflict, notFound } from '../errors.js';
+import { badRequest, conflict, notFound } from '../errors.js';
 import {
   productCreateSchema, productUpdateSchema, productListQuery, idParam, historyIdParam, importSchema, importRowSchema,
 } from '../schemas.js';
 
-const FIELDS = 'id, sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description, is_active, created_at, updated_at';
+const FIELDS = 'id, sku, name, category, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description, is_active, created_at, updated_at';
+
+function assertPackConfig(product) {
+  const hasPack = product.pack_unit != null;
+  if (!hasPack) {
+    if (product.pack_size != null || product.pack_price != null) {
+      throw badRequest('Satuan pack, isi pack, dan harga pack harus diisi bersama');
+    }
+    return;
+  }
+  if (!Number.isInteger(product.pack_size) || product.pack_size < 2 || !Number.isInteger(product.pack_price)) {
+    throw badRequest('Isi pack minimal 2 satuan dan harga pack wajib berupa angka');
+  }
+  if (product.pack_unit.toLocaleLowerCase() === product.unit.toLocaleLowerCase()) {
+    throw badRequest('Satuan pack harus berbeda dari satuan dasar');
+  }
+}
 
 async function searchProducts({ q, category, page, limit }, { onlyActive }) {
   const where = ['deleted_at IS NULL'];
@@ -49,7 +65,13 @@ router.get('/options', requireRole('owner'), async (_req, res, next) => {
     const { rows: [options] } = await query(
       `SELECT
          ARRAY(SELECT DISTINCT category FROM products WHERE deleted_at IS NULL ORDER BY category) AS categories,
-         ARRAY(SELECT DISTINCT unit FROM products WHERE deleted_at IS NULL ORDER BY unit) AS units`
+         ARRAY(
+           SELECT DISTINCT unit FROM (
+             SELECT unit FROM products WHERE deleted_at IS NULL
+             UNION
+             SELECT pack_unit AS unit FROM products WHERE deleted_at IS NULL AND pack_unit IS NOT NULL
+           ) product_units ORDER BY unit
+         ) AS units`
     );
     res.json({ success: true, data: options });
   } catch (err) { next(err); }
@@ -74,15 +96,16 @@ router.get('/:id', validate(idParam, 'params'), async (req, res, next) => {
 router.post('/', requireRole('owner'), validate(productCreateSchema), async (req, res, next) => {
   try {
     const p = req.valid.body;
+    assertPackConfig(p);
     const product = await withTransaction(async (c) => {
       // Total stok selalu dihitung dari stok cabang (nilai `stock` dari klien diabaikan)
       const s1 = p.stock_alfiamart1;
       const s2 = p.stock_alfiamart2;
       const totalStock = s1 + s2;
       const { rows } = await c.query(
-        `INSERT INTO products (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${FIELDS}`,
-        [p.sku, p.name, p.category, p.unit, p.price, totalStock, s1, s2, p.image_url || null, p.description || null]);
+        `INSERT INTO products (sku, name, category, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${FIELDS}`,
+        [p.sku, p.name, p.category, p.unit, p.price, p.pack_unit, p.pack_size, p.pack_price, totalStock, s1, s2, p.image_url || null, p.description || null]);
       await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1, NULL, $2, $3, 'manual')`,
         [rows[0].id, p.price, req.user.id]);
       return rows[0];
@@ -99,6 +122,11 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       const cur = (await c.query('SELECT * FROM products WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!cur) throw notFound('Produk tidak ditemukan');
       const next = { ...cur, ...changes };
+      if (changes.pack_unit === null) {
+        next.pack_size = null;
+        next.pack_price = null;
+      }
+      assertPackConfig(next);
       
       // Hitung ulang total stok jika cabang diubah
       if (changes.stock_alfiamart1 !== undefined || changes.stock_alfiamart2 !== undefined) {
@@ -120,9 +148,9 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       if (changes.is_active !== undefined || stockChanged) next.auto_disabled_by_stock = false;
       const { rows } = await c.query(
         `UPDATE products 
-         SET sku=$2, name=$3, category=$4, unit=$5, price=$6, stock=$7, stock_alfiamart1=$8, stock_alfiamart2=$9, image_url=$10, description=$11, is_active=$12, auto_disabled_by_stock=$13, updated_at=now()
+         SET sku=$2, name=$3, category=$4, unit=$5, price=$6, pack_unit=$7, pack_size=$8, pack_price=$9, stock=$10, stock_alfiamart1=$11, stock_alfiamart2=$12, image_url=$13, description=$14, is_active=$15, auto_disabled_by_stock=$16, updated_at=now()
          WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.sku, next.name, next.category, next.unit, next.price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
+        [id, next.sku, next.name, next.category, next.unit, next.price, next.pack_unit, next.pack_size, next.pack_price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);
@@ -182,7 +210,8 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
         if (seen.has(r.sku)) { result.failed += 1; result.errors.push({ row: r.row, sku: r.sku, message: 'SKU muncul lebih dari sekali dalam berkas' }); continue; }
         seen.add(r.sku);
         const cur = (await c.query(
-          `SELECT id, name, category, unit, price, stock_alfiamart1, stock_alfiamart2,
+          `SELECT id, name, category, unit, price, pack_unit, pack_size, pack_price,
+                  stock_alfiamart1, stock_alfiamart2,
                   image_url, description, is_active
            FROM products WHERE sku = $1 FOR UPDATE`,
           [r.sku]
@@ -193,15 +222,26 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
         const description = r.description !== undefined ? r.description || null : cur?.description ?? null;
         const category = r.category ?? cur?.category ?? 'Lainnya';
         const unit = r.unit ?? cur?.unit ?? 'pcs';
+        const packUnit = r.pack_unit !== undefined ? r.pack_unit : cur?.pack_unit ?? null;
+        const packSize = r.pack_size !== undefined ? r.pack_size : cur?.pack_size ?? null;
+        const packPrice = r.pack_price !== undefined ? r.pack_price : cur?.pack_price ?? null;
         const isActive = r.is_active ?? cur?.is_active ?? true;
+        try {
+          assertPackConfig({ unit, pack_unit: packUnit, pack_size: packSize, pack_price: packPrice });
+        } catch (err) {
+          result.failed += 1;
+          result.errors.push({ row: r.row, sku: r.sku, message: err.message });
+          continue;
+        }
         if (!cur) {
           const id = (await c.query(
             `INSERT INTO products
-               (sku, name, category, unit, price, stock, stock_alfiamart1, stock_alfiamart2,
+               (sku, name, category, unit, price, pack_unit, pack_size, pack_price,
+                stock, stock_alfiamart1, stock_alfiamart2,
                 image_url, description, is_active)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-            [r.sku, r.name, category, unit, r.price, stock1 + stock2, stock1, stock2,
-              imageUrl, description, isActive]
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+            [r.sku, r.name, category, unit, r.price, packUnit, packSize, packPrice,
+              stock1 + stock2, stock1, stock2, imageUrl, description, isActive]
           )).rows[0].id;
           await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,NULL,$2,$3,'import')`, [id, r.price, req.user.id]);
           result.created += 1;
@@ -210,6 +250,9 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
             cur.category !== category ||
             cur.unit !== unit ||
             cur.price !== r.price ||
+            cur.pack_unit !== packUnit ||
+            cur.pack_size !== packSize ||
+            cur.pack_price !== packPrice ||
             cur.stock_alfiamart1 !== stock1 ||
             cur.stock_alfiamart2 !== stock2 ||
             cur.image_url !== imageUrl ||
@@ -217,14 +260,14 @@ router.post('/import', requireRole('owner'), validate(importSchema), async (req,
             cur.is_active !== isActive;
           await c.query(
             `UPDATE products
-             SET name=$2, category=$3, unit=$4, price=$5, stock=$6,
-                 stock_alfiamart1=$7, stock_alfiamart2=$8, image_url=$9,
-                 description=$10, is_active=$11,
-                 auto_disabled_by_stock=CASE WHEN $12 THEN FALSE ELSE auto_disabled_by_stock END,
+             SET name=$2, category=$3, unit=$4, price=$5, pack_unit=$6, pack_size=$7, pack_price=$8,
+                 stock=$9, stock_alfiamart1=$10, stock_alfiamart2=$11, image_url=$12,
+                 description=$13, is_active=$14,
+                 auto_disabled_by_stock=CASE WHEN $15 THEN FALSE ELSE auto_disabled_by_stock END,
                  updated_at=now()
              WHERE id=$1`,
-            [cur.id, r.name, category, unit, r.price, stock1 + stock2, stock1, stock2,
-              imageUrl, description, isActive, r.is_active !== undefined]
+            [cur.id, r.name, category, unit, r.price, packUnit, packSize, packPrice,
+              stock1 + stock2, stock1, stock2, imageUrl, description, isActive, r.is_active !== undefined]
           );
           if (cur.price !== r.price) {
             await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'import')`,
