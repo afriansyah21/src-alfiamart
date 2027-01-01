@@ -111,19 +111,28 @@ Kalau push ke `fork` ditolak karena riwayatnya berbeda (misalnya riwayat `dev_fa
 bahwa fork tidak punya commit sendiri, lalu jalankan `git fetch fork` dan `git push --force-with-lease fork dev_fadhil`.
 Fork hanya diisi dari laptop ini, jadi menimpanya aman. Jangan pakai cara ini untuk `origin`.
 
-## Integrasi ke web app (iframe)
+## Integrasi ke web app
 
 Dasbor online: https://src-alfiamart-dasbor.streamlit.app
 
-Sudah terpasang di web app: menu **Analitik** (khusus owner) membuka `/dasbor-analitik`, kodenya di
-[`frontend/src/pages/DasborAnalitik.jsx`](../../frontend/src/pages/DasborAnalitik.jsx). Halaman itu:
+Menu **Analitik** (khusus owner) membuka `/dasbor-analitik`. Halaman utama menampilkan ringkasan omzet, tren
+harian, dan laba kotor dari API aplikasi; endpoint analitik membaca transaksi database, mengabaikan transaksi yang
+dibatalkan, menerapkan filter cabang, dan mengelompokkan tanggal dalam zona waktu WIB. Harga modal dicatat per
+satuan dasar produk tanpa pack. Produk yang dibeli per pack menyimpan modal beli per pack; backend membaginya
+dengan isi pack untuk mendapatkan HPP satuan dasar. HPP tersebut disalin ke setiap item transaksi sebagai snapshot.
+Laba kotor tidak ditampilkan bila
+masih ada item pada periode yang belum memiliki snapshot HPP; transaksi lama tidak dapat dihitung ulang secara
+akurat tanpa data modal historis. Implementasinya ada di
+[`frontend/src/pages/DasborAnalitik.jsx`](../../frontend/src/pages/DasborAnalitik.jsx) dan
+[`backend/src/routes/analytics.js`](../../backend/src/routes/analytics.js).
 
-- memuat dasbor lewat iframe ke `https://src-alfiamart-dasbor.streamlit.app/?embed=true`. Parameter `?embed=true`
-  menyembunyikan menu Streamlit;
-- memberi iframe atribut `sandbox` yang tidak mengizinkan tab baru, supaya link "Fullscreen" tidak membawa owner ke
-  halaman profil Streamlit;
-- punya tombol **Bangunkan dasbor** saat app tidur. Tombol bangun bawaan Streamlit tidak jalan di dalam iframe, jadi
-  halaman membuka jendela kecil untuk membangunkannya, lalu menutupnya sendiri begitu dasbor menyala.
+Isi **Harga modal per satuan** untuk produk tanpa pack atau **Modal beli per pack** untuk produk pack agar transaksi
+berikutnya dapat dihitung labanya. HPP produk pack lama tidak dikonversi otomatis karena harga beli historis tidak
+diketahui. Untuk database yang sudah ada, jalankan migrasi skema (`npm run db:init` dari folder `backend/`) sebelum
+menjalankan versi backend ini.
+
+Streamlit dipertahankan untuk eksplorasi analitik Data Science dan dapat dibuka dari halaman Analitik. Dasbor Streamlit
+yang di-deploy masih menggunakan data simulasi; jangan gunakan angkanya sebagai pengganti metrik transaksi live.
 
 Kalau alamat dasbor pindah, isi `VITE_DASBOR_URL` di `frontend/.env` (contoh di `frontend/.env.example`), tanpa
 mengubah kode.

@@ -15,6 +15,8 @@ const LABELS = {
   category: 'Kategori',
   unit: 'Satuan',
   price: 'Harga',
+  cost_price: 'HPP per satuan dasar',
+  cost_pack_price: 'Modal beli per pack',
   pack_unit: 'Satuan pack',
   pack_size: 'Isi per pack',
   pack_price: 'Harga per pack',
@@ -23,6 +25,11 @@ const LABELS = {
   image_url: 'Gambar Produk',
   description: 'Deskripsi Produk',
 };
+
+function parseOptionalPrice(value) {
+  const parsed = parsePrice(value);
+  return parsed === '' ? null : parsed;
+}
 
 export default function ProductForm({ product, categories = [], units = [], onClose, onSaved }) {
   const editing = Boolean(product);
@@ -34,6 +41,8 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     category:         product?.category         ?? 'Sembako',
     unit:             product?.unit             ?? 'pcs',
     price:            product ? String(product.price) : '',
+    cost_price:       !product?.pack_unit && product?.cost_price != null ? String(product.cost_price) : '',
+    cost_pack_price:  product?.pack_unit && product?.cost_pack_price != null ? String(product.cost_pack_price) : '',
     pack_unit:        product?.pack_unit        ?? 'pack',
     pack_size:        product?.pack_size != null ? String(product.pack_size) : '12',
     pack_price:       product?.pack_price != null ? String(product.pack_price) : '',
@@ -88,6 +97,10 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     if (!form.sku.trim()) e.sku = 'SKU wajib diisi';
     if (!form.name.trim()) e.name = 'Nama produk wajib diisi';
     if (parsePrice(form.price) === '') e.price = 'Harga wajib diisi dengan angka';
+    const costField = hasPackUnit ? 'cost_pack_price' : 'cost_price';
+    if (form[costField].trim() !== '' && parsePrice(form[costField]) === '') {
+      e[costField] = 'Harga modal harus berupa angka';
+    }
     if (hasPackUnit) {
       if (!form.pack_unit.trim()) e.pack_unit = 'Satuan pack wajib diisi';
       if (!Number.isInteger(Number(form.pack_size)) || Number(form.pack_size) < 2) e.pack_size = 'Isi pack minimal 2 pcs';
@@ -125,6 +138,14 @@ export default function ProductForm({ product, categories = [], units = [], onCl
   const changes = editing
     ? Object.keys(LABELS).filter((k) => {
         if (k === 'price') return String(parsePrice(form.price)) !== String(product.price);
+        if (k === 'cost_price') {
+          if (hasPackUnit) return product.cost_price != null;
+          return parseOptionalPrice(form.cost_price) !== (product.cost_price ?? null);
+        }
+        if (k === 'cost_pack_price') {
+          if (!hasPackUnit) return product.cost_pack_price != null;
+          return parseOptionalPrice(form.cost_pack_price) !== (product.cost_pack_price ?? null);
+        }
         if (k === 'pack_unit') return (hasPackUnit ? form.pack_unit.trim() : null) !== (product.pack_unit || null);
         if (k === 'pack_size') return (hasPackUnit ? Number(form.pack_size) : null) !== (product.pack_size ?? null);
         if (k === 'pack_price') return (hasPackUnit ? parsePrice(form.pack_price) : null) !== (product.pack_price ?? null);
@@ -148,6 +169,8 @@ export default function ProductForm({ product, categories = [], units = [], onCl
         category:         form.category.trim() || 'Lainnya',
         unit:             form.unit.trim() || 'pcs',
         price:            parsePrice(form.price),
+        cost_price:       hasPackUnit ? null : parseOptionalPrice(form.cost_price),
+        cost_pack_price:  hasPackUnit ? parseOptionalPrice(form.cost_pack_price) : null,
         pack_unit:        hasPackUnit ? form.pack_unit.trim() : null,
         pack_size:        hasPackUnit ? Number(form.pack_size) : null,
         pack_price:       hasPackUnit ? parsePrice(form.pack_price) : null,
@@ -207,7 +230,16 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     if (k === 'stock_alfiamart1' || k === 'stock_alfiamart2') {
       return formatProductStock(Number(form[k]), packConfig);
     }
-    return k === 'price' ? rupiah(parsePrice(form.price)) : String(form[k] ?? '').trim();
+    if (k === 'price') return rupiah(parsePrice(form.price));
+    if (k === 'cost_price') {
+      if (hasPackUnit) return 'Tidak dipakai untuk produk pack';
+      return form.cost_price.trim() ? rupiah(parsePrice(form.cost_price)) : 'Belum diisi';
+    }
+    if (k === 'cost_pack_price') {
+      if (!hasPackUnit) return 'Tidak dipakai tanpa satuan pack';
+      return form.cost_pack_price.trim() ? rupiah(parsePrice(form.cost_pack_price)) : 'Belum diisi';
+    }
+    return String(form[k] ?? '').trim();
   };
   const showPreviousValue = (k) => {
     if (k === 'pack_unit') return product.pack_unit || 'Tidak dijual per pack';
@@ -216,8 +248,12 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     if (k === 'stock_alfiamart1' || k === 'stock_alfiamart2') {
       return formatProductStock(product[k], product);
     }
-    return k === 'price' ? rupiah(product.price) : String(product[k] ?? '').trim();
+    if (k === 'price') return rupiah(product.price);
+    if (k === 'cost_price') return product.cost_price == null ? 'Belum diisi' : rupiah(product.cost_price);
+    if (k === 'cost_pack_price') return product.cost_pack_price == null ? 'Belum diisi' : rupiah(product.cost_pack_price);
+    return String(product[k] ?? '').trim();
   };
+  const costField = hasPackUnit ? 'cost_pack_price' : 'cost_price';
 
   return (
     <Modal title={editing ? 'Ubah produk' : 'Tambah produk'} onClose={onClose}>
@@ -225,7 +261,8 @@ export default function ProductForm({ product, categories = [], units = [], onCl
         /* ── Pratinjau perubahan ── */
         <div>
           <p className="mb-4 text-sm text-[#5F6670]">
-            Periksa perubahan berikut sebelum disimpan. Harga baru langsung dipakai kasir dan katalog.
+            Periksa perubahan berikut sebelum disimpan. Harga jual baru langsung dipakai kasir dan katalog; harga modal
+            baru digunakan untuk transaksi berikutnya.
           </p>
           <ul className="divide-y divide-[#E3E5E8] rounded-lg border border-[#E3E5E8]">
             {changes.map((k) => (
@@ -384,6 +421,26 @@ export default function ProductForm({ product, categories = [], units = [], onCl
             {errors.price
               ? <p className="error-text mt-1">{errors.price}</p>
               : <p className="hint mt-1">Hanya angka.</p>}
+          </div>
+          <div>
+            <label htmlFor={costField} className="label">
+              {hasPackUnit ? `Modal beli per ${form.pack_unit || 'pack'} (rupiah)` : `Harga modal per ${form.unit || 'satuan'} (rupiah)`}
+            </label>
+            <input
+              id={costField}
+              className="field"
+              inputMode="numeric"
+              value={form[costField]}
+              onChange={set(costField)}
+              placeholder={hasPackUnit ? 'Opsional, harga beli satu pack' : 'Opsional, harga beli satu satuan'}
+            />
+            {errors[costField]
+              ? <p className="error-text mt-1">{errors[costField]}</p>
+              : <p className="hint mt-1">
+                {hasPackUnit
+                  ? `Masukkan harga beli satu pack isi ${form.pack_size || '…'} ${form.unit || 'satuan'}. HPP per satuan dihitung otomatis.`
+                  : 'Kosong berarti HPP transaksi belum diketahui.'}
+              </p>}
           </div>
           <div className="space-y-3 rounded-lg border border-[#E2E8F0] p-3">
             <label className="flex items-center gap-2 text-sm font-semibold text-[#334155]">

@@ -8,12 +8,16 @@ import {
 } from '../schemas.js';
 
 const FIELDS = 'id, sku, name, category, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description, is_active, created_at, updated_at';
+const OWNER_FIELDS = `${FIELDS}, cost_price, cost_pack_price`;
 
 function assertPackConfig(product) {
   const hasPack = product.pack_unit != null;
   if (!hasPack) {
     if (product.pack_size != null || product.pack_price != null) {
       throw badRequest('Satuan pack, isi pack, dan harga pack harus diisi bersama');
+    }
+    if (product.cost_pack_price != null) {
+      throw badRequest('Harga modal per pack hanya berlaku untuk produk yang memiliki satuan pack');
     }
     return;
   }
@@ -25,7 +29,7 @@ function assertPackConfig(product) {
   }
 }
 
-async function searchProducts({ q, category, page, limit }, { onlyActive }) {
+async function searchProducts({ q, category, page, limit }, { onlyActive, includeCost = false }) {
   const where = ['deleted_at IS NULL'];
   const params = [];
   if (onlyActive) where.push('is_active = TRUE');
@@ -35,7 +39,7 @@ async function searchProducts({ q, category, page, limit }, { onlyActive }) {
   const total = Number((await query(`SELECT count(*) FROM products ${clause}`, params)).rows[0].count);
   params.push(limit, (page - 1) * limit);
   const { rows } = await query(
-    `SELECT ${FIELDS} FROM products ${clause} ORDER BY name ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+    `SELECT ${includeCost ? OWNER_FIELDS : FIELDS} FROM products ${clause} ORDER BY name ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return { rows, meta: { page, limit, total } };
 }
 
@@ -80,14 +84,20 @@ router.get('/options', requireRole('owner'), async (_req, res, next) => {
 router.get('/', validate(productListQuery, 'query'), async (req, res, next) => {
   try {
     // Kasir hanya melihat produk aktif; owner melihat semua
-    const { rows, meta } = await searchProducts(req.valid.query, { onlyActive: req.user.role !== 'owner' });
+    const { rows, meta } = await searchProducts(req.valid.query, {
+      onlyActive: req.user.role !== 'owner',
+      includeCost: req.user.role === 'owner',
+    });
     res.json({ success: true, data: rows, meta });
   } catch (err) { next(err); }
 });
 
 router.get('/:id', validate(idParam, 'params'), async (req, res, next) => {
   try {
-    const { rows } = await query(`SELECT ${FIELDS} FROM products WHERE id = $1`, [req.valid.params.id]);
+    const { rows } = await query(
+      `SELECT ${req.user.role === 'owner' ? OWNER_FIELDS : FIELDS} FROM products WHERE id = $1`,
+      [req.valid.params.id]
+    );
     if (!rows[0] || (!rows[0].is_active && req.user.role !== 'owner')) throw notFound('Produk tidak ditemukan');
     res.json({ success: true, data: rows[0] });
   } catch (err) { next(err); }
@@ -103,9 +113,9 @@ router.post('/', requireRole('owner'), validate(productCreateSchema), async (req
       const s2 = p.stock_alfiamart2;
       const totalStock = s1 + s2;
       const { rows } = await c.query(
-        `INSERT INTO products (sku, name, category, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${FIELDS}`,
-        [p.sku, p.name, p.category, p.unit, p.price, p.pack_unit, p.pack_size, p.pack_price, totalStock, s1, s2, p.image_url || null, p.description || null]);
+        `INSERT INTO products (sku, name, category, unit, price, cost_price, cost_pack_price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, image_url, description)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING ${OWNER_FIELDS}`,
+        [p.sku, p.name, p.category, p.unit, p.price, p.cost_price, p.cost_pack_price, p.pack_unit, p.pack_size, p.pack_price, totalStock, s1, s2, p.image_url || null, p.description || null]);
       await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1, NULL, $2, $3, 'manual')`,
         [rows[0].id, p.price, req.user.id]);
       return rows[0];
@@ -148,9 +158,9 @@ router.patch('/:id', requireRole('owner'), validate(idParam, 'params'), validate
       if (changes.is_active !== undefined || stockChanged) next.auto_disabled_by_stock = false;
       const { rows } = await c.query(
         `UPDATE products 
-         SET sku=$2, name=$3, category=$4, unit=$5, price=$6, pack_unit=$7, pack_size=$8, pack_price=$9, stock=$10, stock_alfiamart1=$11, stock_alfiamart2=$12, image_url=$13, description=$14, is_active=$15, auto_disabled_by_stock=$16, updated_at=now()
-         WHERE id=$1 RETURNING ${FIELDS}`,
-        [id, next.sku, next.name, next.category, next.unit, next.price, next.pack_unit, next.pack_size, next.pack_price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock]);
+         SET sku=$2, name=$3, category=$4, unit=$5, price=$6, pack_unit=$7, pack_size=$8, pack_price=$9, stock=$10, stock_alfiamart1=$11, stock_alfiamart2=$12, image_url=$13, description=$14, is_active=$15, auto_disabled_by_stock=$16, cost_price=$17, cost_pack_price=$18, updated_at=now()
+         WHERE id=$1 RETURNING ${OWNER_FIELDS}`,
+        [id, next.sku, next.name, next.category, next.unit, next.price, next.pack_unit, next.pack_size, next.pack_price, next.stock, next.stock_alfiamart1, next.stock_alfiamart2, next.image_url || null, next.description || null, next.is_active, next.auto_disabled_by_stock, next.cost_price ?? null, next.cost_pack_price ?? null]);
       if (changes.price !== undefined && changes.price !== cur.price) {
         await c.query(`INSERT INTO price_history (product_id, old_price, new_price, changed_by, source) VALUES ($1,$2,$3,$4,'manual')`,
           [id, cur.price, changes.price, req.user.id]);

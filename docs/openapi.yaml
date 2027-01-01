@@ -33,6 +33,8 @@ components:
         category: { type: string, example: Sembako }
         unit: { type: string, example: karung }
         price: { type: integer, example: 68000 }
+        cost_price: { type: integer, nullable: true, description: "HPP per satuan dasar untuk produk tanpa pack; hanya dikirim ke owner" }
+        cost_pack_price: { type: integer, nullable: true, description: "Modal beli per pack untuk produk pack; hanya dikirim ke owner" }
         is_active: { type: boolean }
         updated_at: { type: string, format: date-time }
     TransactionInput:
@@ -133,7 +135,7 @@ paths:
     post:
       summary: Tambah produk (owner)
       security: [{ bearer: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sku, name, price], properties: { sku: { type: string }, name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer, minimum: 0 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sku, name, price], properties: { sku: { type: string }, name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer, minimum: 0 }, cost_price: { type: integer, nullable: true, description: "HPP per satuan dasar untuk produk tanpa pack" }, cost_pack_price: { type: integer, nullable: true, description: "Modal beli per pack untuk produk pack" } } } } } }
       responses: { "201": { description: Product }, "400": { description: Validasi gagal }, "409": { description: "SKU_EXISTS" } }
   /products/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -141,7 +143,7 @@ paths:
     patch:
       summary: Ubah produk (owner); perubahan harga otomatis masuk riwayat
       security: [{ bearer: [] }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer }, is_active: { type: boolean } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, category: { type: string }, unit: { type: string }, price: { type: integer }, cost_price: { type: integer, nullable: true, description: "HPP per satuan dasar untuk produk tanpa pack" }, cost_pack_price: { type: integer, nullable: true, description: "Modal beli per pack untuk produk pack" }, is_active: { type: boolean } } } } } }
       responses: { "200": { description: Product } }
     delete: { summary: Nonaktifkan produk (owner), security: [{ bearer: [] }], responses: { "204": { description: Berhasil } } }
   /products/{id}/price-history:
@@ -204,7 +206,7 @@ paths:
       summary: Detail transaksi beserta item
       security: [{ bearer: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
-      responses: { "200": { description: ok }, "404": { description: Tidak ditemukan } }
+      responses: { "200": { description: "Detail transaksi; unit_cost per satuan dasar hanya dikirim ke owner" }, "404": { description: Tidak ditemukan } }
   /export/products:
     get:
       summary: "Untuk DS/AE: seluruh produk (termasuk nonaktif). Basis pengetahuan RAG (AE) dan analisis (DS)"
@@ -277,5 +279,19 @@ paths:
       responses:
         "200": { description: "Ringkasan sukses atau fallback; fallback mempertahankan facts null" }
         "400": { description: Query tidak valid }
+        "401": { description: Perlu login }
+        "403": { description: Hanya owner }
+  /analytics/sales:
+    get:
+      summary: Analitik omzet dan tren transaksi untuk owner
+      description: Mengecualikan transaksi dibatalkan dan mengelompokkan tanggal berdasarkan zona waktu Asia/Jakarta (WIB). Untuk produk pack, modal beli per pack dibagi isi pack. Laba kotor bernilai null bila ada item yang belum memiliki snapshot HPP.
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date, example: "2026-12-01" } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date, example: "2026-12-30" } }
+        - { name: branch, in: query, required: false, schema: { type: string, enum: [alfiamart1, alfiamart2] } }
+      responses:
+        "200": { description: "data: { from, to, branch, summary: { transactions, revenue, average_ticket, gross_profit, cost_missing_items }, trend: [{ date, transactions, revenue }] }" }
+        "400": { description: Tanggal tidak valid atau rentang melebihi satu tahun }
         "401": { description: Perlu login }
         "403": { description: Hanya owner }

@@ -1,226 +1,291 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlarmClock, CircleCheck, Info, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, ChartColumn, RefreshCw, ShoppingCart, Wallet } from 'lucide-react';
+import api, { errorMessage } from '../api/client.js';
+import { rupiah } from '../format.js';
 
-// Dasbor Streamlit tim Data Science (data-science/dashboard/), ditampilkan lewat iframe.
-// Alamat bisa diganti lewat VITE_DASBOR_URL tanpa mengubah kode.
 const DASBOR_URL = (import.meta.env.VITE_DASBOR_URL || 'https://src-alfiamart-dasbor.streamlit.app').replace(/\/+$/, '');
+const BRANCH_NAMES = { alfiamart1: 'Alfiamart 1', alfiamart2: 'Alfiamart 2' };
+const JAKARTA_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
-// Mode embed resmi Streamlit: tanpa menu, ikon GitHub, dan badge pembuat app.
-const EMBED_URL = `${DASBOR_URL}/?embed=true`;
+function todayInJakarta() {
+  const parts = Object.fromEntries(JAKARTA_DATE.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
-// sandbox tanpa allow-popups dan allow-top-navigation: link "Fullscreen" dan "Built with Streamlit" di footer embed
-// (target=_blank) diblokir browser, jadi owner tidak dibawa ke halaman Streamlit lengkap yang memuat profil pembuat.
-// Script, cookie, form (upload file), dan unduhan tetap diizinkan supaya dasbor berjalan normal.
-const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-downloads';
+function shiftDate(date, days) {
+  const shifted = new Date(`${date}T00:00:00.000Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}
 
-// --- Membangunkan app yang tidur -------------------------------------------------------------------------------
-// App Streamlit Cloud gratis tidur setelah 12 jam tanpa pengunjung. Tombol biru di halaman tidurnya TIDAK berfungsi
-// di dalam iframe: cookie keamanannya (SameSite=Lax) diblokir browser di iframe milik situs lain, sehingga permintaan
-// bangun ditolak (403). Karena itu app dibangunkan lewat jendela kecil (bukan iframe).
-//
-// Status app dicek lewat ikon app di jalur internal Streamlit Cloud (/~/+/favicon.png): gambar termuat = app menyala,
-// gagal = app tidur atau sedang bangun. Gambar boleh dimuat lintas situs tanpa cookie, jadi pengecekan ini jalan dari
-// web app. Dengan begitu jendela kecil hanya dibuka saat app tidur, dan langsung ditutup begitu app menyala, sebelum
-// owner sempat memakai link "Fullscreen" di jendela itu. Jalur /~/+/ bukan API resmi: bila suatu saat berubah,
-// pengecekan selalu "tidur" dan jendela kecil tertutup setelah BATAS_TUNGGU_MS.
-const CEK_URL = `${DASBOR_URL}/~/+/favicon.png`;
-const JEDA_CEK_LATAR_MS = 20000; // pengecekan berkala selama app belum menyala
-const JEDA_CEK_BANGUN_MS = 1500; // pengecekan cepat saat sedang dibangunkan
-const BATAS_TUNGGU_MS = 150000;  // bangun dari tidur biasanya ±30 detik; beri ruang untuk server yang lambat
+function dateLabel(date, options = { day: 'numeric', month: 'short' }) {
+  return new Intl.DateTimeFormat('id-ID', { ...options, timeZone: 'UTC' })
+    .format(new Date(`${date}T00:00:00.000Z`));
+}
 
-const TOMBOL_ABU = {
-  background: '#F1F5F9', color: '#94A3B8', borderColor: '#E2E8F0', boxShadow: 'none', opacity: 1, cursor: 'not-allowed',
-};
-const TOOLTIP_BANGUN = {
-  menyala: 'Dasbor sudah menyala, tidak perlu dibangunkan',
-  cek: 'Sedang mengecek status dasbor…',
-};
+function shortRupiah(value) {
+  if (value >= 1_000_000) return `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(value / 1_000_000)} jt`;
+  if (value >= 1_000) return `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value / 1_000)} rb`;
+  return `Rp${value}`;
+}
 
-function cekMenyala() {
-  return new Promise((selesai) => {
-    const img = new Image();
-    const batas = setTimeout(() => selesai(false), 5000);
-    img.onload = () => { clearTimeout(batas); selesai(img.naturalWidth > 0); };
-    img.onerror = () => { clearTimeout(batas); selesai(false); };
-    img.referrerPolicy = 'no-referrer';
-    img.src = `${CEK_URL}?cek=${Date.now()}`;
+function makeDailySeries(from, to, trend) {
+  const values = new Map(trend.map((item) => [item.date, item]));
+  const count = (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000 + 1;
+  return Array.from({ length: count }, (_, index) => {
+    const date = shiftDate(from, index);
+    return values.get(date) || { date, transactions: 0, revenue: 0 };
   });
 }
 
-export default function DasborAnalitik() {
-  const [muatUlang, setMuatUlang] = useState(0);
-  const [status, setStatus] = useState('cek');  // cek | menyala | tidur
-  const [bangun, setBangun] = useState('diam'); // diam | jendela | selesai | diblokir | gagal
-  const [detik, setDetik] = useState(0);
-  const statusRef = useRef('cek');
-  const jendela = useRef(null);
-  const pewaktu = useRef(null);
-  const mulai = useRef(0);
-  const sedangCek = useRef(false);
-
-  const tutupJendela = () => {
-    clearInterval(pewaktu.current);
-    pewaktu.current = null;
-    if (jendela.current && !jendela.current.closed) jendela.current.close();
-    jendela.current = null;
-  };
-
-  // Cek status; bila app baru saja menyala (sebelumnya tidur), dasbor di iframe dimuat ulang.
-  const perbaruiStatus = useCallback(async () => {
-    if (sedangCek.current) return statusRef.current === 'menyala';
-    sedangCek.current = true;
-    const menyala = await cekMenyala();
-    sedangCek.current = false;
-    const lama = statusRef.current;
-    statusRef.current = menyala ? 'menyala' : 'tidur';
-    setStatus(statusRef.current);
-    if (menyala && lama === 'tidur') setMuatUlang((n) => n + 1);
-    if (!menyala) setBangun((b) => (b === 'selesai' ? 'diam' : b)); // app tertidur lagi: hapus pesan "sudah menyala"
-    return menyala;
-  }, []);
-
-  useEffect(() => {
-    perbaruiStatus();
-    const latar = setInterval(() => {
-      if (statusRef.current !== 'menyala' && !pewaktu.current) perbaruiStatus();
-    }, JEDA_CEK_LATAR_MS);
-    return () => {
-      clearInterval(latar);
-      clearInterval(pewaktu.current);
-      if (jendela.current && !jendela.current.closed) jendela.current.close();
-    };
-  }, [perbaruiStatus]);
-
-  const bangunkan = () => {
-    tutupJendela();
-    if (statusRef.current === 'menyala') {
-      setMuatUlang((n) => n + 1);
-      setBangun('selesai');
-      return;
-    }
-    const lebar = 560;
-    const tinggi = 460;
-    const kiri = Math.round(window.screenX + (window.outerWidth - lebar) / 2);
-    const atas = Math.round(window.screenY + (window.outerHeight - tinggi) / 2);
-    const w = window.open('', 'bangunkan-dasbor', `popup,width=${lebar},height=${tinggi},left=${kiri},top=${atas}`);
-    if (!w) {
-      setBangun('diblokir');
-      return;
-    }
-    // Putuskan akses balik dari jendela kecil ke halaman ini, lalu buka halaman Streamlit di dalamnya. Bila jendela
-    // bernama sama masih terbuka dari percobaan sebelumnya (sudah berisi Streamlit), opener tidak bisa diubah: lewati.
-    try {
-      w.opener = null;
-    } catch {
-      /* jendela lama dari percobaan sebelumnya */
-    }
-    w.location.href = EMBED_URL;
-    jendela.current = w;
-    mulai.current = Date.now();
-    setDetik(0);
-    setBangun('jendela');
-
-    pewaktu.current = setInterval(async () => {
-      setDetik(Math.round((Date.now() - mulai.current) / 1000));
-      if (await perbaruiStatus()) {
-        tutupJendela();
-        setMuatUlang((n) => n + 1);
-        setBangun('selesai');
-      } else if (Date.now() - mulai.current > BATAS_TUNGGU_MS) {
-        tutupJendela();
-        setBangun('gagal');
-      }
-    }, JEDA_CEK_BANGUN_MS);
-  };
-
-  const pesan = {
-    jendela: (
-      <>
-        Jendela kecil sudah terbuka. Klik tombol biru <b>Yes, get this app back up!</b> di jendela itu. Dasbor menyala
-        dalam sekitar 30 detik; jendela kecil akan tertutup sendiri dan dasbor di bawah dimuat ulang otomatis
-        ({detik} detik).
-      </>
-    ),
-    selesai: <>Dasbor sudah menyala.</>,
-    diblokir: (
-      <>
-        Browser memblokir jendela kecil. Izinkan pop-up untuk situs ini (ikon di ujung kanan kolom alamat), lalu klik{' '}
-        <b>Bangunkan dasbor</b> lagi.
-      </>
-    ),
-    gagal: (
-      <>
-        Dasbor belum menyala setelah {Math.round(BATAS_TUNGGU_MS / 60000)} menit. Klik <b>Bangunkan dasbor</b> lagi dan
-        pastikan tombol biru di jendela kecil sudah diklik.
-      </>
-    ),
-  };
-  let isiPesan = pesan[bangun];
-  if (!isiPesan && status === 'tidur') {
-    isiPesan = (
-      <>
-        Dasbor sedang tidur karena lebih dari 12 jam tidak dibuka. Klik <b>Bangunkan dasbor</b>, lalu klik tombol biru di
-        jendela kecil yang terbuka. Tombol biru di kotak dasbor di bawah tidak bisa dipakai dari halaman ini.
-      </>
-    );
-  }
-  const gayaPesan = {
-    selesai: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]',
-    diblokir: 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]',
-    gagal: 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]',
-  }[bangun] || 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]';
+function SalesChart({ from, to, trend }) {
+  const series = useMemo(() => makeDailySeries(from, to, trend), [from, to, trend]);
+  const width = 800;
+  const height = 260;
+  const left = 64;
+  const right = 12;
+  const top = 14;
+  const bottom = 38;
+  const chartWidth = width - left - right;
+  const chartHeight = height - top - bottom;
+  const max = Math.max(1, ...series.map((item) => item.revenue));
+  const step = chartWidth / Math.max(series.length, 1);
+  const tickIndexes = [...new Set([0, Math.floor((series.length - 1) / 2), series.length - 1])];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[#E2E8F0] pb-5">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      className="h-64 w-full overflow-visible"
+      role="img"
+      aria-label={`Grafik omzet harian dari ${dateLabel(from, { day: 'numeric', month: 'long', year: 'numeric' })} sampai ${dateLabel(to, { day: 'numeric', month: 'long', year: 'numeric' })}`}
+    >
+      {[0, 1, 2, 3].map((line) => {
+        const y = top + (chartHeight * line) / 3;
+        const value = max * (1 - line / 3);
+        return (
+          <g key={line}>
+            <line x1={left} x2={width - right} y1={y} y2={y} stroke="#E2E8F0" strokeDasharray={line === 3 ? undefined : '3 5'} />
+            <text x={left - 8} y={y + 4} textAnchor="end" fill="#64748B" fontSize="11">{shortRupiah(value)}</text>
+          </g>
+        );
+      })}
+      {series.map((item, index) => {
+        const barHeight = (item.revenue / max) * chartHeight;
+        const barWidth = Math.max(1, step * 0.68);
+        const x = left + index * step + (step - barWidth) / 2;
+        const y = top + chartHeight - barHeight;
+        return (
+          <rect
+            key={item.date}
+            x={x}
+            y={y}
+            width={barWidth}
+            height={Math.max(item.revenue > 0 ? 1 : 0, barHeight)}
+            rx={Math.min(4, barWidth / 2)}
+            fill="#D6212A"
+            opacity="0.82"
+          >
+            <title>{`${dateLabel(item.date, { day: 'numeric', month: 'long', year: 'numeric' })}: ${rupiah(item.revenue)} · ${item.transactions} transaksi`}</title>
+          </rect>
+        );
+      })}
+      {tickIndexes.map((index) => {
+        const x = left + index * step + step / 2;
+        return (
+          <text key={index} x={x} y={height - 10} textAnchor={index === 0 ? 'start' : index === series.length - 1 ? 'end' : 'middle'} fill="#64748B" fontSize="11">
+            {dateLabel(series[index].date)}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
+
+function MetricCard({ label, value, note, Icon }) {
+  return (
+    <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Dasbor Analitik</h1>
-            <span className="inline-flex items-center rounded-full bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-semibold text-[#B45309] border border-[#FDE68A]">
-              Owner Portal
+          <p className="text-sm font-medium text-[#64748B]">{label}</p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-[#0F172A]">{value}</p>
+        </div>
+        <span className="rounded-xl bg-[#FDECEC] p-2.5 text-[#D6212A]"><Icon size={20} /></span>
+      </div>
+      <p className="mt-3 text-xs text-[#64748B]">{note}</p>
+    </article>
+  );
+}
+
+export default function DasborAnalitik() {
+  const today = useMemo(todayInJakarta, []);
+  const [from, setFrom] = useState(() => shiftDate(today, -29));
+  const [to, setTo] = useState(today);
+  const [branch, setBranch] = useState('');
+  const [preset, setPreset] = useState(30);
+  const [refresh, setRefresh] = useState(0);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!from || !to || from > to) {
+      setLoading(false);
+      setError('Tanggal awal harus sama dengan atau lebih awal dari tanggal akhir.');
+      setData(null);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    setData(null);
+    api.get('/analytics/sales', {
+      params: { from, to, branch: branch || undefined },
+      signal: controller.signal,
+    }).then((response) => {
+      setData(response.data.data);
+    }).catch((requestError) => {
+      if (requestError.code !== 'ERR_CANCELED') setError(errorMessage(requestError));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+
+    return () => controller.abort();
+  }, [from, to, branch, refresh]);
+
+  const setRange = (days) => {
+    setFrom(shiftDate(today, -(days - 1)));
+    setTo(today);
+    setPreset(days);
+  };
+
+  const summary = data?.summary;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Analitik Penjualan</h1>
+            <span className="inline-flex items-center rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#065F46]">
+              Data transaksi
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#64748B]">
-            Tren penjualan, produk terlaris, stok, prediksi 7 hari.
-          </p>
+          <p className="mt-1 text-sm text-[#64748B]">Omzet, transaksi, dan laba kotor dari database dengan pengelompokan tanggal WIB.</p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          {/* Tombol selalu tampil. Hanya aktif (merah) saat dasbor tidur; saat menyala atau masih dicek: abu-abu dan
-              tidak bisa diklik. Gaya abu-abu ditulis inline karena .btn:disabled di index.css memudarkan tombol. */}
-          <span title={TOOLTIP_BANGUN[status] || undefined}>
-            <button
-              type="button"
-              onClick={bangunkan}
-              disabled={status !== 'tidur' || bangun === 'jendela'}
-              className={`btn text-sm font-semibold ${status === 'tidur' ? 'btn-primary' : ''}`}
-              style={status === 'tidur' ? undefined : TOMBOL_ABU}
-            >
-              <AlarmClock size={16} />
-              <span>{bangun === 'jendela' ? 'Membangunkan…' : 'Bangunkan dasbor'}</span>
-            </button>
-          </span>
-          <button type="button" onClick={() => setMuatUlang((n) => n + 1)} className="btn btn-secondary text-sm font-semibold">
-            <RefreshCw size={16} />
-            <span>Muat ulang dasbor</span>
-          </button>
-        </div>
+        <button type="button" onClick={() => setRefresh((value) => value + 1)} disabled={loading} className="btn btn-secondary self-start text-sm sm:self-auto">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+          Muat ulang
+        </button>
       </div>
 
-      {isiPesan && (
-        <div role="status" className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-sm ${gayaPesan}`}>
-          {bangun === 'selesai' ? <CircleCheck size={18} className="mt-0.5 shrink-0" /> : <Info size={18} className="mt-0.5 shrink-0" />}
-          <p>{isiPesan}</p>
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="flex flex-wrap gap-2" aria-label="Rentang cepat">
+          {[7, 30, 90].map((days) => (
+            <button
+              type="button"
+              key={days}
+              onClick={() => setRange(days)}
+              aria-pressed={preset === days}
+              className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                preset === days ? 'border-[#D6212A] bg-[#FDECEC] text-[#B51A22]' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              {days} hari
+            </button>
+          ))}
+        </div>
+        <label className="min-w-[150px] flex-1 text-xs font-semibold text-[#475569]">
+          Dari tanggal
+          <input type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPreset(null); }} className="field mt-1" />
+        </label>
+        <label className="min-w-[150px] flex-1 text-xs font-semibold text-[#475569]">
+          Sampai tanggal
+          <input type="date" value={to} max={today} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPreset(null); }} className="field mt-1" />
+        </label>
+        <label className="min-w-[160px] flex-1 text-xs font-semibold text-[#475569]">
+          Cabang
+          <select value={branch} onChange={(event) => setBranch(event.target.value)} className="field mt-1">
+            <option value="">Semua cabang</option>
+            <option value="alfiamart1">{BRANCH_NAMES.alfiamart1}</option>
+            <option value="alfiamart2">{BRANCH_NAMES.alfiamart2}</option>
+          </select>
+        </label>
+      </section>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]">
+          {error}
         </div>
       )}
 
-      <iframe
-        key={muatUlang}
-        src={EMBED_URL}
-        sandbox={SANDBOX}
-        title="Dasbor penjualan SRC Alfiamart"
-        className="h-[calc(100vh-16rem)] min-h-[560px] w-full rounded-xl border border-[#E2E8F0] bg-white"
-      />
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
+        <MetricCard
+          label="Total omzet"
+          value={loading ? 'Memuat…' : error ? '—' : rupiah(summary?.revenue ?? 0)}
+          note={branch ? BRANCH_NAMES[branch] : 'Semua cabang'}
+          Icon={Wallet}
+        />
+        <MetricCard
+          label="Jumlah transaksi"
+          value={loading ? 'Memuat…' : error ? '—' : new Intl.NumberFormat('id-ID').format(summary?.transactions ?? 0)}
+          note="Transaksi yang tidak dibatalkan"
+          Icon={ShoppingCart}
+        />
+        <MetricCard
+          label="Rata-rata per transaksi"
+          value={loading ? 'Memuat…' : error ? '—' : rupiah(summary?.average_ticket ?? 0)}
+          note="Omzet dibagi jumlah transaksi"
+          Icon={ChartColumn}
+        />
+        <MetricCard
+          label="Laba kotor"
+          value={loading ? 'Memuat…' : error ? '—' : summary?.gross_profit == null ? 'Belum tersedia' : rupiah(summary.gross_profit)}
+          note={loading ? 'Menghitung HPP transaksi…' : error ? 'Data laba gagal dimuat.' : summary?.cost_missing_items
+            ? `${new Intl.NumberFormat('id-ID').format(summary.cost_missing_items)} item belum memiliki snapshot HPP; laba belum ditampilkan.`
+            : 'Omzet dikurangi HPP per item; pack dikonversi ke satuan dasar.'}
+          Icon={Wallet}
+        />
+      </section>
+
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+        <div className="mb-4">
+          <h2 className="font-bold text-[#0F172A]">Tren omzet harian</h2>
+          <p className="mt-1 text-xs text-[#64748B]">
+            {from && to ? `${dateLabel(from, { day: 'numeric', month: 'long', year: 'numeric' })} – ${dateLabel(to, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+            {branch ? ` · ${BRANCH_NAMES[branch]}` : ' · Semua cabang'}
+          </p>
+        </div>
+        {loading ? (
+          <div className="flex h-64 items-center justify-center text-sm text-[#64748B]">Memuat data analitik…</div>
+        ) : error ? (
+          <div className="flex h-48 items-center justify-center rounded-xl bg-[#F8FAFC] px-4 text-center text-sm text-[#64748B]">
+            Grafik tidak ditampilkan karena data gagal dimuat.
+          </div>
+        ) : data?.trend?.length ? (
+          <SalesChart from={from} to={to} trend={data.trend} />
+        ) : (
+          <div className="flex h-48 items-center justify-center rounded-xl bg-[#F8FAFC] px-4 text-center text-sm text-[#64748B]">
+            Belum ada transaksi pada rentang tanggal ini.
+          </div>
+        )}
+      </section>
+
+      <aside className="flex flex-col gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-[#78350F]">Butuh eksplorasi analitik lebih lanjut?</p>
+          <p className="mt-1 text-xs text-[#92400E]">Dasbor Streamlit tetap tersedia untuk analisis lanjutan dan saat ini menggunakan data simulasi.</p>
+        </div>
+        <a href={DASBOR_URL} target="_blank" rel="noopener noreferrer" className="btn btn-secondary shrink-0 text-sm">
+          Buka dasbor eksplorasi <ArrowUpRight size={16} />
+        </a>
+      </aside>
     </div>
   );
 }

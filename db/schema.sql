@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS products (
   image_url   TEXT,
   description TEXT,
   price       INTEGER NOT NULL CHECK (price >= 0),          -- rupiah, tanpa desimal
+  cost_price  INTEGER CHECK (cost_price IS NULL OR cost_price >= 0),
+  cost_pack_price INTEGER CHECK (cost_pack_price IS NULL OR cost_pack_price >= 0),
   is_active   BOOLEAN NOT NULL DEFAULT TRUE,                -- false = tidak tampil di kasir/katalog
   auto_disabled_by_stock BOOLEAN NOT NULL DEFAULT FALSE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -74,6 +76,7 @@ CREATE TABLE IF NOT EXISTS transaction_items (
   sell_unit       TEXT NOT NULL DEFAULT 'unit' CHECK (sell_unit IN ('unit', 'pack')),
   unit_name       TEXT NOT NULL DEFAULT 'pcs',
   stock_qty       INTEGER NOT NULL DEFAULT 1 CHECK (stock_qty > 0),
+  unit_cost       NUMERIC(19,10) CHECK (unit_cost IS NULL OR unit_cost >= 0),
   subtotal        INTEGER NOT NULL CHECK (subtotal >= 0)
 );
 CREATE INDEX IF NOT EXISTS idx_items_transaction ON transaction_items (transaction_id);
@@ -137,6 +140,8 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_alfiamart2 INTEGER NOT NULL 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_price INTEGER CHECK (cost_price IS NULL OR cost_price >= 0);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_pack_price INTEGER CHECK (cost_pack_price IS NULL OR cost_pack_price >= 0);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS auto_disabled_by_stock BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE products ALTER COLUMN description DROP NOT NULL;
@@ -147,6 +152,10 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_price INTEGER;
 ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS sell_unit TEXT;
 ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS unit_name TEXT;
 ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS stock_qty INTEGER;
+ALTER TABLE transaction_items ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(19,10) CHECK (unit_cost IS NULL OR unit_cost >= 0);
+ALTER TABLE transaction_items
+  ALTER COLUMN unit_cost TYPE NUMERIC(19,10)
+  USING unit_cost::numeric(19,10);
 UPDATE transaction_items i
 SET sell_unit = COALESCE(i.sell_unit, 'unit'),
     unit_name = COALESCE(i.unit_name, p.unit, 'pcs'),

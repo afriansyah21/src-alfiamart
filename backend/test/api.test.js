@@ -199,9 +199,15 @@ test('kasir tidak dapat membuat/ubah produk (peran)', async () => {
 
 let beras;
 test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async () => {
-  const r = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Beras 5 kg', category: 'Sembako', price: 68000 } });
+  const r = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Beras 5 kg', category: 'Sembako', price: 68000, cost_price: 52000 } });
   assert.equal(r.status, 201);
   beras = r.json.data;
+  assert.equal(beras.cost_price, 52000);
+  const ownerProduct = await call('GET', `/products/${beras.id}`, { token: ownerToken });
+  assert.equal(ownerProduct.json.data.cost_price, 52000);
+  const cashierProduct = await call('GET', `/products/${beras.id}`, { token: kasirToken });
+  assert.equal('cost_price' in cashierProduct.json.data, false);
+  assert.equal('cost_pack_price' in cashierProduct.json.data, false);
   assert.equal(beras.image_url, null);
   assert.equal(beras.description, null);
   const dup = await call('POST', '/products', { token: ownerToken, body: { sku: 'BRS', name: 'Lain', price: 1000 } });
@@ -216,9 +222,10 @@ test('penjualan satuan pack mengurangi stok pcs sesuai isi pack dan dapat dibata
   const product = await createTestProduct('PACK', 24, 0);
   const configured = await call('PATCH', `/products/${product.id}`, {
     token: ownerToken,
-    body: { pack_unit: 'pack', pack_size: 12, pack_price: 25000, price: 2500 },
+    body: { pack_unit: 'pack', pack_size: 12, pack_price: 25000, price: 2500, cost_pack_price: 12001 },
   });
   assert.equal(configured.status, 200);
+  assert.equal(configured.json.data.cost_pack_price, 12001);
 
   const pieceSale = await call('POST', '/transactions', {
     token: kasirToken,
@@ -235,6 +242,9 @@ test('penjualan satuan pack mengurangi stok pcs sesuai isi pack dan dapat dibata
   assert.equal(packSale.json.data.items[0].unit_name, 'pack');
   assert.equal(packSale.json.data.items[0].stock_qty, 12);
   assert.equal(packSale.json.data.items[0].unit_price, 25000);
+  assert.equal('unit_cost' in packSale.json.data.items[0], false);
+  const ownerPackSale = await call('GET', `/transactions/${packSale.json.data.id}`, { token: ownerToken });
+  assert.equal(Number(ownerPackSale.json.data.items[0].unit_cost).toFixed(10), '1000.0833333333');
   assert.equal((await branchStocks(product.id))[0], 11);
 
   const edited = await call('PUT', `/transactions/${packSale.json.data.id}`, {
@@ -247,6 +257,7 @@ test('penjualan satuan pack mengurangi stok pcs sesuai isi pack dan dapat dibata
   });
   assert.equal(edited.status, 200);
   assert.equal(edited.json.data.items[0].stock_qty, 2);
+  assert.equal(Number(edited.json.data.items[0].unit_cost).toFixed(10), '1000.0833333333');
   assert.equal((await branchStocks(product.id))[0], 21);
 
   await call('DELETE', `/transactions/${packSale.json.data.id}`, { token: ownerToken });

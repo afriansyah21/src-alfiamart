@@ -26,6 +26,8 @@ export const productCreateSchema = Joi.object({
   pack_size: Joi.number().integer().min(2).max(100_000).allow(null).default(null),
   pack_price: price.allow(null).default(null),
   price: price.required(),
+  cost_price: price.allow(null).default(null),
+  cost_pack_price: price.allow(null).default(null),
   stock: stock.default(2),
   stock_alfiamart1: stock.default(1),
   stock_alfiamart2: stock.default(1),
@@ -42,6 +44,8 @@ export const productUpdateSchema = Joi.object({
   pack_size: Joi.number().integer().min(2).max(100_000).allow(null),
   pack_price: price.allow(null),
   price,
+  cost_price: price.allow(null),
+  cost_pack_price: price.allow(null),
   stock,
   stock_alfiamart1: stock,
   stock_alfiamart2: stock,
@@ -144,4 +148,24 @@ export const summaryQuerySchema = Joi.object({
       'bulan_lalu'
     )
     .default('kemarin'),
+});
+
+const analyticsDate = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .custom((value, helpers) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value
+      ? helpers.message('Tanggal harus valid dengan format YYYY-MM-DD')
+      : value;
+  });
+
+export const analyticsSalesQuerySchema = Joi.object({
+  from: analyticsDate.required(),
+  to: analyticsDate.required(),
+  branch: Joi.string().valid('alfiamart1', 'alfiamart2'),
+}).custom((value, helpers) => {
+  const days = (Date.parse(`${value.to}T00:00:00.000Z`) - Date.parse(`${value.from}T00:00:00.000Z`)) / 86_400_000;
+  if (days < 0) return helpers.message('Tanggal awal tidak boleh melewati tanggal akhir');
+  if (days > 365) return helpers.message('Rentang analitik maksimal satu tahun');
+  return value;
 });
