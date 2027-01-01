@@ -3,6 +3,7 @@ import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
 import { formatProductStock } from '../utils/productUnits.js';
 import ProductForm from '../components/ProductForm.jsx';
+import BarcodeTagPrintDialog from '../components/BarcodeTagPrintDialog.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import PriceHistory from '../components/PriceHistory.jsx';
 import Modal from '../components/Modal.jsx';
@@ -29,6 +30,8 @@ export default function Products() {
   const [error, setError]             = useState('');
   const [dialog, setDialog]           = useState(null);
   const [exporting, setExporting]     = useState('');
+  const [selectedProducts, setSelectedProducts] = useState({});
+  const [loadingLabels, setLoadingLabels] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedQ(q); setPage(1); }, 300);
@@ -59,6 +62,43 @@ export default function Products() {
   const refresh = () => { load(); loadProductOptions(); };
   const close   = () => setDialog(null);
   const totalPages = Math.max(1, Math.ceil(data.meta.total / LIMIT));
+  const selectedProductList = Object.values(selectedProducts);
+  const allPageSelected = data.rows.length > 0 && data.rows.every((product) => selectedProducts[product.id]);
+
+  const toggleProductSelection = (product) => {
+    setSelectedProducts((current) => {
+      const next = { ...current };
+      if (next[product.id]) delete next[product.id];
+      else next[product.id] = product;
+      return next;
+    });
+  };
+
+  const togglePageSelection = (checked) => {
+    setSelectedProducts((current) => {
+      const next = { ...current };
+      data.rows.forEach((product) => {
+        if (checked) next[product.id] = product;
+        else delete next[product.id];
+      });
+      return next;
+    });
+  };
+
+  const openLabelDialog = async (products, initialType = 'product', loadLatest = true) => {
+    if (products.length === 0) return;
+    setLoadingLabels(true);
+    try {
+      const currentProducts = loadLatest
+        ? await Promise.all(products.map(async (product) => (await api.get(`/products/${product.id}`)).data.data))
+        : products;
+      setDialog({ type: 'labels', products: currentProducts, initialType });
+    } catch (err) {
+      toast.error(`Gagal memuat data produk untuk label: ${errorMessage(err)}`);
+    } finally {
+      setLoadingLabels(false);
+    }
+  };
 
   const exportStock = async (format) => {
     setExporting(format);
@@ -205,6 +245,47 @@ export default function Products() {
         </div>
       </div>
 
+      {data.rows.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex items-center gap-2 text-sm font-medium text-[#334155]">
+            <input
+              type="checkbox"
+              checked={allPageSelected}
+              onChange={(event) => togglePageSelection(event.target.checked)}
+              className="h-4 w-4 accent-[#D6212A]"
+              aria-label="Pilih semua produk di halaman ini"
+            />
+            Pilih semua di halaman ini
+            <span className="text-xs text-[#64748B]">({selectedProductList.length} dipilih)</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={selectedProductList.length === 0 || loadingLabels}
+              onClick={() => openLabelDialog(selectedProductList, 'product')}
+            >
+              <Tag size={15} />
+              <span>Cetak label produk</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={selectedProductList.length === 0 || loadingLabels}
+              onClick={() => openLabelDialog(selectedProductList, 'shelf')}
+            >
+              <Tag size={15} />
+              <span>Cetak label etalase</span>
+            </button>
+            {selectedProductList.length > 0 && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedProducts({})}>
+                Hapus pilihan
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── Error Banner ── */}
       {error && (
         <div
@@ -246,6 +327,13 @@ export default function Products() {
             {data.rows.map((p) => (
               <article key={p.id} className="rounded-xl border border-[#E2E8F0] bg-white p-4">
                 <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selectedProducts[p.id])}
+                    onChange={() => toggleProductSelection(p)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#D6212A]"
+                    aria-label={`Pilih ${p.name} untuk cetak label`}
+                  />
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F1F5F9] text-xs font-bold text-[#475569]">
                     {p.image_url ? <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" /> : p.sku.slice(0, 3)}
                   </div>
@@ -271,6 +359,7 @@ export default function Products() {
                     {p.pack_unit && <p className="text-xs text-[#64748B]">{rupiah(p.pack_price)} / {p.pack_unit}</p>}
                   </div>
                   <div className="flex gap-1">
+                    <button type="button" className="btn-icon h-10 w-10" title="Cetak barcode dan label" disabled={loadingLabels} onClick={() => openLabelDialog([p])}><Tag size={16} /></button>
                     <button type="button" className="btn-icon h-10 w-10" title="Ubah Produk" onClick={() => setDialog({ type: 'form', product: p })}><Pencil size={16} /></button>
                     <button type="button" className="btn-icon h-10 w-10" title="Riwayat Perubahan Harga" onClick={() => setDialog({ type: 'history', product: p })}><History size={16} /></button>
                     {p.is_active ? (
@@ -288,6 +377,15 @@ export default function Products() {
             <table className="w-full text-left text-sm" aria-busy={loading}>
               <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#475569]">
                 <tr>
+                  <th scope="col" className="px-3 py-3.5">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={(event) => togglePageSelection(event.target.checked)}
+                      className="h-4 w-4 accent-[#D6212A]"
+                      aria-label="Pilih semua produk di halaman ini"
+                    />
+                  </th>
                   <th scope="col" className="px-5 py-3.5">Produk</th>
                   <th scope="col" className="px-4 py-3.5">Kategori &amp; Satuan</th>
                   <th scope="col" className="px-4 py-3.5 text-right">Harga Toko</th>
@@ -304,6 +402,15 @@ export default function Products() {
                     key={p.id}
                     className={`transition-colors hover:bg-[#F8FAFC]/80 ${!p.is_active ? 'bg-[#F8FAFC]/50 opacity-75' : ''}`}
                   >
+                    <td className="px-3 py-4 text-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedProducts[p.id])}
+                        onChange={() => toggleProductSelection(p)}
+                        className="h-4 w-4 accent-[#D6212A]"
+                        aria-label={`Pilih ${p.name} untuk cetak label`}
+                      />
+                    </td>
                     {/* Nama & SKU */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
@@ -405,6 +512,15 @@ export default function Products() {
                         <button
                           type="button"
                           className="btn-icon"
+                          title="Cetak barcode dan label"
+                          disabled={loadingLabels}
+                          onClick={() => openLabelDialog([p])}
+                        >
+                          <Tag size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon"
                           title="Ubah Produk"
                           onClick={() => setDialog({ type: 'form', product: p })}
                         >
@@ -488,7 +604,24 @@ export default function Products() {
 
       {/* ── Dialog Modals ── */}
       {dialog?.type === 'form' && (
-        <ProductForm product={dialog.product} categories={categories} units={units} onClose={close} onSaved={() => { close(); refresh(); }} />
+        <ProductForm
+          product={dialog.product}
+          categories={categories}
+          units={units}
+          onClose={close}
+          onSaved={(savedProduct, printAfterSave) => {
+            close();
+            refresh();
+            if (printAfterSave) openLabelDialog([savedProduct], 'product', false);
+          }}
+        />
+      )}
+      {dialog?.type === 'labels' && (
+        <BarcodeTagPrintDialog
+          products={dialog.products}
+          initialType={dialog.initialType}
+          onClose={close}
+        />
       )}
       {dialog?.type === 'import' && (
         <ImportDialog onClose={close} onDone={refresh} />

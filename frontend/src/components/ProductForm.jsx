@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { parsePrice, rupiah } from '../format.js';
+import { createInternalBarcode } from '../utils/barcode.js';
 import { formatProductStock } from '../utils/productUnits.js';
 import { processProductImage } from '../utils/imageProcessor.js';
+import BarcodeGraphic from './BarcodeGraphic.jsx';
 import Modal from './Modal.jsx';
 import { useToast } from './Toast.jsx';
-import { ArrowRight, ImagePlus, Trash2 } from 'lucide-react';
+import { ArrowRight, Barcode, ImagePlus, Trash2 } from 'lucide-react';
 
 const LABELS = {
   sku: 'SKU / Barcode',
@@ -40,6 +42,7 @@ export default function ProductForm({ product, categories = [], units = [], onCl
     image_url:        product?.image_url        ?? '',
     description:      product?.description      ?? '',
   });
+  const [generatedSku, setGeneratedSku] = useState(false);
   const [hasPackUnit, setHasPackUnit] = useState(Boolean(product?.pack_unit));
   const [imgInfo, setImgInfo]   = useState('');
   const [imgBusy, setImgBusy]   = useState(false);
@@ -47,6 +50,15 @@ export default function ProductForm({ product, categories = [], units = [], onCl
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy]         = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const generateBarcode = () => {
+    try {
+      setForm((current) => ({ ...current, sku: createInternalBarcode() }));
+      setGeneratedSku(true);
+      setErrors((current) => ({ ...current, sku: undefined }));
+    } catch (err) {
+      toast.error(err.message || 'Gagal membuat kode barcode');
+    }
+  };
   const getStockParts = (field) => {
     const size = Math.max(2, parseInt(form.pack_size, 10) || 2);
     const quantity = Math.max(0, parseInt(form[field], 10) || 0);
@@ -124,7 +136,7 @@ export default function ProductForm({ product, categories = [], units = [], onCl
       })
     : [];
 
-  const save = async () => {
+  const save = async (printAfterSave = false) => {
     setBusy(true);
     try {
       const s1 = Math.max(0, parseInt(form.stock_alfiamart1, 10) || 0);
@@ -147,14 +159,17 @@ export default function ProductForm({ product, categories = [], units = [], onCl
         // Jika total stok > 0 saat edit, aktifkan kembali produk
         ...(editing && totalStock > 0 && !product.is_active ? { is_active: true } : {})
       };
+      let savedProduct;
       if (editing) {
-        await api.patch(`/products/${product.id}`, body);
+        const response = await api.patch(`/products/${product.id}`, body);
+        savedProduct = response.data.data;
         toast.success('Perubahan produk disimpan');
       } else {
-        await api.post('/products', { sku: form.sku.trim(), ...body });
+        const response = await api.post('/products', { sku: form.sku.trim(), ...body });
+        savedProduct = response.data.data;
         toast.success('Produk ditambahkan');
       }
-      onSaved();
+      onSaved(savedProduct, printAfterSave);
     } catch (err) {
       toast.error(errorMessage(err));
       setReviewing(false);
@@ -306,7 +321,10 @@ export default function ProductForm({ product, categories = [], units = [], onCl
               id="sku"
               className="field"
               value={form.sku}
-              onChange={set('sku')}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, sku: event.target.value }));
+                setGeneratedSku(false);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !editing) {
                   e.preventDefault();
@@ -317,7 +335,19 @@ export default function ProductForm({ product, categories = [], units = [], onCl
               autoComplete="off"
               placeholder="Scan barcode atau masukkan SKU"
             />
-            {!editing && <p className="hint mt-1">Scan barcode; nilainya disimpan sebagai SKU unik produk.</p>}
+            {!editing && (
+              <div className="mt-2 space-y-2">
+                <p className="hint">Scan barcode yang sudah ada atau gunakan SKU sebagai isi barcode Code 128.</p>
+                {!form.sku.trim() || generatedSku ? (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={generateBarcode}>
+                    <Barcode size={14} />
+                    <span>{generatedSku ? 'Buat ulang kode internal' : 'Buat kode barcode internal'}</span>
+                  </button>
+                ) : null}
+                {form.sku.trim() && <BarcodeGraphic value={form.sku.trim()} compact />}
+                {generatedSku && <p className="hint">Kode internal disimpan sebagai SKU dan dapat dipindai kasir.</p>}
+              </div>
+            )}
             {errors.sku && <p className="error-text mt-1">{errors.sku}</p>}
           </div>
           <div>
@@ -462,6 +492,16 @@ export default function ProductForm({ product, categories = [], units = [], onCl
             <button type="submit" className="btn btn-primary w-full" disabled={busy}>
               {editing ? 'Tinjau perubahan' : busy ? 'Menyimpan…' : 'Tambah produk'}
             </button>
+            {!editing && (
+              <button
+                type="button"
+                className="btn btn-secondary w-full"
+                disabled={busy}
+                onClick={() => { if (validate()) save(true); }}
+              >
+                {busy ? 'Menyimpan…' : 'Simpan & cetak label'}
+              </button>
+            )}
           </div>
         </form>
       )}
