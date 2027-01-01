@@ -12,6 +12,7 @@ import paymentSettingsRouter from './routes/paymentSettings.js';
 import { createChatRouter } from './routes/chat.js';
 import { askAiChat } from './services/aiClient.js';
 import { createSummariesRouter } from './routes/summaries.js';
+import { createAnalyticsRouter } from './routes/analytics.js';
 import { getAiSummaries } from './services/aiClient.js';
 import { createSummaryCache } from './services/summaryCache.js';
 
@@ -32,6 +33,7 @@ export function createApp(options = {}) {
   api.use('/banners', bannersRouter);
   api.use('/payment-settings', paymentSettingsRouter);
   api.use('/chat', createChatRouter({ askAiChat: options.askAiChat || askAiChat }));
+  api.use('/analytics', createAnalyticsRouter({ queryFn: options.analyticsQuery }));
   api.use('/summaries', createSummariesRouter({
     getSummaries: options.getAiSummaries || getAiSummaries,
     cache: options.summaryCache || createSummaryCache(),

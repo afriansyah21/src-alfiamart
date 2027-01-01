@@ -27,7 +27,7 @@ async function ensurePaymentColumns(clientOrPool = { query }) {
   paymentColsReady = true;
 }
 
-async function loadTransaction(clientOrPool, where, param) {
+async function loadTransaction(clientOrPool, where, param, { includeUnitCost = false } = {}) {
   await ensurePaymentColumns(clientOrPool);
   const t = (await clientOrPool.query(
     `SELECT t.id, t.client_id, t.payment_method, t.total, t.occurred_at, t.created_at,
@@ -36,7 +36,8 @@ async function loadTransaction(clientOrPool, where, param) {
      FROM transactions t JOIN users u ON u.id = t.cashier_id WHERE ${where}`, [param])).rows[0];
   if (!t) return null;
   t.items = (await clientOrPool.query(
-    'SELECT product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal FROM transaction_items WHERE transaction_id = $1 ORDER BY id', [t.id])).rows;
+    `SELECT product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal${includeUnitCost ? ', unit_cost' : ''}
+     FROM transaction_items WHERE transaction_id = $1 ORDER BY id`, [t.id])).rows;
   return t;
 }
 
@@ -48,6 +49,14 @@ function getSaleUnit(product, sellUnit = 'unit') {
     return { unitName: product.pack_unit, stockQty: product.pack_size, price: product.pack_price };
   }
   return { unitName: product.unit, stockQty: 1, price: product.price };
+}
+
+export function getUnitCost(product) {
+  if (product.pack_unit) {
+    if (product.cost_pack_price == null || !product.pack_size) return null;
+    return Number((product.cost_pack_price / product.pack_size).toFixed(10));
+  }
+  return product.cost_price;
 }
 
 function formatStockQuantity(quantity, product) {
@@ -95,7 +104,8 @@ export async function createTransaction(payload, user) {
     const branch = user?.role === 'owner' ? payload.branch : user?.branch;
     if (!BRANCHES.includes(branch)) throw badRequest('Cabang transaksi tidak valid');
 
-    const existing = await loadTransaction(c, 't.client_id = $1', payload.client_id);
+    const includeUnitCost = user.role === 'owner';
+    const existing = await loadTransaction(c, 't.client_id = $1', payload.client_id, { includeUnitCost });
     if (existing) {
       assertCanReadDuplicate(existing, user, branch);
       return { duplicate: true, transaction: existing };
@@ -103,7 +113,7 @@ export async function createTransaction(payload, user) {
 
     const ids = [...new Set(payload.items.map((item) => item.product_id))].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, unit, price, cost_price, cost_pack_price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -135,6 +145,7 @@ export async function createTransaction(payload, user) {
         sell_unit: item.sell_unit,
         unit_name: saleUnit.unitName,
         stock_qty: item.qty * saleUnit.stockQty,
+        unit_cost: getUnitCost(product),
         subtotal: unitPrice * item.qty,
       };
     });
@@ -157,21 +168,21 @@ export async function createTransaction(payload, user) {
         payload.bank_name || null,
       ]);
     if (!ins.rows[0]) {
-      const duplicate = await loadTransaction(c, 't.client_id = $1', payload.client_id);
+      const duplicate = await loadTransaction(c, 't.client_id = $1', payload.client_id, { includeUnitCost });
       assertCanReadDuplicate(duplicate, user, branch);
       return { duplicate: true, transaction: duplicate };
     }
 
     for (const line of lines) {
       await c.query(
-        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [ins.rows[0].id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.subtotal]);
+        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, unit_cost, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [ins.rows[0].id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.unit_cost, line.subtotal]);
     }
     for (const [productId, qty] of requested) {
       const product = byId.get(productId);
       await setBranchStock(c, product, branch, product[stockColumn(branch)] - qty);
     }
-    return { duplicate: false, transaction: await loadTransaction(c, 't.id = $1', ins.rows[0].id) };
+    return { duplicate: false, transaction: await loadTransaction(c, 't.id = $1', ins.rows[0].id, { includeUnitCost }) };
   });
 }
 
@@ -179,16 +190,18 @@ async function editTransaction(id, payload) {
   return withTransaction(async (c) => {
     const lockedTransaction = await c.query('SELECT id FROM transactions WHERE id = $1 FOR UPDATE', [id]);
     if (!lockedTransaction.rows[0]) throw notFound('Transaksi tidak ditemukan');
-    const transaction = await loadTransaction(c, 't.id = $1', id);
+    const transaction = await loadTransaction(c, 't.id = $1', id, { includeUnitCost: true });
     if (transaction.cancelled_at) throw conflict('Transaksi yang dibatalkan tidak dapat diedit');
 
     const oldQuantities = new Map();
+    const oldUnitCosts = new Map();
     for (const item of transaction.items) {
       oldQuantities.set(item.product_id, (oldQuantities.get(item.product_id) || 0) + (item.stock_qty ?? item.qty));
+      if (!oldUnitCosts.has(item.product_id)) oldUnitCosts.set(item.product_id, item.unit_cost);
     }
     const ids = [...new Set([...oldQuantities.keys(), ...payload.items.map((item) => item.product_id)])].sort();
     const { rows: products } = await c.query(
-      'SELECT id, name, unit, price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      'SELECT id, name, unit, price, cost_price, cost_pack_price, pack_unit, pack_size, pack_price, stock, stock_alfiamart1, stock_alfiamart2, is_active, auto_disabled_by_stock FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [ids]
     );
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -215,6 +228,7 @@ async function editTransaction(id, payload) {
         sell_unit: item.sell_unit,
         unit_name: saleUnit.unitName,
         stock_qty: item.qty * saleUnit.stockQty,
+        unit_cost: oldUnitCosts.has(product.id) ? oldUnitCosts.get(product.id) : getUnitCost(product),
         subtotal: item.unit_price * item.qty,
       };
     });
@@ -233,8 +247,8 @@ async function editTransaction(id, payload) {
     await c.query('DELETE FROM transaction_items WHERE transaction_id = $1', [id]);
     for (const line of lines) {
       await c.query(
-        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.subtotal]);
+        'INSERT INTO transaction_items (transaction_id, product_id, product_name, unit_price, qty, sell_unit, unit_name, stock_qty, unit_cost, subtotal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [id, line.product_id, line.name, line.unit_price, line.qty, line.sell_unit, line.unit_name, line.stock_qty, line.unit_cost, line.subtotal]);
     }
     for (const productId of ids) {
       const product = byId.get(productId);
@@ -247,7 +261,7 @@ async function editTransaction(id, payload) {
       'UPDATE transactions SET payment_method = $2, total = $3, occurred_at = $4 WHERE id = $1',
       [id, payload.payment_method, total, payload.occurred_at]
     );
-    return loadTransaction(c, 't.id = $1', id);
+    return loadTransaction(c, 't.id = $1', id, { includeUnitCost: true });
   });
 }
 
@@ -255,7 +269,7 @@ async function cancelTransaction(id, ownerId) {
   return withTransaction(async (c) => {
     const lockedTransaction = await c.query('SELECT id FROM transactions WHERE id = $1 FOR UPDATE', [id]);
     if (!lockedTransaction.rows[0]) throw notFound('Transaksi tidak ditemukan');
-    const transaction = await loadTransaction(c, 't.id = $1', id);
+    const transaction = await loadTransaction(c, 't.id = $1', id, { includeUnitCost: true });
     if (transaction.cancelled_at) return transaction;
 
     const quantities = new Map();
@@ -278,7 +292,7 @@ async function cancelTransaction(id, ownerId) {
       'UPDATE transactions SET cancelled_at = now(), cancelled_by = $2 WHERE id = $1',
       [id, ownerId]
     );
-    return loadTransaction(c, 't.id = $1', id);
+    return loadTransaction(c, 't.id = $1', id, { includeUnitCost: true });
   });
 }
 
@@ -410,7 +424,9 @@ router.delete('/:id', requireRole('owner'), validate(idParam, 'params'), async (
 
 router.get('/:id', validate(idParam, 'params'), async (req, res, next) => {
   try {
-    const transaction = await loadTransaction({ query }, 't.id = $1', req.valid.params.id);
+    const transaction = await loadTransaction({ query }, 't.id = $1', req.valid.params.id, {
+      includeUnitCost: req.user.role === 'owner',
+    });
     if (!transaction || (req.user.role === 'kasir' && transaction.branch !== req.user.branch)) {
       throw notFound('Transaksi tidak ditemukan');
     }
