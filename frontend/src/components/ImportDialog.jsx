@@ -119,7 +119,7 @@ export default function ImportDialog({ onClose, onDone }) {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#F4F4F5]">
                     <tr>
-                      {['SKU', 'Nama', 'Kategori', 'Satuan', 'Harga', 'Stok Cabang 1', 'Stok Cabang 2', 'Status'].map((h) => (
+                      {['SKU', 'Nama', 'Kategori', 'Satuan', 'Harga', 'Satuan Pack', 'Isi Pack', 'Harga Pack', 'Stok Cabang 1', 'Stok Cabang 2', 'Status'].map((h) => (
                         <th key={h} className="px-3 py-2 font-semibold text-[#1F2328]">{h}</th>
                       ))}
                     </tr>
@@ -132,6 +132,9 @@ export default function ImportDialog({ onClose, onDone }) {
                         <td className="px-3 py-2">{r.category || '-'}</td>
                         <td className="px-3 py-2">{r.unit || '-'}</td>
                         <td className="px-3 py-2">{r.price === '' ? '-' : r.price}</td>
+                        <td className="px-3 py-2">{r.pack_unit || '-'}</td>
+                        <td className="px-3 py-2">{r.pack_size ?? '-'}</td>
+                        <td className="px-3 py-2">{r.pack_price ?? '-'}</td>
                         <td className="px-3 py-2">{r.stock_alfiamart1 ?? '-'}</td>
                         <td className="px-3 py-2">{r.stock_alfiamart2 ?? '-'}</td>
                         <td className="px-3 py-2">{r.is_active === undefined ? '-' : r.is_active ? 'Aktif' : 'Nonaktif'}</td>

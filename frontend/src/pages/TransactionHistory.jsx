@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { dateTime, rupiah } from '../format.js';
+import { getProductSaleUnit } from '../utils/productUnits.js';
 import Modal from '../components/Modal.jsx';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
@@ -71,6 +72,8 @@ export default function TransactionHistory() {
         product_id: item.product_id,
         name: item.product_name,
         qty: item.qty,
+        sell_unit: item.sell_unit,
+        unit_name: item.unit_name,
         unit_price: item.unit_price,
       })),
     });
@@ -152,7 +155,25 @@ export default function TransactionHistory() {
 
   const selectItemProduct = (key, productId) => {
     const product = products.find((entry) => entry.id === productId);
-    if (product) changeItem(key, { product_id: product.id, product_name: product.name, unit_price: product.price });
+    if (product) changeItem(key, {
+      product_id: product.id,
+      product_name: product.name,
+      sell_unit: 'unit',
+      unit_name: product.unit,
+      unit_price: product.price,
+    });
+  };
+
+  const selectItemUnit = (key, sellUnit) => {
+    const item = editForm?.items.find((entry) => entry.key === key);
+    const product = products.find((entry) => entry.id === item?.product_id);
+    if (!item || !product) return;
+    const saleUnit = getProductSaleUnit(product, sellUnit);
+    changeItem(key, {
+      sell_unit: saleUnit.sell_unit,
+      unit_name: saleUnit.unit_name,
+      unit_price: saleUnit.price,
+    });
   };
 
   const addItem = () => {
@@ -165,6 +186,8 @@ export default function TransactionHistory() {
         product_id: product.id,
         product_name: product.name,
         qty: 1,
+        sell_unit: 'unit',
+        unit_name: product.unit,
         unit_price: product.price,
       }],
     }));
@@ -178,6 +201,7 @@ export default function TransactionHistory() {
     const items = editForm.items.map((item) => ({
       product_id: item.product_id,
       qty: Number(item.qty),
+      sell_unit: item.sell_unit || 'unit',
       unit_price: Number(item.unit_price),
     }));
     if (Number.isNaN(occurredAt.getTime()) || items.length === 0 ||
@@ -473,7 +497,7 @@ export default function TransactionHistory() {
                 </div>
                 <div className="space-y-3">
                   {editForm.items.map((item) => (
-                    <div key={item.key} className="grid gap-2 rounded-lg border border-[#E2E8F0] p-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem_auto] sm:items-end">
+                    <div key={item.key} className="grid gap-2 rounded-lg border border-[#E2E8F0] p-3 sm:grid-cols-[minmax(0,1fr)_7rem_6rem_8rem_auto] sm:items-end">
                       <div>
                         <label htmlFor={`product-${item.key}`} className="label">Produk</label>
                         <Select id={`product-${item.key}`} value={item.product_id} onChange={(event) => selectItemProduct(item.key, event.target.value)}>
@@ -483,6 +507,19 @@ export default function TransactionHistory() {
                           {products.map((product) => (
                             <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>
                           ))}
+                        </Select>
+                      </div>
+                      <div>
+                        <label htmlFor={`unit-${item.key}`} className="label">Satuan</label>
+                        <Select
+                          id={`unit-${item.key}`}
+                          value={item.sell_unit || 'unit'}
+                          onChange={(event) => selectItemUnit(item.key, event.target.value)}
+                        >
+                          <option value="unit">{products.find((product) => product.id === item.product_id)?.unit || item.unit_name || 'pcs'}</option>
+                          {products.find((product) => product.id === item.product_id)?.pack_unit && (
+                            <option value="pack">{products.find((product) => product.id === item.product_id).pack_unit}</option>
+                          )}
                         </Select>
                       </div>
                       <div>
@@ -543,7 +580,7 @@ export default function TransactionHistory() {
                       <tr key={`${item.product_id}-${index}`}>
                         <td className="px-3 py-2">{item.product_name}</td>
                         <td className="px-3 py-2 text-right">{rupiah(item.unit_price)}</td>
-                        <td className="px-3 py-2 text-right">{item.qty}</td>
+                        <td className="px-3 py-2 text-right">{item.qty} {item.unit_name || 'pcs'}</td>
                         <td className="px-3 py-2 text-right font-medium">{rupiah(item.subtotal)}</td>
                       </tr>
                     ))}

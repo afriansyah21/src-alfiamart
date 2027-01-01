@@ -28,7 +28,9 @@ export async function syncOutbox() {
             ...(t.bank_name ? { bank_name: t.bank_name } : {}),
             occurred_at: t.occurred_at,
             ...(t.branch ? { branch: t.branch } : {}),
-            items: t.items.map(({ product_id, qty, unit_price }) => ({ product_id, qty, unit_price })),
+            items: t.items.map(({ product_id, qty, sell_unit, unit_price }) => ({
+              product_id, qty, sell_unit, unit_price,
+            })),
           })),
         });
       } catch (err) {

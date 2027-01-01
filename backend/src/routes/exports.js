@@ -20,7 +20,7 @@ const exportQuery = Joi.object({
 router.get('/products', async (_req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT id, sku, name, category, unit, price, stock,
+      `SELECT id, sku, name, category, unit, price, pack_unit, pack_size, pack_price, stock,
               stock_alfiamart1, stock_alfiamart2, is_active, updated_at
        FROM products ORDER BY name`
     );
@@ -44,7 +44,8 @@ router.get('/transactions', validate(exportQuery, 'query'), async (req, res, nex
       `SELECT t.id AS transaction_id, t.occurred_at, t.payment_method,
               t.cashier_id, u.name AS cashier_name, t.branch,
               t.cancelled_at, t.cancelled_by,
-              i.product_id, p.sku, i.product_name, p.category, i.unit_price, i.qty, i.subtotal
+              i.product_id, p.sku, i.product_name, p.category, i.unit_price, i.qty,
+              i.sell_unit, i.unit_name, i.stock_qty, i.subtotal
        FROM transaction_items i
        JOIN transactions t ON t.id = i.transaction_id
        JOIN users u ON u.id = t.cashier_id

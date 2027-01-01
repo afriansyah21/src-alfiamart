@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
+import { formatProductStock } from '../utils/productUnits.js';
 import { fetchBanners, getStoredBanners } from '../banners.js';
 import ProductImage from '../components/ProductImage.jsx';
 import Modal from '../components/Modal.jsx';
@@ -341,13 +342,18 @@ export default function Katalog() {
                     {p.name}
                   </p>
                   <span className="mt-0.5 text-xs text-[#94A3B8]">
-                    per {p.unit}
+                    {p.pack_unit ? `${p.pack_unit} / ${p.unit}` : `per ${p.unit}`}
                   </span>
 
                   <div className="mt-auto pt-3 border-t border-[#F1F5F9]">
                     <span className="text-base font-bold font-mono text-[#D6212A]">
-                      {rupiah(p.price)}
+                      {rupiah(p.price)} / {p.unit}
                     </span>
+                    {p.pack_unit && (
+                      <span className="text-xs font-semibold font-mono text-[#64748B]">
+                        {rupiah(p.pack_price)} / {p.pack_unit}
+                      </span>
+                    )}
                   </div>
                 </div>
               </article>
@@ -475,7 +481,9 @@ export default function Katalog() {
                       {selectedProduct.category}
                     </span>
                     <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-xs text-[#64748B]">
-                      Satuan: {selectedProduct.unit}
+                      Satuan: {selectedProduct.pack_unit
+                        ? `${selectedProduct.pack_unit} (${selectedProduct.pack_size} ${selectedProduct.unit}) / ${selectedProduct.unit}`
+                        : selectedProduct.unit}
                     </span>
                   </div>
 
@@ -483,8 +491,13 @@ export default function Katalog() {
 
                   <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Harga per {selectedProduct.unit}</p>
                       <p className="text-xl font-black font-mono text-[#D6212A]">{rupiah(selectedProduct.price)}</p>
+                      {selectedProduct.pack_unit && (
+                        <p className="mt-1 text-sm font-bold font-mono text-[#334155]">
+                          {rupiah(selectedProduct.pack_price)} / {selectedProduct.pack_unit}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
@@ -492,7 +505,7 @@ export default function Katalog() {
                       </p>
                       {branchStock > 0 ? (
                         <span className="inline-flex items-center rounded-md bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#047857] border border-[#A7F3D0]">
-                          Tersedia: {branchStock} {selectedProduct.unit}
+                          Tersedia: {formatProductStock(branchStock, selectedProduct)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center rounded-md bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#DC2626] border border-[#FECACA]">

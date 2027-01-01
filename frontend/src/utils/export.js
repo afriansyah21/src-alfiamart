@@ -29,6 +29,7 @@ function transactionRows(transactions) {
     PAYMENT_NAMES[transaction.payment_method] || transaction.payment_method,
     item.product_name || '',
     item.qty,
+    item.unit_name || '',
     item.unit_price,
     item.subtotal ?? (Number(item.qty) * Number(item.unit_price)),
     transaction.total,
@@ -38,11 +39,11 @@ function transactionRows(transactions) {
 
 const TRANSACTION_FIELDS = [
   'ID Transaksi', 'Waktu', 'Cabang', 'Kasir', 'Metode Pembayaran',
-  'Nama Barang', 'Jumlah', 'Harga Satuan (Rp)', 'Subtotal (Rp)', 'Total Transaksi (Rp)', 'Status',
+  'Nama Barang', 'Jumlah', 'Satuan', 'Harga Satuan (Rp)', 'Subtotal (Rp)', 'Total Transaksi (Rp)', 'Status',
 ];
 
 const STOCK_FIELDS = [
-  'SKU', 'Nama Produk', 'Kategori', 'Satuan', 'Harga (Rp)',
+  'SKU', 'Nama Produk', 'Kategori', 'Satuan', 'Harga (Rp)', 'Satuan Pack', 'Isi Pack', 'Harga Pack (Rp)',
   'Stok Alfiamart 1', 'Stok Alfiamart 2', 'Total Stok', 'Status',
   'Gambar', 'Deskripsi',
 ];
@@ -54,6 +55,9 @@ function stockRows(products) {
     product.category,
     product.unit,
     product.price,
+    product.pack_unit ?? '',
+    product.pack_size ?? '',
+    product.pack_price ?? '',
     product.stock_alfiamart1 ?? 0,
     product.stock_alfiamart2 ?? 0,
     product.stock ?? ((product.stock_alfiamart1 ?? 0) + (product.stock_alfiamart2 ?? 0)),
@@ -116,7 +120,7 @@ export async function buildTransactionsPdf(transactions, filters = {}) {
     const items = transactionItems(transaction).map((item) => {
       if (!item.product_name) return '';
       const subtotal = item.subtotal ?? (Number(item.qty) * Number(item.unit_price));
-      return `${item.qty} x ${item.product_name} @ ${rupiah(item.unit_price)} = ${rupiah(subtotal)}`;
+      return `${item.qty} ${item.unit_name || ''} x ${item.product_name} @ ${rupiah(item.unit_price)} = ${rupiah(subtotal)}`;
     }).filter(Boolean).join('\n');
     return [
       transaction.id,

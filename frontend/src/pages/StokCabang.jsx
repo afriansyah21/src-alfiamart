@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
+import { formatProductStock } from '../utils/productUnits.js';
 import { useAuth } from '../auth.jsx';
 import Select from '../components/Select.jsx';
 import { getBranchStockCard } from '../components/responsiveLists.js';
@@ -212,11 +213,11 @@ export default function StokCabang() {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3">
                       <p className="text-[11px] font-semibold text-[#065F46]">{card.branchName}</p>
-                      <p className="mt-1 font-mono text-sm font-black text-[#047857]">{card.ownStock} {p.unit}</p>
+                      <p className="mt-1 font-mono text-sm font-black text-[#047857]">{formatProductStock(card.ownStock, p)}</p>
                     </div>
                     <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                       <p className="text-[11px] font-semibold text-[#64748B]">{card.otherBranchName}</p>
-                      <p className="mt-1 font-mono text-sm font-bold text-[#334155]">{card.otherStock > 0 ? `${card.otherStock} ${p.unit}` : 'Kosong'}</p>
+                      <p className="mt-1 font-mono text-sm font-bold text-[#334155]">{card.otherStock > 0 ? formatProductStock(card.otherStock, p) : 'Kosong'}</p>
                     </div>
                   </div>
                 </article>
@@ -267,7 +268,7 @@ export default function StokCabang() {
                       <td className="px-4 py-4 whitespace-nowrap">
                         <div className="flex flex-col">
                           <span className="font-medium text-[#334155]">{p.category}</span>
-                          <span className="text-xs text-[#64748B]">per {p.unit}</span>
+                          <span className="text-xs text-[#64748B]">{p.pack_unit ? `${p.pack_unit} / ${p.unit}` : `per ${p.unit}`}</span>
                         </div>
                       </td>
 
@@ -282,7 +283,7 @@ export default function StokCabang() {
                       <td className="px-4 py-4 text-center whitespace-nowrap bg-[#F1F5F9]/30">
                         {myStock > 0 ? (
                           <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#ECFDF5] px-3 py-1.5 text-sm font-black font-mono text-[#047857] border border-[#A7F3D0]">
-                            {myStock} {p.unit}
+                            {formatProductStock(myStock, p)}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#DC2626] border border-[#FECACA]">
@@ -294,7 +295,7 @@ export default function StokCabang() {
                       {/* Stok Cabang Lain (Bisa dicek jika pelanggan bertanya) */}
                       <td className="px-4 py-4 text-center whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold font-mono text-[#64748B] border border-[#E2E8F0]">
-                          {otherStock > 0 ? `${otherStock} ${p.unit}` : 'Kosong'}
+                          {otherStock > 0 ? formatProductStock(otherStock, p) : 'Kosong'}
                         </span>
                       </td>
 

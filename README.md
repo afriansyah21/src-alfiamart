@@ -70,6 +70,7 @@ npm run db:init             # Membuat tabel di PostgreSQL
 npm run db:seed             # Mengisi data contoh & akun awal
 npm run dev                 # Berjalan di http://localhost:3000/api/v1
 ```
+Jalankan kembali `npm run db:init` setelah memperbarui skema pada database yang sudah ada; migrasi skema dirancang aman untuk dijalankan ulang.
 
 ### 2. Frontend
 ```bash

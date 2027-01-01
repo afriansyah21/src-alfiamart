@@ -45,11 +45,11 @@ export default function ReceiptPrint({ receipt }) {
       {/* Daftar Item */}
       <div className="space-y-1.5 border-b border-dashed border-black pb-2 mb-2">
         {(receipt.items || []).map((item, idx) => (
-          <div key={item.product_id || idx}>
+          <div key={`${item.product_id || 'item'}-${item.sell_unit || idx}`}>
             <p className="font-bold leading-tight">{item.name}</p>
             <div className="flex justify-between text-[10px]">
               <span>
-                {item.qty} x {rupiah(item.unit_price)}
+                {item.qty} {item.unit_name || 'pcs'} × {rupiah(item.unit_price)}
               </span>
               <span className="font-bold">{rupiah(item.qty * item.unit_price)}</span>
             </div>
@@ -61,7 +61,7 @@ export default function ReceiptPrint({ receipt }) {
       <div className="space-y-1 border-b border-dashed border-black pb-2 mb-2">
         <div className="flex justify-between text-[10px]">
           <span>Total Item</span>
-          <span>{totalQty} pcs</span>
+          <span>{totalQty} item</span>
         </div>
         <div className="flex justify-between text-xs font-bold">
           <span>TOTAL</span>

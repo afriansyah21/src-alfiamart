@@ -212,6 +212,49 @@ test('owner membuat produk, SKU ganda ditolak, riwayat harga tercatat', async ()
   assert.equal(h.json.data[0].old_price, null);
 });
 
+test('penjualan satuan pack mengurangi stok pcs sesuai isi pack dan dapat dibatalkan', async () => {
+  const product = await createTestProduct('PACK', 24, 0);
+  const configured = await call('PATCH', `/products/${product.id}`, {
+    token: ownerToken,
+    body: { pack_unit: 'pack', pack_size: 12, pack_price: 25000, price: 2500 },
+  });
+  assert.equal(configured.status, 200);
+
+  const pieceSale = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1, sell_unit: 'unit' }]),
+  });
+  assert.equal(pieceSale.status, 201);
+  assert.equal((await branchStocks(product.id))[0], 23);
+
+  const packSale = await call('POST', '/transactions', {
+    token: kasirToken,
+    body: transactionPayload([{ product_id: product.id, qty: 1, sell_unit: 'pack' }]),
+  });
+  assert.equal(packSale.status, 201);
+  assert.equal(packSale.json.data.items[0].unit_name, 'pack');
+  assert.equal(packSale.json.data.items[0].stock_qty, 12);
+  assert.equal(packSale.json.data.items[0].unit_price, 25000);
+  assert.equal((await branchStocks(product.id))[0], 11);
+
+  const edited = await call('PUT', `/transactions/${packSale.json.data.id}`, {
+    token: ownerToken,
+    body: {
+      payment_method: 'tunai',
+      occurred_at: new Date().toISOString(),
+      items: [{ product_id: product.id, qty: 2, sell_unit: 'unit', unit_price: 2500 }],
+    },
+  });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.json.data.items[0].stock_qty, 2);
+  assert.equal((await branchStocks(product.id))[0], 21);
+
+  await call('DELETE', `/transactions/${packSale.json.data.id}`, { token: ownerToken });
+  assert.equal((await branchStocks(product.id))[0], 23);
+  await call('DELETE', `/transactions/${pieceSale.json.data.id}`, { token: ownerToken });
+  assert.equal((await branchStocks(product.id))[0], 24);
+});
+
 test('opsi kategori dan satuan produk tersedia untuk owner saja', async () => {
   const options = await call('GET', '/products/options', { token: ownerToken });
   assert.equal(options.status, 200);

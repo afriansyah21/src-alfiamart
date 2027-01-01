@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { errorMessage } from '../api/client.js';
 import { rupiah } from '../format.js';
+import { formatProductStock } from '../utils/productUnits.js';
 import ProductForm from '../components/ProductForm.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import PriceHistory from '../components/PriceHistory.jsx';
@@ -251,19 +252,24 @@ export default function Products() {
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-[#0F172A]">{p.name}</p>
                     <p className="font-mono text-xs text-[#94A3B8]">SKU: {p.sku}</p>
-                    <p className="mt-1 text-xs text-[#64748B]">{p.category} · per {p.unit}</p>
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      {p.category} · {p.pack_unit ? `${p.pack_unit} / ${p.unit}` : `per ${p.unit}`}
+                    </p>
                   </div>
                   <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${p.is_active ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
                     {p.is_active ? 'Aktif' : 'Nonaktif'}
                   </span>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#F8FAFC] p-3 text-center">
-                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 1</p><p className="font-mono font-bold text-sm">{p.stock_alfiamart1 ?? 0} {p.unit}</p></div>
-                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 2</p><p className="font-mono font-bold text-sm">{p.stock_alfiamart2 ?? 0} {p.unit}</p></div>
-                  <div><p className="text-[11px] text-[#64748B]">Total</p><p className="font-mono font-bold text-sm">{p.stock ?? 0} {p.unit}</p></div>
+                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 1</p><p className="font-mono font-bold text-sm">{formatProductStock(p.stock_alfiamart1, p)}</p></div>
+                  <div><p className="text-[11px] text-[#64748B]">Alfiamart 2</p><p className="font-mono font-bold text-sm">{formatProductStock(p.stock_alfiamart2, p)}</p></div>
+                  <div><p className="text-[11px] text-[#64748B]">Total</p><p className="font-mono font-bold text-sm">{formatProductStock(p.stock, p)}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-lg font-black text-[#D6212A]">{rupiah(p.price)}</p>
+                  <div>
+                    <p className="text-lg font-black text-[#D6212A]">{rupiah(p.price)} / {p.unit}</p>
+                    {p.pack_unit && <p className="text-xs text-[#64748B]">{rupiah(p.pack_price)} / {p.pack_unit}</p>}
+                  </div>
                   <div className="flex gap-1">
                     <button type="button" className="btn-icon h-10 w-10" title="Ubah Produk" onClick={() => setDialog({ type: 'form', product: p })}><Pencil size={16} /></button>
                     <button type="button" className="btn-icon h-10 w-10" title="Riwayat Perubahan Harga" onClick={() => setDialog({ type: 'history', product: p })}><History size={16} /></button>
@@ -323,7 +329,7 @@ export default function Products() {
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="flex flex-col">
                         <span className="font-medium text-[#334155]">{p.category}</span>
-                        <span className="text-xs text-[#64748B]">per {p.unit}</span>
+                        <span className="text-xs text-[#64748B]">{p.pack_unit ? `${p.pack_unit} / ${p.unit}` : `per ${p.unit}`}</span>
                       </div>
                     </td>
 
@@ -331,9 +337,11 @@ export default function Products() {
                     <td className="px-4 py-4 text-right whitespace-nowrap">
                       <div className="flex flex-col items-end">
                         <span className="text-base font-bold font-mono text-[#D6212A]">
-                          {rupiah(p.price)}
+                          {rupiah(p.price)} / {p.unit}
                         </span>
-                        <span className="text-[11px] text-[#94A3B8]">termasuk PPN</span>
+                        {p.pack_unit
+                          ? <span className="text-[11px] text-[#94A3B8]">{rupiah(p.pack_price)} / {p.pack_unit}</span>
+                          : <span className="text-[11px] text-[#94A3B8]">termasuk PPN</span>}
                       </div>
                     </td>
 
@@ -341,7 +349,7 @@ export default function Products() {
                     <td className="px-3 py-4 text-center whitespace-nowrap">
                       {(p.stock_alfiamart1 ?? 0) > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2.5 py-1 text-xs font-semibold font-mono text-[#334155] border border-[#E2E8F0]">
-                          {p.stock_alfiamart1} {p.unit}
+                          {formatProductStock(p.stock_alfiamart1, p)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF2F2] px-2 py-0.5 text-xs font-semibold text-[#DC2626] border border-[#FECACA]">
@@ -354,7 +362,7 @@ export default function Products() {
                     <td className="px-3 py-4 text-center whitespace-nowrap">
                       {(p.stock_alfiamart2 ?? 0) > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2.5 py-1 text-xs font-semibold font-mono text-[#334155] border border-[#E2E8F0]">
-                          {p.stock_alfiamart2} {p.unit}
+                          {formatProductStock(p.stock_alfiamart2, p)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF2F2] px-2 py-0.5 text-xs font-semibold text-[#DC2626] border border-[#FECACA]">
@@ -367,7 +375,7 @@ export default function Products() {
                     <td className="px-3 py-4 text-center whitespace-nowrap">
                       {(p.stock ?? 0) > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#EFF6FF] px-2.5 py-1 text-xs font-bold font-mono text-[#1D4ED8] border border-[#BFDBFE]">
-                          {p.stock} {p.unit}
+                          {formatProductStock(p.stock, p)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#DC2626] border border-[#FECACA]">
